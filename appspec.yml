@@ -1,0 +1,31 @@
+version: 0.0
+os: linux
+files:
+  - source: /
+    destination: /var/www/hpms-frontend
+
+permissions:
+  - object: /var/www/hpms-frontend/scripts
+    pattern: "*.sh"
+    owner: root
+    mode: 755
+    type:
+      - file
+
+hooks:
+  ApplicationStop:
+    - location: scripts/stop_app.sh
+      timeout: 180
+      runas: root
+  BeforeInstall:
+    - location: scripts/before_install.sh
+      timeout: 180
+      runas: root
+  ApplicationStart:
+    - location: scripts/start_app.sh
+      timeout: 180
+      runas: root
+  ValidateService:
+    - location: scripts/validate_service.sh
+      timeout: 120
+      runas: root
