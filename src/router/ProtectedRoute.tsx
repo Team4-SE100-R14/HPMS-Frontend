@@ -1,0 +1,64 @@
+import type { ReactNode } from "react";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
+
+export type Role =
+  | "Admin"
+  | "BacSi"
+  | "DieuDuong"
+  | "NhanVienTiepDon"
+  | "KyThuatVienCLS"
+  | "Patient";
+
+export interface ProtectedRouteProps {
+  /**
+   * Specific roles permitted to access this route.
+   * If undefined or empty, any authenticated user can access.
+   */
+  allowedRoles?: Role[];
+  /**
+   * Master toggle for route protection.
+   * Defaults to `false` (turned off) during initial development so routes can be freely accessed.
+   * Toggle to `true` when authentication and role workflows are implemented.
+   */
+  enabled?: boolean;
+  children?: ReactNode;
+}
+
+/**
+ * Route Guard Component (RoleGuardedRoute)
+ *
+ * Provides authentication and role-based access control (RBAC).
+ * Currently turned off (`enabled = false`) by default.
+ */
+export function ProtectedRoute({
+  allowedRoles,
+  enabled = false,
+  children,
+}: ProtectedRouteProps) {
+  const location = useLocation();
+
+  // If route protection is turned off, render the route directly without blocking
+  if (!enabled) {
+    return children ? <>{children}</> : <Outlet />;
+  }
+
+  // Placeholder authentication state (to be connected to auth context/service later)
+  const isAuthenticated = false;
+  const userRole: Role | null = null;
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (allowedRoles && allowedRoles.length > 0 && userRole) {
+    const hasPermission = allowedRoles.includes(userRole);
+    if (!hasPermission) {
+      return <Navigate to="/" replace />;
+    }
+  }
+
+  return children ? <>{children}</> : <Outlet />;
+}
+
+export default ProtectedRoute;
+
