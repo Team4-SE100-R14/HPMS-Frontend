@@ -1,90 +1,195 @@
 @import "tailwindcss";
 
 @theme {
-  /* Brand Clinical Accents */
+  /* 1. Brand & Core Clinical Accents (ui-ux-pro-max Healthcare Cyan + Health Emerald) */
   --color-brand-primary: #0891b2;
   --color-brand-deep: #0e7490;
+  --color-brand-dark: #164e63;
   --color-brand-surface: #ecfeff;
   --color-brand-secondary: #0284c7;
   --color-cta: #059669;
   --color-cta-hover: #047857;
 
-  /* Clinical Safety Severity Scale */
-  --color-clinical-critical: #dc2626;
-  --color-clinical-critical-bg: #fef2f2;
-  --color-clinical-critical-border: #fca5a5;
+  /* 2. Single-Parameter Track & Trigger (SPTT) Vital Alert Tokens (REQ-REC-02) */
+  --color-sptt-red: #b91c1c;
+  --color-sptt-red-bg: #fef2f2;
+  --color-sptt-red-border: #dc2626;
 
-  --color-clinical-urgent: #ea580c;
-  --color-clinical-urgent-bg: #fff7ed;
-  --color-clinical-urgent-border: #fdba74;
+  --color-sptt-yellow: #92400e;
+  --color-sptt-yellow-bg: #fffbeb;
+  --color-sptt-yellow-border: #d97706;
 
-  --color-clinical-warning: #d97706;
-  --color-clinical-warning-bg: #fffbeb;
-  --color-clinical-warning-border: #fcd34d;
+  --color-sptt-stable: #065f46;
+  --color-sptt-stable-bg: #ecfdf5;
+  --color-sptt-stable-border: #10b981;
 
-  --color-clinical-normal: #059669;
-  --color-clinical-normal-bg: #ecfdf5;
-  --color-clinical-normal-border: #a7f3d0;
+  --color-sptt-incomplete: #334155;
+  --color-sptt-incomplete-bg: #f1f5f9;
+  --color-sptt-incomplete-border: #94a3b8;
 
-  --color-clinical-info: #2563eb;
-  --color-clinical-info-bg: #eff6ff;
-  --color-clinical-info-border: #bfdbfe;
+  /* 3. CPOE 3-Tier Pharmacotherapy Safety Scale (REQ-PRES-03..05) */
+  --color-cpoe-block: #991b1b;
+  --color-cpoe-block-bg: #fef2f2;
+  --color-cpoe-block-border: #dc2626;
 
-  /* 7-Role System Badges & Accents */
-  --color-role-superadmin: #7c3aed;
-  --color-role-superadmin-bg: #f5f3ff;
-  --color-role-superadmin-border: #ddd6fe;
+  --color-cpoe-moderate: #9a3412;
+  --color-cpoe-moderate-bg: #fff7ed;
+  --color-cpoe-moderate-border: #ea580c;
 
+  --color-cpoe-minor: #075985;
+  --color-cpoe-minor-bg: #f0f9ff;
+  --color-cpoe-minor-border: #0284c7;
+
+  /* 4. Ward Bed Finite State Machine Colors (REQ-INCARE-02) */
+  --color-bed-available: #065f46;
+  --color-bed-available-bg: #ecfdf5;
+  --color-bed-available-border: #10b981;
+
+  --color-bed-occupied: #1e40af;
+  --color-bed-occupied-bg: #eff6ff;
+  --color-bed-occupied-border: #2563eb;
+
+  --color-bed-maintenance: #334155;
+  --color-bed-maintenance-bg: #f1f5f9;
+  --color-bed-maintenance-border: #94a3b8;
+
+  /* 5. 6 Authoritative SRS Role Badges (SEC-RBAC-01) */
   --color-role-admin: #1e293b;
   --color-role-admin-bg: #f1f5f9;
   --color-role-admin-border: #cbd5e1;
 
-  --color-role-physician: #0e7490;
-  --color-role-physician-bg: #ecfeff;
-  --color-role-physician-border: #a5f3fc;
+  --color-role-doctor: #0e7490;
+  --color-role-doctor-bg: #ecfeff;
+  --color-role-doctor-border: #a5f3fc;
 
-  --color-role-nurse: #0d9488;
+  --color-role-nurse: #0f766e;
   --color-role-nurse-bg: #f0fdfa;
   --color-role-nurse-border: #99f6e4;
 
-  --color-role-paraclinical: #0284c7;
-  --color-role-paraclinical-bg: #f0f9ff;
-  --color-role-paraclinical-border: #bae6fd;
-
-  --color-role-receptionist: #2563eb;
+  --color-role-receptionist: #1d4ed8;
   --color-role-receptionist-bg: #eff6ff;
   --color-role-receptionist-border: #bfdbfe;
 
-  --color-role-patient: #059669;
+  --color-role-paraclinical: #0369a1;
+  --color-role-paraclinical-bg: #f0f9ff;
+  --color-role-paraclinical-border: #bae6fd;
+
+  --color-role-patient: #047857;
   --color-role-patient-bg: #ecfdf5;
   --color-role-patient-border: #a7f3d0;
 
-  /* Typography Families */
-  --font-sans: "Figtree", "Noto Sans", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
+  /* 6. Typography Families (Vietnamese Clinical + Tabular Monospace) */
+  --font-heading: "Be Vietnam Pro", "Noto Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "Noto Sans", "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  /* Clinical Shadows */
-  --shadow-clinical-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
-  --shadow-clinical-md: 0 4px 6px -1px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
-  --shadow-clinical-lg: 0 10px 15px -3px rgba(15, 23, 42, 0.1), 0 4px 6px -4px rgba(15, 23, 42, 0.05);
+  /* 7. Border Radius Scale (MASTER.md Section 4) */
+  --radius-none: 0px;
+  --radius-xs: 0.25rem; /* 4px - inline code pills, kbd, checkboxes */
+  --radius-sm: 0.375rem; /* 6px - dense table inputs, filter chips, tooltips */
+  --radius-md: 0.5rem; /* 8px - default buttons, inputs, selects, toasts */
+  --radius-lg: 0.75rem; /* 12px - clinical cards, ward bed cards, portal cards */
+  --radius-xl: 1rem; /* 16px - modals, SSE floating banners, login card */
+  --radius-full: 9999px; /* pills, role badges, SSE live dot, avatars */
+
+  /* 8. Clinical Elevation Shadows (MASTER.md Section 6.2) */
+  --shadow-clinical-xs: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  --shadow-clinical-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.07), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
+  --shadow-clinical-md: 0 4px 6px -1px rgba(15, 23, 42, 0.09), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
+  --shadow-clinical-lg: 0 10px 15px -3px rgba(15, 23, 42, 0.12), 0 4px 6px -4px rgba(15, 23, 42, 0.06);
+  --shadow-clinical-xl: 0 20px 25px -5px rgba(15, 23, 42, 0.18), 0 8px 10px -6px rgba(15, 23, 42, 0.08);
 }
 
-/* Base Body Styles */
+:root {
+  /* Light Clinical Mode Surfaces, Borders & Text */
+  --surface-canvas: #f8fafc;
+  --surface-card: #ffffff;
+  --surface-subtle: #f1f5f9;
+  --surface-elevated: #ffffff;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  --text-disabled: #94a3b8;
+
+  /* 8px Modular Spacing Scale (MASTER.md Section 5.1) */
+  --space-0: 0px;
+  --space-2xs: 0.125rem; /* 2px */
+  --space-xs: 0.25rem; /* 4px */
+  --space-sm: 0.5rem; /* 8px - base spatial modulus */
+  --space-md: 0.75rem; /* 12px */
+  --space-base: 1rem; /* 16px */
+  --space-lg: 1.5rem; /* 24px */
+  --space-xl: 2rem; /* 32px */
+  --space-2xl: 3rem; /* 48px */
+  --space-3xl: 4rem; /* 64px */
+
+  /* SPTT Emergency Alert Halos */
+  --halo-red-alert: 0 0 0 3px rgba(220, 38, 38, 0.28);
+  --halo-yellow-alert: 0 0 0 3px rgba(217, 119, 6, 0.24);
+
+  /* Deterministic Z-Index Architecture (MASTER.md Section 7.3) */
+  --z-base: 0;
+  --z-sticky: 20;
+  --z-nav: 30;
+  --z-dropdown: 40;
+  --z-sse-alert: 50;
+  --z-modal: 60;
+  --z-auth-lock: 70;
+}
+
+/* Night Duty Mode for 24/7 Inpatient Ward & Emergency Stations */
+[data-theme="night-duty"] {
+  --surface-canvas: #0b1120;
+  --surface-card: #111827;
+  --surface-subtle: #1e293b;
+  --surface-elevated: #1e293b;
+  --border-subtle: #334155;
+  --border-strong: #475569;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-disabled: #64748b;
+}
+
+/* Base Body & Heading Defaults */
 body {
   font-family: var(--font-sans);
-  color: #0f172a;
-  background-color: #f8fafc;
+  color: var(--text-primary);
+  background-color: var(--surface-canvas);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Tabular figures for medical vitals & metrics */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-heading);
+}
+
+/* Tabular figures to prevent layout jitter during live SSE telemetry updates */
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Focus styles for keyboard accessibility (WCAG AAA) */
+/* High-visibility keyboard focus ring (WCAG 2.2 AAA) */
 :focus-visible {
-  outline: 2px solid #0891b2;
+  outline: 3px solid var(--color-brand-primary);
   outline-offset: 2px;
+}
+
+/* Respect user reduced-motion preferences (ui-ux-pro-max Accessibility Rule) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
