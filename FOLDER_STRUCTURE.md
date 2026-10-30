@@ -7,10 +7,7 @@ This project is the Vite + React + TypeScript frontend for the **Hospital & Pati
 - `public/` - Static files served directly by Vite without compilation.
 - `src/` - Main application source code.
   - `src/assets/` - Static images, icons, and local media assets.
-  - `src/components/` - Reusable UI components:
-    - `src/components/ui/` - Generic UI primitives (buttons, modals, input fields, badges).
-    - `src/components/health/` - Healthcare-specific components (vital signs cards, allergy alerts, health booklet views).
-    - `src/components/layout/` - Layout components (navbar, sidebar, header).
+  - `src/components/` - Reusable UI components
   - `src/contexts/` - Shared React context providers (authentication, patient session).
   - `src/hooks/` - Custom React hooks for business logic and data fetching.
   - `src/pages/` - Screen-level page views (health booklet, patient records, consultation, settings).

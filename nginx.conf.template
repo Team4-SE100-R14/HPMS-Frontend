@@ -1,9 +1,19 @@
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      '';
+}
+
 server {
     listen ${PORT};
     server_name localhost;
 
     root /usr/share/nginx/html;
     index index.html;
+
+    # Allow large CLS diagnostic uploads (CON-04: DICOM <= 100MB, cumulative batch <= 250MB)
+    client_max_body_size ${CLIENT_MAX_BODY_SIZE};
+    client_body_timeout 300s;
+    client_body_buffer_size 1M;
 
     # Security Headers
     add_header X-Frame-Options "SAMEORIGIN" always;
@@ -31,17 +41,27 @@ server {
         access_log off;
     }
 
-    # API reverse proxy pass (optional if communicating via Nginx)
+    # API reverse proxy pass (REST, large CLS multipart uploads/downloads, and real-time SSE)
     location /api/ {
         proxy_pass ${BACKEND_API_URL};
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection 'upgrade';
+        proxy_set_header Connection $connection_upgrade;
         proxy_set_header Host $host;
         proxy_cache_bypass $http_upgrade;
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+
+        # Stream large CLS uploads & SSE events directly without buffering onto t3.micro disk/RAM
+        proxy_request_buffering off;
+        proxy_buffering off;
+        proxy_cache off;
+
+        # Extended timeouts for large CLS images/DICOMs (up to 250MB batch) & persistent SSE streams
+        proxy_connect_timeout 60s;
+        proxy_send_timeout 300s;
+        proxy_read_timeout 300s;
     }
 
     # SPA routing fallback: route all unknown paths to index.html

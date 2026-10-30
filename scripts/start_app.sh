@@ -14,6 +14,10 @@ IMAGE_TAG=${IMAGE_TAG:-latest}
 TARGET_IMAGE="${REPOSITORY_URI}:${IMAGE_TAG}"
 CONTAINER_NAME="hpms-frontend"
 
+ENVIRONMENT=${ENVIRONMENT:-prod}
+PROJECT_NAME=${PROJECT_NAME:-hpms}
+SSM_PARAM_KEY="/${PROJECT_NAME}/${ENVIRONMENT}/frontend/backend_api_url"
+
 # 1. Authenticate against Amazon ECR using the EC2 IAM Instance Profile (IMDSv2)
 echo "[ApplicationStart] Logging in to Amazon ECR via EC2 Instance Profile..."
 aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$REPOSITORY_URI"
@@ -23,7 +27,18 @@ aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS 
 echo "[ApplicationStart] Pre-pulling image: $TARGET_IMAGE ..."
 docker pull "$TARGET_IMAGE"
 
-# 3. Fast back-to-back container swap (< 1s downtime for Nginx)
+# 3. Dynamic Backend URL resolution from AWS SSM Parameter Store
+echo "[ApplicationStart] Fetching Backend URL from SSM Parameter Store: $SSM_PARAM_KEY ..."
+DYNAMIC_BACKEND_URL=$(aws ssm get-parameter \
+  --name "$SSM_PARAM_KEY" \
+  --query "Parameter.Value" \
+  --output text \
+  --region "$AWS_REGION" 2>/dev/null || echo "")
+
+BACKEND_API_URL=${DYNAMIC_BACKEND_URL:-http://hpms-backend:8080}
+echo "[ApplicationStart] Target BACKEND_API_URL is $BACKEND_API_URL"
+
+# 4. Fast back-to-back container swap (< 1s downtime for Nginx)
 echo "[ApplicationStart] Image ready on disk. Swapping $CONTAINER_NAME container..."
 if docker ps -q --filter "name=^/${CONTAINER_NAME}$" | grep -q .; then
     docker stop "$CONTAINER_NAME"
@@ -32,15 +47,18 @@ if docker ps -aq --filter "name=^/${CONTAINER_NAME}$" | grep -q .; then
     docker rm "$CONTAINER_NAME"
 fi
 
-# BACKEND_API_URL points to the internal private IP of the Backend EC2 instance (10.0.1.186:8080)
+# Run container with host networking:
+# --network host allows Nginx to bind directly to host port 80, resolve Tailscale MagicDNS
+# (hpms-backend), and send traffic across tailscale0 with zero iptables or NAT configuration needed on the VM.
 docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
-  -p 80:80 \
-  -e BACKEND_API_URL="http://10.0.1.186:8080" \
+  --network host \
+  -e PORT=80 \
+  -e BACKEND_API_URL="$BACKEND_API_URL" \
   "$TARGET_IMAGE"
 
-# 4. Clean up old dangling images AFTER new container is running (preserves layer cache during pull)
+# 5. Clean up old dangling images AFTER new container is running (preserves layer cache during pull)
 docker image prune -f || true
 
 echo "[ApplicationStart] Frontend container swapped and running on port 80 ($TARGET_IMAGE)."
