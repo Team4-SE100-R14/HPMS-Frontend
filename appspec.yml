@@ -1,0 +1,31 @@
+version: 0.0
+os: linux
+files:
+  - source: /
+    destination: /var/www/hpms-frontend
+file_exists_behavior: OVERWRITE
+
+permissions:
+  - object: /var/www/hpms-frontend/scripts
+    pattern: "*.sh"
+    owner: root
+    mode: 755
+    type:
+      - file
+
+# Note: ApplicationStop is intentionally omitted (Option A: Pre-Pull Before Stop).
+# Keeping the old container running until start_app.sh finishes `docker pull`
+# shrinks Frontend swap downtime to < 1 second.
+hooks:
+  BeforeInstall:
+    - location: scripts/before_install.sh
+      timeout: 180
+      runas: root
+  ApplicationStart:
+    - location: scripts/start_app.sh
+      timeout: 300
+      runas: root
+  ValidateService:
+    - location: scripts/validate_service.sh
+      timeout: 120
+      runas: root

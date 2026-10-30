@@ -1,1 +1,90 @@
 @import "tailwindcss";
+
+@theme {
+  /* Brand Clinical Accents */
+  --color-brand-primary: #0891b2;
+  --color-brand-deep: #0e7490;
+  --color-brand-surface: #ecfeff;
+  --color-brand-secondary: #0284c7;
+  --color-cta: #059669;
+  --color-cta-hover: #047857;
+
+  /* Clinical Safety Severity Scale */
+  --color-clinical-critical: #dc2626;
+  --color-clinical-critical-bg: #fef2f2;
+  --color-clinical-critical-border: #fca5a5;
+
+  --color-clinical-urgent: #ea580c;
+  --color-clinical-urgent-bg: #fff7ed;
+  --color-clinical-urgent-border: #fdba74;
+
+  --color-clinical-warning: #d97706;
+  --color-clinical-warning-bg: #fffbeb;
+  --color-clinical-warning-border: #fcd34d;
+
+  --color-clinical-normal: #059669;
+  --color-clinical-normal-bg: #ecfdf5;
+  --color-clinical-normal-border: #a7f3d0;
+
+  --color-clinical-info: #2563eb;
+  --color-clinical-info-bg: #eff6ff;
+  --color-clinical-info-border: #bfdbfe;
+
+  /* 7-Role System Badges & Accents */
+  --color-role-superadmin: #7c3aed;
+  --color-role-superadmin-bg: #f5f3ff;
+  --color-role-superadmin-border: #ddd6fe;
+
+  --color-role-admin: #1e293b;
+  --color-role-admin-bg: #f1f5f9;
+  --color-role-admin-border: #cbd5e1;
+
+  --color-role-physician: #0e7490;
+  --color-role-physician-bg: #ecfeff;
+  --color-role-physician-border: #a5f3fc;
+
+  --color-role-nurse: #0d9488;
+  --color-role-nurse-bg: #f0fdfa;
+  --color-role-nurse-border: #99f6e4;
+
+  --color-role-paraclinical: #0284c7;
+  --color-role-paraclinical-bg: #f0f9ff;
+  --color-role-paraclinical-border: #bae6fd;
+
+  --color-role-receptionist: #2563eb;
+  --color-role-receptionist-bg: #eff6ff;
+  --color-role-receptionist-border: #bfdbfe;
+
+  --color-role-patient: #059669;
+  --color-role-patient-bg: #ecfdf5;
+  --color-role-patient-border: #a7f3d0;
+
+  /* Typography Families */
+  --font-sans: "Figtree", "Noto Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+
+  /* Clinical Shadows */
+  --shadow-clinical-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+  --shadow-clinical-md: 0 4px 6px -1px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+  --shadow-clinical-lg: 0 10px 15px -3px rgba(15, 23, 42, 0.1), 0 4px 6px -4px rgba(15, 23, 42, 0.05);
+}
+
+/* Base Body Styles */
+body {
+  font-family: var(--font-sans);
+  color: #0f172a;
+  background-color: #f8fafc;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Tabular figures for medical vitals & metrics */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus styles for keyboard accessibility (WCAG AAA) */
+:focus-visible {
+  outline: 2px solid #0891b2;
+  outline-offset: 2px;
+}
