@@ -18,3 +18,4 @@ done
 echo "[ValidateService] Health check failed after $MAX_RETRIES attempts."
 docker logs --tail 50 hpms-frontend || true
 exit 1
+

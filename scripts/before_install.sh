@@ -2,18 +2,18 @@
 set -e
 echo "[BeforeInstall] Preparing host environment for frontend container..."
 
-# Ensure host Nginx is stopped and disabled so port 80 is not occupied
+# Ensure Docker daemon is running
+systemctl is-active --quiet docker || systemctl start docker
+
+# Ensure host OS Nginx (if installed) is stopped so port 80 stays dedicated to Docker
 if systemctl is-active --quiet nginx; then
-    echo "[BeforeInstall] Stopping host Nginx to free port 80..."
+    echo "[BeforeInstall] Stopping host OS Nginx to keep port 80 free for Docker..."
     systemctl stop nginx || true
     systemctl disable nginx || true
 fi
 
-# Ensure working directory exists and is clean
+# Prepare target directory without touching the currently running hpms-frontend container
 mkdir -p /var/www/hpms-frontend
 rm -rf /var/www/hpms-frontend/scripts
 
-# Clean dangling Docker images to preserve disk space
-docker image prune -f || true
-
-echo "[BeforeInstall] Preparation complete."
+echo "[BeforeInstall] Preparation complete (existing container kept alive during pull)."
