@@ -1,13 +1,8 @@
 import type { ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
+import type { Role } from "@/types";
 
-export type Role =
-  | "Admin"
-  | "BacSi"
-  | "DieuDuong"
-  | "NhanVienTiepDon"
-  | "KyThuatVienCLS"
-  | "Patient";
+export type { Role };
 
 export interface ProtectedRouteProps {
   /**
