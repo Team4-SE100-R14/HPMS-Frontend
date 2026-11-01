@@ -15,6 +15,7 @@ export type BackendRole =
   | "DOCTOR"
   | "NURSE"
   | "PARACLINICAL_TECHNICIAN"
+  | "RECEPTIONIST"
   | "PATIENT";
 
 /**
