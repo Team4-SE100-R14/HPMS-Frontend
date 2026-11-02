@@ -6,6 +6,7 @@
 
 export * from "./common";
 export * from "./auth";
+export * from "./account";
 export * from "./patient";
 export * from "./consultation";
 export * from "./monitoring";
