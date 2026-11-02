@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { PATHS } from '@/router/paths';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
@@ -7,7 +8,8 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import { SelectInput } from '@/components/ui/SelectInput';
 import { TextArea } from '@/components/ui/TextArea';
 import { TextInput } from '@/components/ui/TextInput';
-import type { PasswordResetReason, UserRole } from '@/types/auth';
+import type { PasswordResetReason } from '@/types/account';
+import type { VietnameseRole } from '@/types/auth';
 import { ROLE_OPTIONS } from '@/utils/roles';
 import { getRequiredFieldError } from '@/utils/validation';
 
@@ -36,7 +38,7 @@ const DEMO_TICKET_ID = 'YCA-2611-0042';
 export function ForgotPasswordPage() {
   const navigate = useNavigate();
   const [identifier, setIdentifier] = useState('');
-  const [role, setRole] = useState<UserRole | 'all'>('all');
+  const [role, setRole] = useState<VietnameseRole | 'all'>('all');
   const [reason, setReason] = useState<PasswordResetReason>('forgot_password');
   const [contact, setContact] = useState('');
   const [note, setNote] = useState('');
@@ -110,7 +112,7 @@ export function ForgotPasswordPage() {
               <Button size="sm" variant="secondary" onClick={() => setSubmitted(false)}>
                 Gửi yêu cầu khác
               </Button>
-              <Button size="sm" onClick={() => navigate('/login')}>
+              <Button size="sm" onClick={() => navigate(PATHS.AUTH.LOGIN)}>
                 Quay lại đăng nhập
               </Button>
             </div>
@@ -130,7 +132,7 @@ export function ForgotPasswordPage() {
             <SelectInput
               label="Vai trò tài khoản"
               value={role}
-              onChange={(event) => setRole(event.target.value as UserRole | 'all')}
+              onChange={(event) => setRole(event.target.value as VietnameseRole | 'all')}
               options={[{ value: 'all', label: 'Tất cả vai trò' }, ...ROLE_OPTIONS]}
               hint="Giúp bộ phận ITT định tuyến yêu cầu tới đúng khoa chủ quản."
             />
@@ -157,7 +159,7 @@ export function ForgotPasswordPage() {
             />
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Link
-                to="/login"
+                to={PATHS.AUTH.LOGIN}
                 className="inline-flex items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold text-text-secondary transition-colors hover:bg-subsurface"
               >
                 Quay lại đăng nhập

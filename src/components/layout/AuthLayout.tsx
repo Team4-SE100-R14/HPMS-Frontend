@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { PATHS } from '@/router/paths';
 import { Icon } from '@/components/ui/Icon';
 
 const SECURITY_POINTS = [
@@ -52,7 +53,7 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
 
       <div className="flex flex-1 flex-col items-center justify-center px-4 py-10 sm:px-6">
         <div className="w-full max-w-xl">
-          <Link to="/login" className="mb-7 flex items-center justify-center gap-3 lg:hidden">
+          <Link to={PATHS.AUTH.LOGIN} className="mb-7 flex items-center justify-center gap-3 lg:hidden">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-deep text-surface">
               <Icon name="heart" className="h-6 w-6" />
             </div>

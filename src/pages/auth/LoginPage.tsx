@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { PATHS } from '@/router/paths';
 import { RoleCredentialPicker } from '@/components/auth/RoleCredentialPicker';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { Alert } from '@/components/ui/Alert';
@@ -31,7 +32,7 @@ export function LoginPage() {
     event.preventDefault();
     // UI milestone only: navigate on the mock directory so every screen is reviewable.
     // Replace with the auth service call once the backend is integrated.
-    navigate(account?.totpStatus === 'not_enrolled' ? '/mfa/setup' : '/mfa/verify');
+    navigate(account?.totpStatus === 'not_enrolled' ? PATHS.AUTH.MFA_SETUP : PATHS.AUTH.MFA_VERIFY);
   };
 
   return (
@@ -71,7 +72,7 @@ export function LoginPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CheckboxInput label="Ghi nhớ phiên đăng nhập" checked={remember} onChange={setRemember} />
-          <Link to="/forgot-password" className="text-sm font-medium text-brand-deep hover:underline">
+          <Link to={PATHS.AUTH.FORGOT_PASSWORD} className="text-sm font-medium text-brand-deep hover:underline">
             Quên mật khẩu?
           </Link>
         </div>
@@ -84,7 +85,7 @@ export function LoginPage() {
             </p>
             <p className="mt-1">
               Liên hệ Quản trị viên để mở khóa sớm qua{' '}
-              <Link to="/forgot-password" className="font-semibold underline">
+              <Link to={PATHS.AUTH.FORGOT_PASSWORD} className="font-semibold underline">
                 yêu cầu hỗ trợ tài khoản
               </Link>
               .
@@ -107,13 +108,13 @@ export function LoginPage() {
         <Alert tone="info">
           Màn hình chưa gọi API. Đăng nhập thử bằng một vai trò mẫu ở trên (mật khẩu{' '}
           <span className="font-mono">{DEMO_LOGIN_PASSWORD}</span>), hoặc xem trước{' '}
-          <Link to="/mfa/setup" className="font-semibold underline">
+          <Link to={PATHS.AUTH.MFA_SETUP} className="font-semibold underline">
             bước thiết lập TOTP lần đầu
           </Link>
           .
         </Alert>
         <Link
-          to="/admin/accounts"
+          to={PATHS.ADMIN.ACCOUNTS}
           className="inline-flex items-center gap-2 text-sm font-medium text-brand-deep hover:underline"
         >
           <Icon name="users" className="h-4 w-4" />

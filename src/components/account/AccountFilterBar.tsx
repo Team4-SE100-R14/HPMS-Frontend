@@ -1,8 +1,7 @@
 import { Icon } from '@/components/ui/Icon';
 import { SelectInput } from '@/components/ui/SelectInput';
 import type { AccountFilter, AccountStatus } from '@/types/account';
-import type { UserRole } from '@/types/auth';
-import { ACCOUNT_STATUS_LABELS, ROLE_LABELS } from '@/utils/roles';
+import { ACCOUNT_STATUS_LABELS, ROLE_OPTIONS } from '@/utils/roles';
 
 const STATUS_VALUES: AccountStatus[] = ['active', 'locked', 'pending_activation'];
 
@@ -17,7 +16,10 @@ export function AccountFilterBar({ filter, onChange }: AccountFilterBarProps) {
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface p-4 shadow-sm sm:flex-row sm:items-center">
       <div className="relative min-w-0 flex-1">
-        <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted" />
+        <Icon
+          name="search"
+          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
+        />
         <label htmlFor="account-search" className="sr-only">
           Tìm kiếm tài khoản
         </label>
@@ -32,12 +34,9 @@ export function AccountFilterBar({ filter, onChange }: AccountFilterBarProps) {
       <SelectInput
         aria-label="Lọc theo vai trò"
         value={filter.role}
-        onChange={(event) => update({ role: event.target.value as UserRole | 'all' })}
+        onChange={(event) => update({ role: event.target.value as AccountFilter['role'] })}
         className="sm:w-56"
-        options={[
-          { value: 'all', label: 'Tất cả vai trò' },
-          ...(Object.entries(ROLE_LABELS) as [UserRole, string][]).map(([value, label]) => ({ value, label })),
-        ]}
+        options={[{ value: 'all', label: 'Tất cả vai trò' }, ...ROLE_OPTIONS]}
       />
       <SelectInput
         aria-label="Lọc theo trạng thái"

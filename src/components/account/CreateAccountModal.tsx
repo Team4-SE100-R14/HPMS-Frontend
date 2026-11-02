@@ -5,7 +5,7 @@ import { Modal } from '@/components/ui/Modal';
 import { SelectInput } from '@/components/ui/SelectInput';
 import { TextInput } from '@/components/ui/TextInput';
 import type { CreateAccountDraft, ManagedAccount } from '@/types/account';
-import type { UserRole } from '@/types/auth';
+import type { VietnameseRole } from '@/types/auth';
 import {
   DEPARTMENT_OPTIONS,
   PROVISIONING_FIELD_LABELS,
@@ -26,7 +26,7 @@ import {
 const DEMO_INITIAL_PASSWORD = 'Hpms@Temp01';
 
 const EMPTY_DRAFT: CreateAccountDraft = {
-  role: 'physician',
+  role: 'BacSi',
   fullName: '',
   username: '',
   email: '',
@@ -55,7 +55,7 @@ export function CreateAccountModal({ onClose, onCreated }: CreateAccountModalPro
     setErrors((current) => ({ ...current, [field]: undefined }));
   };
 
-  const setRole = (role: UserRole) => setDraft((current) => ({ ...current, role }));
+  const setRole = (role: VietnameseRole) => setDraft((current) => ({ ...current, role }));
 
   const validate = (): FieldErrors => ({
     fullName: getRequiredFieldError(draft.fullName, 'Họ và tên'),
@@ -146,7 +146,7 @@ export function CreateAccountModal({ onClose, onCreated }: CreateAccountModalPro
             <SelectInput
               label="Vai trò tài khoản"
               value={draft.role}
-              onChange={(event) => setRole(event.target.value as UserRole)}
+              onChange={(event) => setRole(event.target.value as VietnameseRole)}
               options={ROLE_OPTIONS}
               hint="Mỗi tài khoản chỉ mang một vai trò theo mô hình RBAC."
             />

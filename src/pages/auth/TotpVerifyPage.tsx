@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { PATHS } from '@/router/paths';
 import { AccountContextBanner } from '@/components/auth/AccountContextBanner';
 import { TotpCodeInput } from '@/components/auth/TotpCodeInput';
 import { TotpCountdownRing } from '@/components/auth/TotpCountdownRing';
@@ -100,7 +101,7 @@ export function TotpVerifyPage() {
           </p>
           <p className="text-xs leading-relaxed text-text-muted">
             Chưa cài ứng dụng xác thực? Xem lại{' '}
-            <Link to="/mfa/setup" className="font-medium text-brand-deep hover:underline">
+            <Link to={PATHS.AUTH.MFA_SETUP} className="font-medium text-brand-deep hover:underline">
               màn hình thiết lập TOTP
             </Link>
             .

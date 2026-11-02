@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { PATHS } from '@/router/paths';
 import { AccountFilterBar } from '@/components/account/AccountFilterBar';
 import { AccountsTable } from '@/components/account/AccountsTable';
 import { CreateAccountModal } from '@/components/account/CreateAccountModal';
@@ -51,7 +52,7 @@ export function AccountsPage() {
               <p className="text-xs text-text-muted">Quản trị hệ thống &amp; phân quyền</p>
             </div>
           </div>
-          <Link to="/login" className="text-sm font-medium text-brand-deep hover:underline">
+          <Link to={PATHS.AUTH.LOGIN} className="text-sm font-medium text-brand-deep hover:underline">
             Quay lại đăng nhập
           </Link>
         </div>

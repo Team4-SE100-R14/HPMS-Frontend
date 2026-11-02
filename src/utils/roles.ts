@@ -1,14 +1,17 @@
 import type { AccountStatus } from '@/types/account';
-import type { UserRole } from '@/types/auth';
+import type { VietnameseRole } from '@/types/auth';
 
-/** Vietnamese labels used across the auth and administration screens. */
-export const ROLE_LABELS: Record<UserRole, string> = {
-  admin: 'Quản trị viên',
-  physician: 'Bác sĩ',
-  nurse: 'Điều dưỡng',
-  paraclinical_tech: 'KTV Cận lâm sàng',
-  receptionist: 'Nhân viên tiếp đón',
-  patient: 'Bệnh nhân',
+/**
+ * Role keys follow `VietnameseRole` from `src/types/auth.ts`, the same vocabulary
+ * `ProtectedRoute allowedRoles` uses, so guards and screens cannot drift apart.
+ */
+export const ROLE_LABELS: Record<VietnameseRole, string> = {
+  Admin: 'Quản trị viên',
+  BacSi: 'Bác sĩ',
+  DieuDuong: 'Điều dưỡng',
+  KyThuatVienCLS: 'KTV Cận lâm sàng',
+  NhanVienTiepDon: 'Nhân viên tiếp đón',
+  Patient: 'Bệnh nhân',
 };
 
 export const ACCOUNT_STATUS_LABELS: Record<AccountStatus, string> = {
@@ -17,8 +20,8 @@ export const ACCOUNT_STATUS_LABELS: Record<AccountStatus, string> = {
   pending_activation: 'Chờ kích hoạt',
 };
 
-export const ROLE_OPTIONS: { value: UserRole; label: string }[] = (
-  Object.entries(ROLE_LABELS) as [UserRole, string][]
+export const ROLE_OPTIONS: { value: VietnameseRole; label: string }[] = (
+  Object.entries(ROLE_LABELS) as [VietnameseRole, string][]
 ).map(([value, label]) => ({ value, label }));
 
 /** Departments offered in the account dialogs (synthetic names for the UI milestone). */
@@ -45,7 +48,7 @@ export type ProvisioningFieldKey =
  * so the administrator can see why an account cannot be issued here.
  */
 export const ROLE_PROVISIONING: Record<
-  UserRole,
+  VietnameseRole,
   {
     fields: ProvisioningFieldKey[];
     identifierLabel: string;
@@ -54,35 +57,35 @@ export const ROLE_PROVISIONING: Record<
     notice: string;
   }
 > = {
-  physician: {
+  BacSi: {
     fields: ['username', 'email', 'phone', 'identityNumber', 'department'],
     identifierLabel: 'Mã nhân viên (hệ thống sinh)',
     identifierPreview: 'NV-26-00XX',
     creatable: true,
     notice: 'Bác sĩ cần khoa công tác để thấy hồ sơ bệnh nhân đúng phạm vi.',
   },
-  nurse: {
+  DieuDuong: {
     fields: ['username', 'email', 'phone', 'identityNumber', 'department'],
     identifierLabel: 'Mã nhân viên (hệ thống sinh)',
     identifierPreview: 'NV-26-00XX',
     creatable: true,
     notice: 'Điều dưỡng ghi sinh hiệu theo giường được phân công trong khoa.',
   },
-  paraclinical_tech: {
+  KyThuatVienCLS: {
     fields: ['username', 'email', 'phone', 'identityNumber', 'department'],
     identifierLabel: 'Mã nhân viên (hệ thống sinh)',
     identifierPreview: 'NV-26-00XX',
     creatable: true,
     notice: 'Kỹ thuật viên xử phiếu chỉ định cận lâm sàng của khoa xét nghiệm / chẩn đoán hình ảnh.',
   },
-  receptionist: {
+  NhanVienTiepDon: {
     fields: ['username', 'email', 'phone', 'identityNumber', 'department'],
     identifierLabel: 'Mã nhân viên (hệ thống sinh)',
     identifierPreview: 'NV-26-00XX',
     creatable: true,
     notice: 'Nhân viên tiếp đón tạo hồ sơ bệnh nhân và xếp hàng đợi khám.',
   },
-  patient: {
+  Patient: {
     fields: ['phone', 'identityNumber'],
     identifierLabel: 'Mã bệnh nhân (hệ thống sinh)',
     identifierPreview: 'BN-26-00XX',
@@ -90,7 +93,7 @@ export const ROLE_PROVISIONING: Record<
     notice:
       'Tài khoản bệnh nhân lấy mã định danh làm tên đăng nhập. Liên kết kích hoạt qua email chỉ được gửi khi bệnh nhân đã có email trong hồ sơ.',
   },
-  admin: {
+  Admin: {
     fields: ['username', 'email', 'phone', 'department'],
     identifierLabel: 'Mã quản trị (hệ thống sinh)',
     identifierPreview: 'ADM-00X',

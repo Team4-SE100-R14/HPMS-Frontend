@@ -1,6 +1,11 @@
 import { createBrowserRouter, Navigate, type RouteObject } from "react-router-dom";
 import { PATHS } from "./paths";
 import { ProtectedRoute } from "./ProtectedRoute";
+import { AccountsPage } from "@/pages/admin/AccountsPage";
+import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
+import { LoginPage } from "@/pages/auth/LoginPage";
+import { TotpSetupPage } from "@/pages/auth/TotpSetupPage";
+import { TotpVerifyPage } from "@/pages/auth/TotpVerifyPage";
 
 /**
  * ============================================================================
@@ -29,11 +34,19 @@ const publicRoutes: RouteObject[] = [
   },
   {
     path: PATHS.AUTH.LOGIN,
-    element: (
-      <div className="flex min-h-screen items-center justify-center bg-canvas text-text-primary">
-        <h1 className="text-xl font-semibold font-heading">Login</h1>
-      </div>
-    ),
+    element: <LoginPage />,
+  },
+  {
+    path: PATHS.AUTH.FORGOT_PASSWORD,
+    element: <ForgotPasswordPage />,
+  },
+  {
+    path: PATHS.AUTH.MFA_SETUP,
+    element: <TotpSetupPage />,
+  },
+  {
+    path: PATHS.AUTH.MFA_VERIFY,
+    element: <TotpVerifyPage />,
   },
 ];
 
@@ -54,6 +67,7 @@ const patientRoutes: RouteObject[] = [
 
 /** 4. Admin & Governance Routes (Quản trị viên) */
 const adminRoutes: RouteObject[] = [
+  { path: PATHS.ADMIN.ACCOUNTS, element: <AccountsPage /> },
   // Attach admin pages here, e.g.:
   // { path: PATHS.ADMIN.DASHBOARD, element: <AdminDashboardPage /> },
 ];

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { PATHS } from '@/router/paths';
 import { AccountContextBanner } from '@/components/auth/AccountContextBanner';
 import { RecoveryCodeList } from '@/components/auth/RecoveryCodeList';
 import { TotpCodeInput } from '@/components/auth/TotpCodeInput';
@@ -26,7 +27,7 @@ export function TotpSetupPage() {
 
   const confirmCode = () => setPhase('recovery');
 
-  const finish = () => navigate('/mfa/verify');
+  const finish = () => navigate(PATHS.AUTH.MFA_VERIFY);
 
   return (
     <AuthLayout

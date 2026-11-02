@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { PATHS } from '@/router/paths';
 import type { ManagedAccount } from '@/types/account';
 import { ROLE_LABELS } from '@/utils/roles';
 
@@ -31,7 +32,7 @@ export function AccountContextBanner({ account }: { account: ManagedAccount }) {
           </p>
         </div>
       </div>
-      <Link to="/login" className="text-xs font-medium text-brand-deep hover:underline">
+      <Link to={PATHS.AUTH.LOGIN} className="text-xs font-medium text-brand-deep hover:underline">
         Không phải bạn? Quay lại đăng nhập
       </Link>
     </div>
