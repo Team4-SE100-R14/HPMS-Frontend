@@ -7,10 +7,17 @@ type TotpCodeInputProps = {
   onChange: (value: string) => void;
   invalid?: boolean;
   describedBy?: string;
+  groupLabel?: string;
 };
 
 /** Six single-character boxes that behave like one numeric field. */
-export function TotpCodeInput({ value, onChange, invalid = false, describedBy }: TotpCodeInputProps) {
+export function TotpCodeInput({
+  value,
+  onChange,
+  invalid = false,
+  describedBy,
+  groupLabel = 'Mã xác thực 6 chữ số',
+}: TotpCodeInputProps) {
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
 
   const writeAt = (index: number, characters: string) => {
@@ -58,7 +65,7 @@ export function TotpCodeInput({ value, onChange, invalid = false, describedBy }:
   return (
     <div
       role="group"
-      aria-label="Mã xác thực 6 chữ số"
+      aria-label={groupLabel}
       className="mx-auto flex w-full max-w-sm justify-center gap-2 sm:gap-3"
     >
       {Array.from({ length: CODE_LENGTH }, (_, index) => (

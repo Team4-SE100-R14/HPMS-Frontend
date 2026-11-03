@@ -103,7 +103,7 @@ export function CreateAccountModal({ onClose, onCreated }: CreateAccountModalPro
             <Button variant="secondary" onClick={() => setCreated(false)}>
               Tạo tài khoản khác
             </Button>
-            <Button onClick={onClose}>Lưu &amp; gửi liên kết kích hoạt</Button>
+            <Button onClick={onClose}>Lưu &amp; chuyển mật khẩu khởi tạo</Button>
           </div>
         ) : (
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -111,7 +111,7 @@ export function CreateAccountModal({ onClose, onCreated }: CreateAccountModalPro
               Hủy bỏ
             </Button>
             <Button type="submit" form="create-account-form" icon="plus" disabled={!provisioning.creatable}>
-              Cấp tài khoản &amp; gửi liên kết kích hoạt
+              Cấp tài khoản &amp; gửi mật khẩu khởi tạo
             </Button>
           </div>
         )
@@ -120,8 +120,8 @@ export function CreateAccountModal({ onClose, onCreated }: CreateAccountModalPro
       {created ? (
         <div className="space-y-5 p-6">
           <Alert tone="success" title="Đã tạo tài khoản (minh họa)">
-            Liên kết kích hoạt và mật khẩu khởi tạo chỉ hiển thị một lần. Bản ghi ở trạng thái chờ kích hoạt cho tới
-            khi người dùng đăng nhập lần đầu.
+            Mật khẩu khởi tạo chỉ hiển thị một lần và được chuyển tới người dùng qua kênh an toàn; hệ thống không phát
+            hành liên kết kích hoạt tự đăng ký. Bản ghi chưa dùng được cho tới lần đăng nhập đầu tiên.
           </Alert>
           <dl className="grid gap-3 sm:grid-cols-2">
             <SummaryRow label="Họ và tên" value={draft.fullName} />
@@ -133,7 +133,7 @@ export function CreateAccountModal({ onClose, onCreated }: CreateAccountModalPro
               mono
             />
             <SummaryRow label="Mật khẩu khởi tạo" value={DEMO_INITIAL_PASSWORD} mono />
-            <SummaryRow label="Trạng thái" value="Chờ kích hoạt" />
+            <SummaryRow label="Trạng thái" value="Chờ đăng nhập lần đầu" />
           </dl>
           <p className="caption-meta text-text-muted">
             Ở lần đăng nhập đầu, người dùng buộc đổi mật khẩu và hoàn tất thiết lập TOTP trước khi dùng bất kỳ chức

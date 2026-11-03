@@ -17,7 +17,7 @@ export const ROLE_LABELS: Record<VietnameseRole, string> = {
 export const ACCOUNT_STATUS_LABELS: Record<AccountStatus, string> = {
   active: 'Đang hoạt động',
   locked: 'Đã khóa',
-  pending_activation: 'Chờ kích hoạt',
+  pending_activation: 'Chờ đăng nhập lần đầu',
 };
 
 export const ROLE_OPTIONS: { value: VietnameseRole; label: string }[] = (
@@ -91,7 +91,7 @@ export const ROLE_PROVISIONING: Record<
     identifierPreview: 'BN-26-00XX',
     creatable: true,
     notice:
-      'Tài khoản bệnh nhân lấy mã định danh làm tên đăng nhập. Liên kết kích hoạt qua email chỉ được gửi khi bệnh nhân đã có email trong hồ sơ.',
+      'Tài khoản bệnh nhân lấy mã định danh làm tên đăng nhập. Lưu ý: tài liệu mới chỉ mô tả Tiếp đón tạo hồ sơ sức khỏe, chưa quy định ai cấp tài khoản đăng nhập cho bệnh nhân.',
   },
   Admin: {
     fields: ['username', 'email', 'phone', 'department'],
@@ -99,7 +99,7 @@ export const ROLE_PROVISIONING: Record<
     identifierPreview: 'ADM-00X',
     creatable: false,
     notice:
-      'Quy trình nghiệp vụ hiện chưa cho phép một Quản trị viên cấp tài khoản cho Quản trị viên ngang hàng (chống leo quyền). Cần quyết định của nhóm trước khi làm màn hình này.',
+      'Một Quản trị viên không được cấp tài khoản cho Quản trị viên ngang hàng (chống leo thang đặc quyền). Ngoài ra chưa có định dạng mã quản trị và chưa có quy trình tạo Admin đầu tiên — cần chốt với nhóm.',
   },
 };
 

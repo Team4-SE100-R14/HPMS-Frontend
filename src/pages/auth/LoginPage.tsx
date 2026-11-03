@@ -80,8 +80,8 @@ export function LoginPage() {
         {lockedUntilLabel && (
           <Alert id="login-lockout" tone="danger" title="Tài khoản đang bị tạm khóa">
             <p>
-              Tài khoản bị khóa 15 phút sau 5 lần nhập sai liên tiếp. Thời gian còn lại:{' '}
-              <strong className="font-mono">{lockedUntilLabel}</strong>.
+              Tài khoản bị khóa 15 phút sau 5 lần nhập sai liên tiếp, kèm backoff tăng dần ở các vòng sau. Thời gian
+              còn lại: <strong className="mono-data">{lockedUntilLabel}</strong>.
             </p>
             <p className="mt-1">
               Liên hệ Quản trị viên để mở khóa sớm qua{' '}

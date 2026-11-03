@@ -2,6 +2,9 @@
 
 export const TOTP_PERIOD_SECONDS = 30;
 
+/** SMS OTP window for patient password reset (SRS UC-AUTH-01, branch 6). */
+export const SMS_OTP_VALIDITY_SECONDS = 120;
+
 /** Frozen value for the countdown ring; becomes live data after backend integration. */
 export const TOTP_WINDOW_REMAINING_SECONDS = 18;
 
