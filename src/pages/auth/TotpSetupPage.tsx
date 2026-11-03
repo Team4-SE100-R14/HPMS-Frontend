@@ -57,13 +57,13 @@ export function TotpSetupPage() {
                   onChange={setCode}
                   describedBy={code && !isSixDigitCode(code) ? 'setup-code-error' : undefined}
                 />
-                <p className="text-center text-xs leading-relaxed text-text-muted">
+                <p className="text-center caption-meta text-text-muted">
                   Mã minh họa cho giai đoạn giao diện:{' '}
                   <strong className="font-mono">{DEMO_TOTP_CODE}</strong> · cửa sổ mã hiện tại còn{' '}
                   {TOTP_WINDOW_REMAINING_SECONDS}s.
                 </p>
                 {code && !isSixDigitCode(code) && (
-                  <p id="setup-code-error" role="alert" className="text-center text-xs text-critical">
+                  <p id="setup-code-error" role="alert" className="text-center caption-meta text-critical">
                     Mã xác thực gồm đúng 6 chữ số.
                   </p>
                 )}
@@ -90,7 +90,7 @@ export function TotpSetupPage() {
                 </Button>
               </div>
             ) : (
-              <p className="rounded-xl border border-dashed border-border-subtle bg-canvas p-4 text-sm text-text-muted">
+              <p className="rounded-xl border border-dashed border-border-subtle bg-canvas p-4 body-clinical text-text-muted">
                 Bộ mã khôi phục chỉ hiển thị một lần, ngay sau khi bạn xác minh mã 6 số.
               </p>
             )}
@@ -106,20 +106,20 @@ function StepLabel({ index, title, active }: { index: number; title: string; act
     <div className="flex items-center gap-3">
       <span
         aria-hidden="true"
-        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full label-ui ${
           active ? 'bg-brand-primary text-surface' : 'bg-subsurface text-text-muted'
         }`}
       >
         {index}
       </span>
-      <h2 className={`text-sm font-semibold ${active ? 'text-text-primary' : 'text-text-muted'}`}>{title}</h2>
+      <h2 className={`heading-card ${active ? 'text-text-primary' : 'text-text-muted'}`}>{title}</h2>
     </div>
   );
 }
 
 function Done({ label }: { label: string }) {
   return (
-    <p className="flex items-center gap-2 rounded-lg bg-normal-bg px-4 py-3 text-sm font-medium text-normal">
+    <p className="flex items-center gap-2 rounded-lg bg-normal-bg px-4 py-3 body-clinical text-normal">
       <Icon name="check" className="h-4 w-4 shrink-0" />
       {label}
     </p>

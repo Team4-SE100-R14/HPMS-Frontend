@@ -48,11 +48,11 @@ export function AccountsPage() {
               <Icon name="heart" className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-sm font-bold leading-tight text-text-primary">HPMS</p>
-              <p className="text-xs text-text-muted">Quản trị hệ thống &amp; phân quyền</p>
+              <p className="label-ui text-text-primary">HPMS</p>
+              <p className="caption-meta text-text-muted">Quản trị hệ thống &amp; phân quyền</p>
             </div>
           </div>
-          <Link to={PATHS.AUTH.LOGIN} className="text-sm font-medium text-brand-deep hover:underline">
+          <Link to={PATHS.AUTH.LOGIN} className="body-clinical text-brand-deep hover:underline">
             Quay lại đăng nhập
           </Link>
         </div>
@@ -61,9 +61,9 @@ export function AccountsPage() {
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="mb-2 text-xs font-semibold text-brand-deep">Quản trị danh tính &amp; phân quyền</p>
-            <h1 className="text-2xl font-semibold text-text-primary">Quản lý tài khoản người dùng</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-text-muted">
+            <p className="mb-2 label-ui text-brand-deep">Quản trị danh tính &amp; phân quyền</p>
+            <h1 className="heading-page text-text-primary">Quản lý tài khoản người dùng</h1>
+            <p className="mt-2 max-w-2xl body-clinical text-text-muted">
               Cấp tài khoản cho từng vai trò, giới hạn phạm vi theo khoa và đặt lại mật khẩu sau khi xác minh danh
               tính.
             </p>
@@ -86,7 +86,7 @@ export function AccountsPage() {
 
         <AccountsTable accounts={visibleAccounts} onResetPassword={setResetTarget} />
 
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-none border-t border-border-subtle bg-surface px-5 py-3 text-xs text-text-muted">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-none border-t border-border-subtle bg-surface px-5 py-3 caption-meta text-text-muted">
           <p>
             Hiển thị {visibleAccounts.length} / {accounts.length} tài khoản mẫu
           </p>

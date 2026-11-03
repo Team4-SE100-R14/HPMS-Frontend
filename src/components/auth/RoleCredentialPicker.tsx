@@ -12,7 +12,7 @@ type RoleCredentialPickerProps = {
 export function RoleCredentialPicker({ accounts, selectedId, onSelect }: RoleCredentialPickerProps) {
   return (
     <div>
-      <p className="mb-3 text-xs font-medium text-text-muted">Chọn vai trò đăng nhập</p>
+      <p className="mb-3 label-ui text-text-muted">Chọn vai trò đăng nhập</p>
       <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Vai trò đăng nhập">
         {accounts.map((account) => {
           const selected = account.id === selectedId;
@@ -22,7 +22,7 @@ export function RoleCredentialPicker({ accounts, selectedId, onSelect }: RoleCre
               type="button"
               aria-pressed={selected}
               onClick={() => onSelect(account)}
-              className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-medium transition-colors ${
+              className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-2 label-ui transition-colors ${
                 selected
                   ? 'border-brand-primary bg-brand-surface text-brand-deep'
                   : 'border-border-subtle bg-surface text-text-secondary hover:bg-subsurface'

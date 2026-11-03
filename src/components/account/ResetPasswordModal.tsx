@@ -70,10 +70,10 @@ export function ResetPasswordModal({ account, onClose }: ResetPasswordModalProps
             mã TOTP hiện tại vẫn còn hiệu lực.
           </Alert>
           <div className="rounded-lg border border-border-strong bg-canvas px-4 py-3">
-            <p className="text-xs font-semibold text-text-muted">Mật khẩu khởi tạo (minh họa)</p>
-            <p className="mt-1 font-mono text-sm font-semibold text-text-primary">{DEMO_TEMPORARY_PASSWORD}</p>
+            <p className="label-ui text-text-muted">Mật khẩu khởi tạo (minh họa)</p>
+            <p className="mt-1 mono-data text-text-primary">{DEMO_TEMPORARY_PASSWORD}</p>
           </div>
-          <p className="text-xs leading-relaxed text-text-muted">
+          <p className="caption-meta text-text-muted">
             Giai đoạn giao diện: chưa ghi nhật ký kiểm toán. Khi tích hợp backend, thao tác này lưu người thực hiện,
             lý do và thời điểm.
           </p>
@@ -81,8 +81,8 @@ export function ResetPasswordModal({ account, onClose }: ResetPasswordModalProps
       ) : (
         <form id="reset-password-form" onSubmit={handleSubmit} className="space-y-5 p-6" noValidate>
           <div className="rounded-lg border border-border-subtle bg-canvas px-4 py-3">
-            <p className="text-sm font-semibold text-text-primary">{account.fullName}</p>
-            <p className="mt-1 font-mono text-xs text-text-muted">
+            <p className="heading-card text-text-primary">{account.fullName}</p>
+            <p className="mt-1 mono-xs text-text-muted">
               {account.username} · {account.id}
             </p>
           </div>

@@ -28,7 +28,7 @@ export function AccountFilterBar({ filter, onChange }: AccountFilterBarProps) {
           value={filter.query}
           onChange={(event) => update({ query: event.target.value })}
           placeholder="Tìm theo họ tên, tên đăng nhập hoặc mã định danh..."
-          className="w-full rounded-lg border border-border-subtle bg-canvas py-2.5 pl-9 pr-3 text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-brand-primary"
+          className="w-full rounded-lg border border-border-subtle bg-canvas py-2.5 pl-9 pr-3 body-clinical text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-brand-primary"
         />
       </div>
       <SelectInput

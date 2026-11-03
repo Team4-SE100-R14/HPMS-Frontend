@@ -63,7 +63,7 @@ export function TotpVerifyPage() {
             {mode === 'totp' ? (
               <div className="space-y-5">
                 <div>
-                  <p className="mb-4 text-center text-sm font-medium text-text-secondary">Mã xác thực 6 chữ số</p>
+                  <p className="mb-4 text-center body-clinical text-text-secondary">Mã xác thực 6 chữ số</p>
                   <TotpCodeInput value={code} onChange={setCode} describedBy="totp-hint" />
                 </div>
                 <TotpCountdownRing remainingSeconds={TOTP_WINDOW_REMAINING_SECONDS} />
@@ -91,15 +91,15 @@ export function TotpVerifyPage() {
           <button
             type="button"
             onClick={() => switchMode(mode === 'totp' ? 'recovery' : 'totp')}
-            className="text-sm font-medium text-brand-deep hover:underline"
+            className="body-clinical text-brand-deep hover:underline"
           >
             {mode === 'totp' ? 'Dùng mã khôi phục dự phòng' : 'Quay lại mã xác thực 6 số'}
           </button>
-          <p id="totp-hint" className="text-xs leading-relaxed text-text-muted">
+          <p id="totp-hint" className="caption-meta text-text-muted">
             Nhập sai quá 3 lần, hệ thống sẽ hủy phiên và yêu cầu đăng nhập lại. Mã minh họa cho giai đoạn giao diện:{' '}
             <strong className="font-mono">{DEMO_TOTP_CODE}</strong>.
           </p>
-          <p className="text-xs leading-relaxed text-text-muted">
+          <p className="caption-meta text-text-muted">
             Chưa cài ứng dụng xác thực? Xem lại{' '}
             <Link to={PATHS.AUTH.MFA_SETUP} className="font-medium text-brand-deep hover:underline">
               màn hình thiết lập TOTP

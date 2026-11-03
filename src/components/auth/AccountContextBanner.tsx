@@ -19,20 +19,20 @@ export function AccountContextBanner({ account }: { account: ManagedAccount }) {
       <div className="flex min-w-0 items-center gap-3">
         <span
           aria-hidden="true"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-surface text-xs font-bold text-brand-deep"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-surface label-ui text-brand-deep"
         >
           {initials(account.fullName)}
         </span>
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-text-primary">
+          <p className="truncate heading-card text-text-primary">
             {account.fullName} · {ROLE_LABELS[account.role]}
           </p>
-          <p className="truncate font-mono text-xs text-text-muted">
+          <p className="truncate mono-xs text-text-muted">
             {account.username} · {account.id}
           </p>
         </div>
       </div>
-      <Link to={PATHS.AUTH.LOGIN} className="text-xs font-medium text-brand-deep hover:underline">
+      <Link to={PATHS.AUTH.LOGIN} className="label-ui text-brand-deep hover:underline">
         Không phải bạn? Quay lại đăng nhập
       </Link>
     </div>

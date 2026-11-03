@@ -29,23 +29,23 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
               <Icon name="heart" className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-lg font-bold leading-tight">HPMS</p>
-              <p className="text-xs text-surface/70">Hospital &amp; Patient Management System</p>
+              <p className="heading-section">HPMS</p>
+              <p className="caption-meta text-surface/70">Hospital &amp; Patient Management System</p>
             </div>
           </div>
-          <h2 className="mt-10 text-2xl font-semibold leading-snug">
+          <h2 className="mt-10 display-xl">
             Không gian làm việc lâm sàng tập trung, một điểm truy cập cho toàn bệnh viện.
           </h2>
           <ul className="mt-8 space-y-4">
             {SECURITY_POINTS.map((point) => (
-              <li key={point.label} className="flex items-start gap-3 text-sm leading-relaxed text-surface/85">
+              <li key={point.label} className="flex items-start gap-3 body-clinical text-surface/85">
                 <Icon name={point.icon} className="mt-0.5 h-5 w-5 shrink-0" />
                 <span>{point.label}</span>
               </li>
             ))}
           </ul>
         </div>
-        <p className="text-xs leading-relaxed text-surface/60">
+        <p className="caption-meta text-surface/60">
           Mọi hành vi truy cập đều được ghi nhật ký kiểm toán. Không nhập dữ liệu bệnh nhân thật vào tài khoản
           minh họa.
         </p>
@@ -58,8 +58,8 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
               <Icon name="heart" className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-lg font-bold leading-tight text-text-primary">HPMS</p>
-              <p className="text-xs text-text-muted">Hệ thống Quản lý Bệnh viện &amp; Bệnh nhân</p>
+              <p className="heading-section text-text-primary">HPMS</p>
+              <p className="caption-meta text-text-muted">Hệ thống Quản lý Bệnh viện &amp; Bệnh nhân</p>
             </div>
           </Link>
 
@@ -68,15 +68,15 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
             className="animate-fade-in rounded-xl border border-border-subtle bg-surface p-5 shadow-clinical-sm sm:p-8"
           >
             <header className="mb-6">
-              <h1 id={headingId} className="text-2xl font-semibold text-text-primary">
+              <h1 id={headingId} className="heading-page text-text-primary">
                 {title}
               </h1>
-              {description && <p className="mt-2 text-sm leading-relaxed text-text-muted">{description}</p>}
+              {description && <p className="mt-2 body-clinical text-text-muted">{description}</p>}
             </header>
             {children}
           </section>
 
-          <footer className="mt-6 flex items-start justify-center gap-2 text-center text-xs leading-relaxed text-text-muted">
+          <footer className="mt-6 flex items-start justify-center gap-2 text-center caption-meta text-text-muted">
             <Icon name="shield" className="mt-0.5 h-4 w-4 shrink-0" />
             {footer ?? 'Hệ thống Quản lý Bệnh viện & Bệnh nhân HPMS — truyền tải qua TLS 1.3'}
           </footer>

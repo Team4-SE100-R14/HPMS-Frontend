@@ -135,7 +135,7 @@ export function CreateAccountModal({ onClose, onCreated }: CreateAccountModalPro
             <SummaryRow label="Mật khẩu khởi tạo" value={DEMO_INITIAL_PASSWORD} mono />
             <SummaryRow label="Trạng thái" value="Chờ kích hoạt" />
           </dl>
-          <p className="text-xs leading-relaxed text-text-muted">
+          <p className="caption-meta text-text-muted">
             Ở lần đăng nhập đầu, người dùng buộc đổi mật khẩu và hoàn tất thiết lập TOTP trước khi dùng bất kỳ chức
             năng nào.
           </p>
@@ -224,7 +224,7 @@ export function CreateAccountModal({ onClose, onCreated }: CreateAccountModalPro
             )}
           </div>
 
-          <p className="text-xs leading-relaxed text-text-muted">
+          <p className="caption-meta text-text-muted">
             Giai đoạn giao diện: biểu mẫu chưa gọi API, và vai trò Quản trị viên hiển thị thông báo vì nghiệp vụ hiện
             tại chưa cho phép cấp tài khoản Admin ngang hàng.
           </p>
@@ -237,8 +237,8 @@ export function CreateAccountModal({ onClose, onCreated }: CreateAccountModalPro
 function SummaryRow({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="rounded-lg border border-border-subtle bg-canvas px-4 py-3">
-      <dt className="text-xs font-semibold text-text-muted">{label}</dt>
-      <dd className={`mt-1 text-sm font-medium text-text-primary ${mono ? 'font-mono' : ''}`}>{value}</dd>
+      <dt className="label-ui text-text-muted">{label}</dt>
+      <dd className={`mt-1 ${mono ? 'mono-data' : 'body-clinical'} text-text-primary`}>{value}</dd>
     </div>
   );
 }

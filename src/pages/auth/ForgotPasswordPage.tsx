@@ -74,13 +74,13 @@ export function ForgotPasswordPage() {
         </Alert>
 
         <section aria-labelledby="reset-process" className="rounded-xl border border-border-subtle bg-canvas p-5">
-          <h2 id="reset-process" className="text-sm font-semibold text-text-primary">
+          <h2 id="reset-process" className="heading-card text-text-primary">
             Quy trình đặt lại mật khẩu
           </h2>
           <ol className="mt-4 space-y-3">
             {RESET_STEPS.map((step, index) => (
-              <li key={step} className="flex gap-3 text-sm leading-relaxed text-text-secondary">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-surface text-xs font-semibold text-brand-deep">
+              <li key={step} className="flex gap-3 body-clinical text-text-secondary">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-surface label-ui text-brand-deep">
                   {index + 1}
                 </span>
                 <span>{step}</span>
@@ -92,11 +92,11 @@ export function ForgotPasswordPage() {
         <dl className="grid gap-3 sm:grid-cols-3">
           {CONTACTS.map((contactItem) => (
             <div key={contactItem.label} className="rounded-lg border border-border-subtle bg-surface p-4">
-              <dt className="flex items-center gap-2 text-xs font-semibold text-text-muted">
+              <dt className="flex items-center gap-2 label-ui text-text-muted">
                 <Icon name={contactItem.icon} className="h-4 w-4" />
                 {contactItem.label}
               </dt>
-              <dd className="mt-1.5 text-sm font-medium leading-relaxed text-text-primary">{contactItem.value}</dd>
+              <dd className="mt-1.5 body-clinical text-text-primary">{contactItem.value}</dd>
             </div>
           ))}
         </dl>
@@ -160,7 +160,7 @@ export function ForgotPasswordPage() {
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Link
                 to={PATHS.AUTH.LOGIN}
-                className="inline-flex items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold text-text-secondary transition-colors hover:bg-subsurface"
+                className="inline-flex items-center justify-center rounded-lg px-4 py-2.5 heading-card text-text-secondary transition-colors hover:bg-subsurface"
               >
                 Quay lại đăng nhập
               </Link>
@@ -171,7 +171,7 @@ export function ForgotPasswordPage() {
           </form>
         )}
 
-        <p className="text-xs leading-relaxed text-text-muted">
+        <p className="caption-meta text-text-muted">
           Giai đoạn giao diện: mẫu biểu chỉ hiển thị, chưa gửi dữ liệu đi đâu. Khi tích hợp backend, nút gửi sẽ tạo
           một yêu cầu hỗ trợ ở trạng thái chờ xác minh.
         </p>

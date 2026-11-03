@@ -9,7 +9,7 @@ export function TotpCountdownRing({
   periodSeconds?: number;
 }) {
   return (
-    <div className="flex items-center justify-center gap-3 text-sm text-text-muted">
+    <div className="flex items-center justify-center gap-3 body-clinical text-text-muted">
       <div className="relative h-10 w-10 shrink-0">
         <svg aria-hidden="true" viewBox="0 0 40 40" className="h-full w-full -rotate-90">
           <circle
@@ -36,7 +36,7 @@ export function TotpCountdownRing({
         </svg>
         <span
           aria-hidden="true"
-          className="absolute inset-0 flex items-center justify-center font-mono text-xs font-semibold text-brand-deep"
+          className="absolute inset-0 flex items-center justify-center mono-data text-brand-deep"
         >
           {remainingSeconds}
         </span>

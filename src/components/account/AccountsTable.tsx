@@ -20,8 +20,8 @@ export function AccountsTable({ accounts, onResetPassword }: AccountsTableProps)
   return (
     <div className="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-clinical-sm">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[900px] text-left text-sm">
-          <thead className="border-b border-border-subtle bg-canvas text-xs text-text-muted">
+        <table className="w-full min-w-[900px] text-left body-clinical">
+          <thead className="border-b border-border-subtle bg-canvas caption-meta text-text-muted">
             <tr>
               {COLUMNS.map((column) => (
                 <th key={column} className="whitespace-nowrap px-5 py-3 font-semibold">
@@ -40,12 +40,12 @@ export function AccountsTable({ accounts, onResetPassword }: AccountsTableProps)
                   <p className="font-semibold text-text-primary">
                     {account.fullName}
                     {account.isCurrentUser && (
-                      <span className="ml-2 rounded-full bg-brand-surface px-2 py-0.5 text-xs font-medium text-brand-deep">
+                      <span className="ml-2 rounded-full bg-brand-surface px-2 py-0.5 label-ui text-brand-deep">
                         đang đăng nhập
                       </span>
                     )}
                   </p>
-                  <p className="mt-1 font-mono text-xs text-text-muted">
+                  <p className="mt-1 mono-xs text-text-muted">
                     {account.username} · {account.id}
                   </p>
                 </td>
@@ -54,7 +54,7 @@ export function AccountsTable({ accounts, onResetPassword }: AccountsTableProps)
                 <td className="px-5 py-4">
                   <StatusBadge tone={STATUS_TONES[account.status]} label={ACCOUNT_STATUS_LABELS[account.status]} />
                   {account.lockedUntilLabel && (
-                    <p className="mt-1.5 font-mono text-xs text-text-muted">mở khóa sau {account.lockedUntilLabel}</p>
+                    <p className="mt-1.5 mono-xs text-text-muted">mở khóa sau {account.lockedUntilLabel}</p>
                   )}
                 </td>
                 <td className="px-5 py-4">
@@ -63,9 +63,9 @@ export function AccountsTable({ accounts, onResetPassword }: AccountsTableProps)
                     tone={account.totpStatus === 'enrolled' ? 'normal' : 'warning'}
                     label={account.totpStatus === 'enrolled' ? 'Đã bật' : 'Chưa thiết lập'}
                   />
-                  <p className="mt-1.5 font-mono text-xs text-text-muted">{account.recoveryCodesLeft}/8 mã còn lại</p>
+                  <p className="mt-1.5 mono-xs text-text-muted">{account.recoveryCodesLeft}/8 mã còn lại</p>
                 </td>
-                <td className="whitespace-nowrap px-5 py-4 font-mono text-xs text-text-secondary">
+                <td className="whitespace-nowrap px-5 py-4 mono-xs text-text-secondary">
                   {account.lastLoginAt}
                 </td>
                 <td className="px-5 py-4">
@@ -83,7 +83,7 @@ export function AccountsTable({ accounts, onResetPassword }: AccountsTableProps)
             ))}
             {accounts.length === 0 && (
               <tr>
-                <td colSpan={COLUMNS.length} className="px-5 py-12 text-center text-sm text-text-muted">
+                <td colSpan={COLUMNS.length} className="px-5 py-12 text-center body-clinical text-text-muted">
                   Không tìm thấy tài khoản phù hợp với bộ lọc hiện tại.
                 </td>
               </tr>

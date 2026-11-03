@@ -23,7 +23,7 @@ export function Alert({ tone = 'info', id, title, children }: AlertProps) {
     <div
       id={id}
       role={tone === 'danger' ? 'alert' : 'status'}
-      className={`flex items-start gap-3 rounded-lg border p-4 text-sm leading-relaxed ${TONES[tone]}`}
+      className={`flex items-start gap-3 rounded-lg border p-4 body-clinical ${TONES[tone]}`}
     >
       <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0" />
       <div className="min-w-0 space-y-1">

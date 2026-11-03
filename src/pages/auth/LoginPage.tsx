@@ -72,7 +72,7 @@ export function LoginPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <CheckboxInput label="Ghi nhớ phiên đăng nhập" checked={remember} onChange={setRemember} />
-          <Link to={PATHS.AUTH.FORGOT_PASSWORD} className="text-sm font-medium text-brand-deep hover:underline">
+          <Link to={PATHS.AUTH.FORGOT_PASSWORD} className="body-clinical text-brand-deep hover:underline">
             Quên mật khẩu?
           </Link>
         </div>
@@ -115,7 +115,7 @@ export function LoginPage() {
         </Alert>
         <Link
           to={PATHS.ADMIN.ACCOUNTS}
-          className="inline-flex items-center gap-2 text-sm font-medium text-brand-deep hover:underline"
+          className="inline-flex items-center gap-2 body-clinical text-brand-deep hover:underline"
         >
           <Icon name="users" className="h-4 w-4" />
           Quản lý tài khoản &amp; phân quyền ({DEMO_ACCOUNTS.length} bản ghi mẫu)

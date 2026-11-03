@@ -31,10 +31,10 @@ export function CheckboxInput({
         {...props}
       />
       <div className="min-w-0">
-        <label htmlFor={id} className="block text-sm leading-relaxed text-text-secondary">
+        <label htmlFor={id} className="block body-clinical text-text-secondary">
           {label}
         </label>
-        {description && <p className="mt-1 text-xs leading-relaxed text-text-muted">{description}</p>}
+        {description && <p className="mt-1 caption-meta text-text-muted">{description}</p>}
       </div>
     </div>
   );

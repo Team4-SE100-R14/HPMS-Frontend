@@ -30,13 +30,13 @@ export function TotpEnrollmentCard({ accountIdentifier }: { accountIdentifier: s
           <img src={qrPlaceholder} alt="Mã QR thiết lập ứng dụng xác thực HPMS" className="h-full w-full" />
         </div>
         <div className="min-w-0 flex-1 space-y-3">
-          <p className="text-sm leading-relaxed text-text-secondary">
+          <p className="body-clinical text-text-secondary">
             Mở Google Authenticator hoặc Microsoft Authenticator, chọn <strong>Thêm tài khoản</strong> rồi quét mã
             bên trái.
           </p>
           <div>
-            <p className="text-xs font-semibold text-text-secondary">Khóa bí mật (Base32)</p>
-            <p className="mt-1 break-all font-mono text-xs text-text-primary">
+            <p className="label-ui text-text-secondary">Khóa bí mật (Base32)</p>
+            <p className="mt-1 break-all mono-xs text-text-primary">
               {formatSecretGroups(DEMO_TOTP_SECRET_BASE32)}
             </p>
           </div>
@@ -49,14 +49,14 @@ export function TotpEnrollmentCard({ accountIdentifier }: { accountIdentifier: s
           >
             {copied ? 'Đã sao chép khóa' : 'Sao chép khóa nhập thủ công'}
           </Button>
-          <p role="status" className="text-xs leading-relaxed text-text-muted">
+          <p role="status" className="caption-meta text-text-muted">
             {copyFailed
               ? 'Trình duyệt chặn bảng nhớ tạm. Hãy chọn và sao chép khóa ở trên.'
               : 'Hoặc nhập khóa này thủ công vào ứng dụng xác thực.'}
           </p>
         </div>
       </div>
-      <div className="flex items-start gap-2 border-t border-border-subtle pt-4 text-xs leading-relaxed text-text-muted">
+      <div className="flex items-start gap-2 border-t border-border-subtle pt-4 caption-meta text-text-muted">
         <Icon name="device" className="mt-0.5 h-4 w-4 shrink-0" />
         <p className="min-w-0 break-all">
           Dải liên kết thiết lập: <span className="font-mono">{buildOtpauthUri(accountIdentifier)}</span>

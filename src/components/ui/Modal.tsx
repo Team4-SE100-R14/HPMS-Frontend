@@ -97,10 +97,10 @@ export function Modal({ title, description, children, footer, onClose, dismissib
             <Icon name="shield" className="h-6 w-6" />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="text-lg font-semibold leading-tight text-text-primary">
+            <h2 id={titleId} className="heading-section text-text-primary">
               {title}
             </h2>
-            {description && <p className="mt-1 text-xs leading-relaxed text-text-muted">{description}</p>}
+            {description && <p className="mt-1 caption-meta text-text-muted">{description}</p>}
           </div>
           {dismissible && (
             <button

@@ -5,7 +5,7 @@ import { Field } from './Field';
 export type SelectOption = { value: string; label: string };
 
 const CONTROL_CLASS =
-  'w-full rounded-lg border bg-canvas px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent transition-colors disabled:cursor-not-allowed disabled:bg-subsurface disabled:text-text-muted';
+  'w-full rounded-lg border bg-canvas px-3 py-2.5 body-clinical text-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent transition-colors disabled:cursor-not-allowed disabled:bg-subsurface disabled:text-text-muted';
 
 type SelectInputProps = SelectHTMLAttributes<HTMLSelectElement> & {
   label?: string;
