@@ -7,6 +7,11 @@ export const PATHS = {
 
   AUTH: {
     LOGIN: "/login",
+    AUTHENTICATOR_SETUP: "/auth/authenticator/setup",
+  },
+
+  ACCOUNT: {
+    SECURITY: "/account/security",
   },
 
   // Clinical Examination & Inpatient Modules (Bác sĩ, Điều dưỡng, Cận lâm sàng)
@@ -33,4 +38,3 @@ export const PATHS = {
 } as const;
 
 export type AppPaths = typeof PATHS;
-
