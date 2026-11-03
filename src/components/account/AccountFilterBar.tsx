@@ -14,7 +14,7 @@ export function AccountFilterBar({ filter, onChange }: AccountFilterBarProps) {
   const update = (patch: Partial<AccountFilter>) => onChange({ ...filter, ...patch });
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface p-4 shadow-sm sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-3 rounded-xl border border-border-subtle bg-surface p-4 shadow-clinical-sm sm:flex-row sm:items-center">
       <div className="relative min-w-0 flex-1">
         <Icon
           name="search"

@@ -18,7 +18,7 @@ type AccountsTableProps = {
 
 export function AccountsTable({ accounts, onResetPassword }: AccountsTableProps) {
   return (
-    <div className="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-sm">
+    <div className="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-clinical-sm">
       <div className="overflow-x-auto">
         <table className="w-full min-w-[900px] text-left text-sm">
           <thead className="border-b border-border-subtle bg-canvas text-xs text-text-muted">

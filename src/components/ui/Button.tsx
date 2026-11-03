@@ -3,11 +3,11 @@ import { Icon, type IconName } from './Icon';
 
 const VARIANTS = {
   primary:
-    'bg-brand-primary text-surface shadow-sm hover:bg-brand-deep disabled:bg-subsurface disabled:text-text-muted',
+    'bg-brand-primary text-surface shadow-clinical-sm hover:bg-brand-deep disabled:bg-subsurface disabled:text-text-muted',
   secondary:
     'border border-border-strong bg-surface text-text-secondary hover:bg-subsurface disabled:text-text-muted',
   ghost: 'text-text-secondary hover:bg-subsurface disabled:text-text-muted',
-  danger: 'bg-critical text-surface shadow-sm hover:bg-critical/90 disabled:bg-subsurface disabled:text-text-muted',
+  danger: 'bg-critical text-surface shadow-clinical-sm hover:bg-critical/90 disabled:bg-subsurface disabled:text-text-muted',
 } as const;
 
 const SIZES = {

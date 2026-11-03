@@ -80,7 +80,7 @@ export function Modal({ title, description, children, footer, onClose, dismissib
   return createPortal(
     <div
       role="presentation"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[1px]"
       onMouseDown={(event) => {
         if (dismissible && event.target === event.currentTarget) onClose();
       }}
@@ -90,7 +90,7 @@ export function Modal({ title, description, children, footer, onClose, dismissib
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`flex max-h-full w-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-2xl ${SIZES[size]}`}
+        className={`flex max-h-full w-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-clinical-xl ${SIZES[size]}`}
       >
         <div className="flex items-start gap-3 border-b border-border-subtle px-6 py-5">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-surface text-brand-deep">

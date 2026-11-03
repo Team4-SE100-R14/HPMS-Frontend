@@ -65,7 +65,7 @@ export function AuthLayout({ title, description, children, footer }: AuthLayoutP
 
           <section
             aria-labelledby={headingId}
-            className="animate-fade-in rounded-xl border border-border-subtle bg-surface p-5 shadow-sm sm:p-8"
+            className="animate-fade-in rounded-xl border border-border-subtle bg-surface p-5 shadow-clinical-sm sm:p-8"
           >
             <header className="mb-6">
               <h1 id={headingId} className="text-2xl font-semibold text-text-primary">
