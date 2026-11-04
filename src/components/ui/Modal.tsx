@@ -1,96 +1,127 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { Icon } from "./Icon";
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Icon } from './Icon';
+
+const SIZES = {
+  sm: 'max-w-md',
+  md: 'max-w-2xl',
+  lg: 'max-w-4xl',
+} as const;
 
 type ModalProps = {
   title: string;
-  description?: string;
+  description?: ReactNode;
   children: ReactNode;
-  footer: ReactNode;
+  footer?: ReactNode;
   onClose: () => void;
+  /** Set to false for steps the user must not abandon (e.g. first-login MFA enrollment). */
   dismissible?: boolean;
-  backdrop?: "default" | "workstation";
+  size?: keyof typeof SIZES;
+  backdrop?: 'default' | 'workstation';
 };
 
-export function Modal({
-  title,
-  description,
-  children,
-  footer,
-  onClose,
-  dismissible = true,
-  backdrop = "default",
-}: ModalProps) {
-  const dialog = useRef<HTMLDialogElement>(null);
+/** Dialog shell with a labelled heading, focus trap and Escape handling. */
+export function Modal({ title, description, children, footer, onClose, dismissible = true, size = 'md', backdrop = 'default' }: ModalProps) {
+  const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
-  const descriptionId = useId();
+  const closeRef = useRef(onClose);
 
   useEffect(() => {
-    const element = dialog.current;
-    const previousFocus = document.activeElement;
+    closeRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const previousFocus = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
-    element?.showModal();
-    document.body.style.overflow = "hidden";
-    return () => {
-      element?.close();
-      document.body.style.overflow = previousOverflow;
-      if (previousFocus instanceof HTMLElement) previousFocus.focus();
+    document.body.style.overflow = 'hidden';
+
+    const focusable = () =>
+      Array.from(
+        panel.current?.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href]',
+        ) ?? [],
+      );
+
+    const initial = panel.current?.querySelector<HTMLElement>('[data-initial-focus]') ?? focusable()[0];
+    initial?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && dismissible) {
+        event.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const items = focusable();
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!first) {
+        event.preventDefault();
+        return;
+      }
+      const inside = panel.current?.contains(document.activeElement);
+      if (event.shiftKey && (document.activeElement === first || !inside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !inside)) {
+        event.preventDefault();
+        first.focus();
+      }
     };
-  }, []);
+
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus();
+    };
+  }, [dismissible]);
 
   return createPortal(
-    <dialog
-      ref={dialog}
-      aria-labelledby={titleId}
-      aria-describedby={description ? descriptionId : undefined}
-      aria-modal="true"
-      onCancel={(event) => {
-        event.preventDefault();
-        if (dismissible) onClose();
+    <div
+      role="presentation"
+      className={`fixed inset-0 flex items-center justify-center p-4 ${backdrop === 'workstation' ? 'z-[var(--z-auth-lock)] bg-slate-950/95 backdrop-blur-xl' : 'z-[var(--z-modal)] bg-slate-950/40 backdrop-blur-[1px]'}`}
+      onMouseDown={(event) => {
+        if (dismissible && event.target === event.currentTarget) onClose();
       }}
-      onClick={(event) => {
-        if (!dismissible || event.target !== event.currentTarget) return;
-        const bounds = event.currentTarget.getBoundingClientRect();
-        if (
-          event.clientX < bounds.left ||
-          event.clientX > bounds.right ||
-          event.clientY < bounds.top ||
-          event.clientY > bounds.bottom
-        )
-          onClose();
-      }}
-      className={`fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-xl overflow-y-auto rounded-2xl border border-border-subtle bg-surface p-0 text-text-primary shadow-clinical-xl ${backdrop === "workstation" ? "backdrop:bg-slate-950/95 backdrop:backdrop-blur-xl" : "backdrop:bg-slate-950/55 backdrop:backdrop-blur-sm"}`}
     >
-      <header className="flex items-start justify-between gap-4 border-b border-border-subtle px-6 py-5">
-        <div>
-          <h2 id={titleId} className="font-heading text-xl font-semibold">
-            {title}
-          </h2>
-          {description && (
-            <p
-              id={descriptionId}
-              className="mt-2 text-sm leading-relaxed text-text-muted"
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className={`flex max-h-full w-full flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-clinical-xl ${SIZES[size]}`}
+      >
+        <div className="flex items-start gap-3 border-b border-border-subtle px-6 py-5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-surface text-brand-deep">
+            <Icon name="shield" className="h-6 w-6" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 id={titleId} className="heading-section text-text-primary">
+              {title}
+            </h2>
+            {description && <p className="mt-1 caption-meta text-text-muted">{description}</p>}
+          </div>
+          {dismissible && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Đóng hộp thoại"
+              className="rounded-md p-1.5 text-text-muted hover:bg-subsurface hover:text-text-secondary"
             >
-              {description}
-            </p>
+              <Icon name="close" className="h-4 w-4" />
+            </button>
           )}
         </div>
-        {dismissible && (
-          <button
-            type="button"
-            aria-label="Đóng hộp thoại"
-            onClick={onClose}
-            className="-mr-2 -mt-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-text-muted hover:bg-subsurface focus-visible:outline-2 focus-visible:outline-brand-deep"
-          >
-            <Icon name="close" />
-          </button>
-        )}
-      </header>
-      <div className="space-y-5 p-6">{children}</div>
-      <footer className="flex flex-col-reverse gap-3 border-t border-border-subtle bg-canvas px-6 py-4 sm:flex-row sm:justify-end">
-        {footer}
-      </footer>
-    </dialog>,
+
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+
+        {footer && <div className="border-t border-border-subtle bg-canvas px-6 py-4">{footer}</div>}
+      </div>
+    </div>,
     document.body,
   );
 }
+
+export default Modal;

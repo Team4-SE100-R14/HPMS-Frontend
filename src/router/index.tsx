@@ -1,13 +1,13 @@
-import {
-  createBrowserRouter,
-  Link,
-  Navigate,
-  type RouteObject,
-} from "react-router-dom";
+import { createBrowserRouter, Link, Navigate, type RouteObject } from "react-router-dom";
 import AccountSecurityPage from "@/pages/account/AccountSecurityPage";
 import AuthenticatorSetupPage from "@/pages/auth/AuthenticatorSetupPage";
 import { PATHS } from "./paths";
 import { ProtectedRoute } from "./ProtectedRoute";
+import { AccountsPage } from "@/pages/admin/AccountsPage";
+import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
+import { LoginPage } from "@/pages/auth/LoginPage";
+import { TotpSetupPage } from "@/pages/auth/TotpSetupPage";
+import { TotpVerifyPage } from "@/pages/auth/TotpVerifyPage";
 
 /**
  * ============================================================================
@@ -32,48 +32,27 @@ const publicRoutes: RouteObject[] = [
       <div className="flex min-h-screen items-center justify-center bg-canvas text-text-primary">
         <div className="space-y-5 p-6 text-center">
           <h1 className="text-2xl font-bold font-heading">HPMS Frontend</h1>
-          <Link
-            to={PATHS.ACCOUNT.SECURITY}
-            className="inline-flex min-h-11 items-center rounded-lg bg-brand-deep px-5 py-3 text-sm font-semibold text-white hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-deep"
-          >
-            Bảo mật tài khoản
-          </Link>
+          <Link to={PATHS.ACCOUNT.SECURITY} className="inline-flex min-h-11 items-center rounded-lg bg-brand-deep px-5 py-3 text-sm font-semibold text-white hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-deep">Bảo mật tài khoản</Link>
         </div>
       </div>
     ),
   },
   {
     path: PATHS.AUTH.LOGIN,
-    element: (
-      <div className="flex min-h-screen items-center justify-center bg-canvas text-text-primary">
-        <div className="max-w-md space-y-5 p-6 text-center">
-          <h1 className="text-xl font-semibold font-heading">Đăng nhập</h1>
-          <p className="text-sm text-text-muted">
-            Giao diện đăng nhập chưa được tích hợp. Bạn có thể xem trước bước
-            thiết lập Authenticator.
-          </p>
-          <Link
-            to={PATHS.AUTH.AUTHENTICATOR_SETUP}
-            className="inline-flex min-h-11 items-center rounded-lg bg-brand-deep px-5 py-3 text-sm font-semibold text-white hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-deep"
-          >
-            Xem thiết lập Authenticator
-          </Link>
-          <Link
-            to={PATHS.ACCOUNT.SECURITY}
-            className="block rounded text-sm font-semibold text-brand-deep focus-visible:outline-2 focus-visible:outline-brand-deep"
-          >
-            Bảo mật tài khoản
-          </Link>
-        </div>
-      </div>
-    ),
+    element: <LoginPage />,
   },
-];
-
-// Presentation-only routes for issue #3; authentication integration is deferred.
-const securityPreviewRoutes: RouteObject[] = [
-  { path: PATHS.ACCOUNT.SECURITY, element: <AccountSecurityPage /> },
-  { path: PATHS.AUTH.AUTHENTICATOR_SETUP, element: <AuthenticatorSetupPage /> },
+  {
+    path: PATHS.AUTH.FORGOT_PASSWORD,
+    element: <ForgotPasswordPage />,
+  },
+  {
+    path: PATHS.AUTH.MFA_SETUP,
+    element: <TotpSetupPage />,
+  },
+  {
+    path: PATHS.AUTH.MFA_VERIFY,
+    element: <TotpVerifyPage />,
+  },
 ];
 
 /** 2. Clinical Routes (Bác sĩ, Điều dưỡng, KTV Cận lâm sàng) */
@@ -93,6 +72,7 @@ const patientRoutes: RouteObject[] = [
 
 /** 4. Admin & Governance Routes (Quản trị viên) */
 const adminRoutes: RouteObject[] = [
+  { path: PATHS.ADMIN.ACCOUNTS, element: <AccountsPage /> },
   // Attach admin pages here, e.g.:
   // { path: PATHS.ADMIN.DASHBOARD, element: <AdminDashboardPage /> },
 ];
@@ -100,7 +80,9 @@ const adminRoutes: RouteObject[] = [
 export const router = createBrowserRouter([
   // Public Section
   ...publicRoutes,
-  ...securityPreviewRoutes,
+  // Security UI previews; authentication integration is deferred.
+  { path: PATHS.ACCOUNT.SECURITY, element: <AccountSecurityPage /> },
+  { path: PATHS.AUTH.AUTHENTICATOR_SETUP, element: <AuthenticatorSetupPage /> },
 
   // Protected Clinical Section (allowed: BacSi, DieuDuong, KyThuatVienCLS)
   {

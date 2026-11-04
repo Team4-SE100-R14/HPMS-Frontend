@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
-import { Modal } from "@/components/ui/Modal";
+import { SecurityDialog as Modal } from "./SecurityDialog";
 import { Notice } from "@/components/ui/Notice";
-import { PasswordInput } from "@/components/ui/TextInput";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import type { SecurityPreviewState, SecurityProfile } from "@/types/security";
 
 export function WorkstationLockDialog({

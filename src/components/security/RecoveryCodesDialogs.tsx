@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Modal } from "@/components/ui/Modal";
+import { SecurityDialog as Modal } from "./SecurityDialog";
 import { Notice } from "@/components/ui/Notice";
-import { PasswordInput, TextInput } from "@/components/ui/TextInput";
+import { PasswordInput } from "@/components/ui/PasswordInput";
+import { TextInput } from "@/components/ui/TextInput";
 import type { SecurityPreviewState } from "@/types/security";
 import { recoveryCodes } from "./securityFixtures";
 
