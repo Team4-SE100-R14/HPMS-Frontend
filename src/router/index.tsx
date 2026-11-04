@@ -4,8 +4,6 @@ import { ProtectedRoute } from "./ProtectedRoute";
 import { AccountsPage } from "@/pages/admin/AccountsPage";
 import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
 import { LoginPage } from "@/pages/auth/LoginPage";
-import { TotpSetupPage } from "@/pages/auth/TotpSetupPage";
-import { TotpVerifyPage } from "@/pages/auth/TotpVerifyPage";
 
 /**
  * ============================================================================
@@ -39,14 +37,6 @@ const publicRoutes: RouteObject[] = [
   {
     path: PATHS.AUTH.FORGOT_PASSWORD,
     element: <ForgotPasswordPage />,
-  },
-  {
-    path: PATHS.AUTH.MFA_SETUP,
-    element: <TotpSetupPage />,
-  },
-  {
-    path: PATHS.AUTH.MFA_VERIFY,
-    element: <TotpVerifyPage />,
   },
 ];
 

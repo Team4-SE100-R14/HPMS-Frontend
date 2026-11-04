@@ -1,48 +1,23 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
-import { getFieldDescriptionId } from '@/utils/fieldIds';
-import { Field } from './Field';
+import {
+  forwardRef,
+  type InputHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from "react";
 
-const CONTROL_CLASS =
-  'w-full rounded-lg border bg-canvas px-3 py-2.5 body-clinical text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent transition-colors';
+const field =
+  "w-full rounded-lg border border-border-strong bg-surface px-3 py-2.5 font-sans text-sm text-text-primary placeholder:text-text-disabled transition-[border-color,box-shadow] duration-150 ease-out focus:border-brand-primary focus:outline-none focus:ring-3 focus:ring-brand-primary/20 aria-[invalid=true]:border-[1.5px] aria-[invalid=true]:border-critical aria-[invalid=true]:bg-critical-bg disabled:cursor-not-allowed disabled:bg-subsurface disabled:text-text-muted";
 
-type TextInputProps = InputHTMLAttributes<HTMLInputElement> & {
-  label?: string;
-  hint?: ReactNode;
-  error?: string;
-  /** Rendered on top of the input, e.g. a show/hide password button. */
-  trailing?: ReactNode;
-};
+export const TextInput = forwardRef<
+  HTMLInputElement,
+  InputHTMLAttributes<HTMLInputElement>
+>(({ className = "", ...props }, ref) => (
+  <input ref={ref} className={`${field} ${className}`} {...props} />
+));
+TextInput.displayName = "TextInput";
 
-export function TextInput({ label, hint, error, trailing, className = '', ...props }: TextInputProps) {
-  const generatedId = useId();
-  const id = props.id ?? generatedId;
-
-  const input = (
-    <input
-      id={id}
-      aria-invalid={error ? true : undefined}
-      aria-describedby={getFieldDescriptionId(id, !!error, !!hint)}
-      className={`${CONTROL_CLASS} ${error ? 'border-critical-border' : 'border-border-subtle'} ${
-        trailing ? 'pr-11' : ''
-      } ${className}`}
-      {...props}
-    />
-  );
-
-  const control = trailing ? (
-    <div className="relative">
-      {input}
-      {trailing}
-    </div>
-  ) : input;
-
-  if (!label) return control;
-
-  return (
-    <Field label={label} htmlFor={id} hint={hint} error={error} required={props.required}>
-      {control}
-    </Field>
-  );
+export function TextArea({
+  className = "",
+  ...props
+}: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea className={`${field} ${className}`} {...props} />;
 }
-
-export default TextInput;
