@@ -8,8 +8,8 @@ export function SecurityHeader({ profile }: { profile: SecurityProfile }) {
     <header className="border-b border-border-subtle bg-surface">
       <div className="mx-auto flex min-h-20 max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
         <Link
-          to={PATHS.HOME}
-          aria-label="HPMS — Trang chủ"
+          to={PATHS.ACCOUNT.SECURITY}
+          aria-label="HPMS — Bảo mật tài khoản"
           className="flex items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-brand-deep"
         >
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-deep text-white">

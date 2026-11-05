@@ -45,13 +45,6 @@ export default function AccountSecurityPage() {
           aria-label="Đường dẫn"
           className="mb-8 flex items-center gap-2 text-xs text-text-muted"
         >
-          <Link
-            to={PATHS.HOME}
-            className="rounded hover:text-brand-deep focus-visible:outline-2 focus-visible:outline-brand-deep"
-          >
-            Trang chủ
-          </Link>
-          <span aria-hidden="true">/</span>
           <span aria-current="page" className="font-medium text-text-secondary">
             Bảo mật tài khoản
           </span>
@@ -70,11 +63,11 @@ export default function AccountSecurityPage() {
             </p>
           </div>
           <Link
-            to={PATHS.HOME}
+            to={PATHS.AUTH.LOGIN}
             className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-brand-deep hover:bg-brand-surface focus-visible:outline-2 focus-visible:outline-brand-deep"
           >
             <ArrowLeft strokeWidth={1.8} className="h-4 w-4" />
-            Về trang chủ
+            Quay lại đăng nhập
           </Link>
         </div>
 

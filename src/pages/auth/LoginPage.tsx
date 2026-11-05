@@ -146,7 +146,7 @@ export function LoginPage() {
       setAttempts(next);
       const entry = DEMO_USERS[canonicalAccount];
       if (MFA_ROLES.has(entry.user.role)) setPendingMfa(entry.user);
-      else navigate(PATHS.HOME, { replace: true });
+      else navigate(PATHS.ACCOUNT.SECURITY, { replace: true });
       return;
     }
     const previous = attempts[canonicalAccount];
@@ -407,7 +407,9 @@ export function LoginPage() {
           requireSetup={readMfaState(pendingMfa.id).needsSetup}
           onSetupCompleted={() => completeMfaSetup(pendingMfa.id)}
           onCancel={() => setPendingMfa(null)}
-          onVerified={() => navigate(PATHS.HOME, { replace: true })}
+          onVerified={() =>
+            navigate(PATHS.ACCOUNT.SECURITY, { replace: true })
+          }
         />
       )}
     </main>
