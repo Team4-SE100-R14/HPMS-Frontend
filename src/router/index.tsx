@@ -1,4 +1,6 @@
-import { createBrowserRouter, Navigate, type RouteObject } from "react-router-dom";
+import { createBrowserRouter, Link, Navigate, type RouteObject } from "react-router-dom";
+import AccountSecurityPage from "@/pages/account/AccountSecurityPage";
+import AuthenticatorSetupPage from "@/pages/auth/AuthenticatorSetupPage";
 import { PATHS } from "./paths";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { AccountsPage } from "@/pages/admin/AccountsPage";
@@ -26,7 +28,10 @@ const publicRoutes: RouteObject[] = [
     path: PATHS.HOME,
     element: (
       <div className="flex min-h-screen items-center justify-center bg-canvas text-text-primary">
-        <h1 className="text-2xl font-bold font-heading">HPMS Frontend</h1>
+        <div className="space-y-5 p-6 text-center">
+          <h1 className="text-2xl font-bold font-heading">HPMS Frontend</h1>
+          <Link to={PATHS.ACCOUNT.SECURITY} className="inline-flex min-h-11 items-center rounded-lg bg-brand-deep px-5 py-3 text-sm font-semibold text-white hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-deep">Bảo mật tài khoản</Link>
+        </div>
       </div>
     ),
   },
@@ -65,6 +70,9 @@ const adminRoutes: RouteObject[] = [
 export const router = createBrowserRouter([
   // Public Section
   ...publicRoutes,
+  // Security UI previews; authentication integration is deferred.
+  { path: PATHS.ACCOUNT.SECURITY, element: <AccountSecurityPage /> },
+  { path: PATHS.AUTH.AUTHENTICATOR_SETUP, element: <AuthenticatorSetupPage /> },
 
   // Protected Clinical Section (allowed: BacSi, DieuDuong, KyThuatVienCLS)
   {
