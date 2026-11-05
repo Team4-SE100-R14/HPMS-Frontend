@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Button } from "@/components/ui/Button";
-import { Icon } from "@/components/ui/Icon";
+import Button from "@/components/ui/Button";
+import { Lock } from "@/components/ui/Icon";
 import { SecurityDialog as Modal } from "./SecurityDialog";
 import { Notice } from "@/components/ui/Notice";
 import { PasswordInput } from "@/components/ui/PasswordInput";
@@ -39,7 +39,7 @@ export function WorkstationLockDialog({
       }
     >
       <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-surface text-brand-deep">
-        <Icon name="lock" className="h-8 w-8" />
+        <Lock aria-hidden="true" strokeWidth={1.8} className="h-8 w-8" />
       </div>
       <div className="rounded-xl border border-border-subtle bg-canvas p-4 text-center">
         <p className="font-semibold">{profile.displayName}</p>

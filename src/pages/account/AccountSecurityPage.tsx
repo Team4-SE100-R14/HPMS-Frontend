@@ -1,7 +1,15 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/Button";
-import { Icon } from "@/components/ui/Icon";
+import Button from "@/components/ui/Button";
+import {
+  ArrowLeft,
+  Check,
+  Clock,
+  Info,
+  Key,
+  Lock,
+  Shield,
+} from "@/components/ui/Icon";
 import { Notice } from "@/components/ui/Notice";
 import { SecurityHeader } from "@/components/security/SecurityHeader";
 import { WorkstationLockDialog } from "@/components/security/WorkstationLockDialog";
@@ -65,7 +73,7 @@ export default function AccountSecurityPage() {
             to={PATHS.HOME}
             className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-brand-deep hover:bg-brand-surface focus-visible:outline-2 focus-visible:outline-brand-deep"
           >
-            <Icon name="arrow" className="h-4 w-4" />
+            <ArrowLeft strokeWidth={1.8} className="h-4 w-4" />
             Về trang chủ
           </Link>
         </div>
@@ -104,18 +112,18 @@ export default function AccountSecurityPage() {
                   id="mfa-heading"
                   className="flex items-center gap-3 font-heading text-lg font-semibold"
                 >
-                  <Icon name="shield" className="h-5 w-5 text-brand-deep" />
+                  <Shield strokeWidth={1.8} className="h-5 w-5 text-brand-deep" />
                   Xác thực đa yếu tố (MFA)
                 </h2>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-normal/20 bg-normal-bg px-3 py-1.5 text-xs font-semibold text-normal-deep">
-                  <Icon name="check" className="h-3.5 w-3.5" />
+                  <Check strokeWidth={1.8} className="h-3.5 w-3.5" />
                   Đang hoạt động
                 </span>
               </div>
               <div className="space-y-6 p-5 sm:p-6">
                 <div className="flex items-start gap-4">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-canvas text-brand-deep">
-                    <Icon name="key" />
+                    <Key strokeWidth={1.8} className="h-5 w-5" />
                   </span>
                   <div>
                     <h3 className="text-sm font-semibold">
@@ -151,7 +159,7 @@ export default function AccountSecurityPage() {
                   </Button>
                 </div>
                 <div className="flex items-start gap-2 text-xs leading-relaxed text-text-muted">
-                  <Icon name="info" className="h-4 w-4 shrink-0" />
+                  <Info strokeWidth={1.8} className="h-4 w-4 shrink-0" />
                   <p>
                     Tạo bộ mã mới sẽ vô hiệu hóa toàn bộ mã cũ, kể cả những mã
                     chưa được sử dụng.
@@ -165,7 +173,7 @@ export default function AccountSecurityPage() {
           <aside aria-label="Hướng dẫn bảo mật" className="space-y-5">
             <section className="rounded-xl border border-brand-deep/15 bg-brand-surface p-6">
               <span className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-surface text-brand-deep">
-                <Icon name="shield" />
+                <Shield strokeWidth={1.8} className="h-5 w-5" />
               </span>
               <h2 className="font-heading text-base font-semibold text-brand-dark">
                 Thêm một lớp bảo vệ
@@ -180,10 +188,7 @@ export default function AccountSecurityPage() {
                   "Khóa máy trạm khi rời vị trí làm việc.",
                 ].map((text) => (
                   <li key={text} className="flex items-start gap-2">
-                    <Icon
-                      name="check"
-                      className="mt-0.5 h-4 w-4 shrink-0 text-brand-deep"
-                    />
+                    <Check strokeWidth={1.8} className="mt-0.5 h-4 w-4 shrink-0 text-brand-deep" />
                     {text}
                   </li>
                 ))}
@@ -231,18 +236,18 @@ export default function AccountSecurityPage() {
           </div>
           <div className="mt-4 flex flex-wrap gap-3">
             <Button variant="secondary" onClick={() => openDialog("lock")}>
-              <Icon name="lock" className="h-4 w-4" />
+              <Lock strokeWidth={1.8} className="h-4 w-4" />
               Khóa máy trạm
             </Button>
             <Button variant="secondary" onClick={() => openDialog("expiry")}>
-              <Icon name="clock" className="h-4 w-4" />
+              <Clock strokeWidth={1.8} className="h-4 w-4" />
               Hết hạn phiên
             </Button>
             <Link
               to={PATHS.AUTH.AUTHENTICATOR_SETUP}
               className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border-strong bg-surface px-4 py-2.5 text-sm font-semibold text-text-secondary hover:bg-subsurface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-deep"
             >
-              <Icon name="shield" className="h-4 w-4" />
+              <Shield strokeWidth={1.8} className="h-4 w-4" />
               Đăng ký Authenticator
             </Link>
           </div>

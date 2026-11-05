@@ -1,6 +1,17 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+const OVERLAY = {
+  default: "z-[var(--z-modal)] bg-slate-900/55 backdrop-blur-[2px]",
+  workstation: "z-[var(--z-auth-lock)] bg-slate-950/92 backdrop-blur-xl",
+};
+
+/**
+ * Dialog shell: portal, focus trap, Escape and body scroll lock.
+ * `overlayClass` / `panelClass` replace the prototype skin wholesale so screens
+ * signed off with different elevation/blur numbers keep them without a second
+ * modal component.
+ */
 export default function Modal({
   children,
   titleId,
@@ -9,6 +20,8 @@ export default function Modal({
   dismissible = true,
   backdrop = "default",
   widthClass = "max-w-2xl",
+  overlayClass,
+  panelClass,
 }: {
   children: ReactNode;
   titleId: string;
@@ -17,8 +30,16 @@ export default function Modal({
   dismissible?: boolean;
   backdrop?: "default" | "workstation";
   widthClass?: string;
+  overlayClass?: string;
+  panelClass?: string;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
@@ -36,7 +57,7 @@ export default function Modal({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && dismissible) {
         event.preventDefault();
-        onClose();
+        closeRef.current();
       }
       if (event.key !== "Tab") return;
       const items = focusable();
@@ -68,15 +89,11 @@ export default function Modal({
       document.body.style.overflow = previousOverflow;
       previousFocus?.focus();
     };
-  }, [onClose, titleId, dismissible]);
+  }, [titleId, dismissible]);
 
   return createPortal(
     <div
-      className={`fixed inset-0 flex items-center justify-center p-4 ${
-        backdrop === "workstation"
-          ? "z-[var(--z-auth-lock)] bg-slate-950/92 backdrop-blur-xl"
-          : "z-[var(--z-modal)] bg-slate-900/55 backdrop-blur-[2px]"
-      }`}
+      className={`fixed inset-0 flex items-center justify-center p-4 ${overlayClass ?? OVERLAY[backdrop]}`}
       role="presentation"
       onMouseDown={(event) => {
         if (dismissible && event.target === event.currentTarget) onClose();
@@ -87,7 +104,10 @@ export default function Modal({
         aria-labelledby={titleId}
         aria-describedby={descriptionId}
         aria-modal="true"
-        className={`animate-fade-in max-h-full w-full ${widthClass} overflow-y-auto rounded-2xl border border-border-subtle bg-surface shadow-clinical-xl`}
+        className={
+          panelClass ??
+          `animate-fade-in max-h-full w-full ${widthClass} overflow-y-auto rounded-2xl border border-border-subtle bg-surface shadow-clinical-xl`
+        }
         role="dialog"
       >
         {children}

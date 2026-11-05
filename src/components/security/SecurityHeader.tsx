@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { PATHS } from "@/router/paths";
-import { Icon } from "@/components/ui/Icon";
+import { Hospital } from "@/components/ui/Icon";
 import type { SecurityProfile } from "@/types/security";
 
 export function SecurityHeader({ profile }: { profile: SecurityProfile }) {
@@ -13,7 +13,11 @@ export function SecurityHeader({ profile }: { profile: SecurityProfile }) {
           className="flex items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-brand-deep"
         >
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-deep text-white">
-            <Icon name="hospital" className="h-7 w-7" />
+            <Hospital
+              aria-hidden="true"
+              strokeWidth={1.8}
+              className="h-7 w-7"
+            />
           </span>
           <span>
             <span className="block font-heading text-xl font-bold tracking-tight text-brand-dark">
