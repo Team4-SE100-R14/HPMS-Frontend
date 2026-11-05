@@ -17,10 +17,11 @@ type ModalProps = {
   /** Set to false for steps the user must not abandon (e.g. first-login MFA enrollment). */
   dismissible?: boolean;
   size?: keyof typeof SIZES;
+  backdrop?: 'default' | 'workstation';
 };
 
 /** Dialog shell with a labelled heading, focus trap and Escape handling. */
-export function Modal({ title, description, children, footer, onClose, dismissible = true, size = 'md' }: ModalProps) {
+export function Modal({ title, description, children, footer, onClose, dismissible = true, size = 'md', backdrop = 'default' }: ModalProps) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const closeRef = useRef(onClose);
@@ -80,7 +81,7 @@ export function Modal({ title, description, children, footer, onClose, dismissib
   return createPortal(
     <div
       role="presentation"
-      className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[1px]"
+      className={`fixed inset-0 flex items-center justify-center p-4 ${backdrop === 'workstation' ? 'z-[var(--z-auth-lock)] bg-slate-950/95 backdrop-blur-xl' : 'z-[var(--z-modal)] bg-slate-950/40 backdrop-blur-[1px]'}`}
       onMouseDown={(event) => {
         if (dismissible && event.target === event.currentTarget) onClose();
       }}

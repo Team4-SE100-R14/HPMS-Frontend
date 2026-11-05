@@ -7,11 +7,16 @@ export const PATHS = {
 
   AUTH: {
     LOGIN: "/login",
+    AUTHENTICATOR_SETUP: "/auth/authenticator/setup",
     FORGOT_PASSWORD: "/forgot-password",
     /** First-login TOTP enrollment (scan QR + confirm code + recovery codes). */
     MFA_SETUP: "/mfa/setup",
     /** Step 2 of the login flow for accounts that already enrolled a device. */
     MFA_VERIFY: "/mfa/verify",
+  },
+
+  ACCOUNT: {
+    SECURITY: "/account/security",
   },
 
   // Clinical Examination & Inpatient Modules (Bác sĩ, Điều dưỡng, Cận lâm sàng)
@@ -40,4 +45,3 @@ export const PATHS = {
 } as const;
 
 export type AppPaths = typeof PATHS;
-

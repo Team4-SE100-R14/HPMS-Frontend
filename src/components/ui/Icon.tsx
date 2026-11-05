@@ -1,6 +1,14 @@
 import type { ReactNode } from 'react';
 
 const ICONS = {
+  arrow: <path d="M19 12H5m6-6-6 6 6 6" />,
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v6m0-10h.01" />
+    </>
+  ),
+  hospital: <path d="M5 21V5h14v16M9 21v-4h6v4M9 8h6m-3-3v6m-4 3h1m6 0h1M2 21h20" />,
   shield: (
     <>
       <path d="M12 3l7 3v5c0 4.7-2.8 8-7 10-4.2-2-7-5.3-7-10V6l7-3z" />
