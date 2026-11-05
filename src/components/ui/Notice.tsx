@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Icon } from "./Icon";
+import { Check, Info } from "./Icon";
 
 export function Notice({
   children,
@@ -19,10 +19,19 @@ export function Notice({
       role={tone === "error" ? "alert" : "status"}
       className={`flex items-start gap-3 rounded-lg border p-3.5 text-sm leading-relaxed ${colors[tone]}`}
     >
-      <Icon
-        name={tone === "success" ? "check" : "info"}
-        className="mt-0.5 h-4 w-4 shrink-0"
-      />
+      {tone === "success" ? (
+        <Check
+          aria-hidden="true"
+          strokeWidth={1.8}
+          className="mt-0.5 h-4 w-4 shrink-0"
+        />
+      ) : (
+        <Info
+          aria-hidden="true"
+          strokeWidth={1.8}
+          className="mt-0.5 h-4 w-4 shrink-0"
+        />
+      )}
       <div>{children}</div>
     </div>
   );

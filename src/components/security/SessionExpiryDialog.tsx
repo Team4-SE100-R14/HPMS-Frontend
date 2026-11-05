@@ -1,5 +1,5 @@
-import { Button } from "@/components/ui/Button";
-import { Icon } from "@/components/ui/Icon";
+import Button from "@/components/ui/Button";
+import { Clock } from "@/components/ui/Icon";
 import { SecurityDialog as Modal } from "./SecurityDialog";
 import { Notice } from "@/components/ui/Notice";
 import type { SecurityPreviewState } from "@/types/security";
@@ -50,7 +50,7 @@ export function SessionExpiryDialog({
       }
     >
       <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-warning-bg text-warning">
-        <Icon name="clock" className="h-8 w-8" />
+        <Clock aria-hidden="true" strokeWidth={1.8} className="h-8 w-8" />
       </div>
       {!expired && (
         <div className="rounded-xl border border-warning/20 bg-warning-bg p-5 text-center text-warning">

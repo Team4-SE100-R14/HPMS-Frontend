@@ -1,4 +1,4 @@
-import { createBrowserRouter, Link, Navigate, type RouteObject } from "react-router-dom";
+import { createBrowserRouter, Navigate, type RouteObject } from "react-router-dom";
 import AccountSecurityPage from "@/pages/account/AccountSecurityPage";
 import AuthenticatorSetupPage from "@/pages/auth/AuthenticatorSetupPage";
 import { PATHS } from "./paths";
@@ -6,8 +6,6 @@ import { ProtectedRoute } from "./ProtectedRoute";
 import { AccountsPage } from "@/pages/admin/AccountsPage";
 import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
 import { LoginPage } from "@/pages/auth/LoginPage";
-import { TotpSetupPage } from "@/pages/auth/TotpSetupPage";
-import { TotpVerifyPage } from "@/pages/auth/TotpVerifyPage";
 
 /**
  * ============================================================================
@@ -26,16 +24,10 @@ import { TotpVerifyPage } from "@/pages/auth/TotpVerifyPage";
 
 /** 1. Public Routes (Khách vãng lai & Đăng nhập) */
 const publicRoutes: RouteObject[] = [
+  // The portal has no marketing page: "/" is the entry point to authentication.
   {
     path: PATHS.HOME,
-    element: (
-      <div className="flex min-h-screen items-center justify-center bg-canvas text-text-primary">
-        <div className="space-y-5 p-6 text-center">
-          <h1 className="text-2xl font-bold font-heading">HPMS Frontend</h1>
-          <Link to={PATHS.ACCOUNT.SECURITY} className="inline-flex min-h-11 items-center rounded-lg bg-brand-deep px-5 py-3 text-sm font-semibold text-white hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-deep">Bảo mật tài khoản</Link>
-        </div>
-      </div>
-    ),
+    element: <Navigate to={PATHS.AUTH.LOGIN} replace />,
   },
   {
     path: PATHS.AUTH.LOGIN,
@@ -44,14 +36,6 @@ const publicRoutes: RouteObject[] = [
   {
     path: PATHS.AUTH.FORGOT_PASSWORD,
     element: <ForgotPasswordPage />,
-  },
-  {
-    path: PATHS.AUTH.MFA_SETUP,
-    element: <TotpSetupPage />,
-  },
-  {
-    path: PATHS.AUTH.MFA_VERIFY,
-    element: <TotpVerifyPage />,
   },
 ];
 
@@ -110,7 +94,7 @@ export const router = createBrowserRouter([
   // 404 Fallback
   {
     path: "*",
-    element: <Navigate to="/" replace />,
+    element: <Navigate to={PATHS.AUTH.LOGIN} replace />,
   },
 ]);
 

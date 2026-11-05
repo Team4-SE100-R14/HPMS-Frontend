@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/Button";
-import { Icon } from "@/components/ui/Icon";
+import Button from "@/components/ui/Button";
+import { ArrowLeft, Shield } from "@/components/ui/Icon";
 import { Notice } from "@/components/ui/Notice";
 import { TextInput } from "@/components/ui/TextInput";
 import { SecurityHeader } from "@/components/security/SecurityHeader";
@@ -38,7 +38,7 @@ export default function AuthenticatorSetupPage() {
           to={PATHS.ACCOUNT.SECURITY}
           className="mb-7 inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-brand-deep focus-visible:outline-2 focus-visible:outline-brand-deep"
         >
-          <Icon name="arrow" className="h-4 w-4" />
+          <ArrowLeft strokeWidth={1.8} className="h-4 w-4" />
           Bảo mật tài khoản
         </Link>
         <section
@@ -47,7 +47,7 @@ export default function AuthenticatorSetupPage() {
         >
           <header className="border-b border-border-subtle bg-brand-surface/50 px-6 py-7 sm:px-8">
             <span className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl border border-brand-deep/15 bg-surface text-brand-deep">
-              <Icon name="shield" className="h-6 w-6" />
+              <Shield strokeWidth={1.8} className="h-6 w-6" />
             </span>
             <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-brand-deep">
               Bảo vệ tài khoản của bạn
