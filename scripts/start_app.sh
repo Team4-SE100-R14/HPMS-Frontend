@@ -47,6 +47,14 @@ if docker ps -aq --filter "name=^/${CONTAINER_NAME}$" | grep -q .; then
     docker rm "$CONTAINER_NAME"
 fi
 
+# Resolve EC2 Instance ID for unique CloudWatch log stream naming
+EC2_TOKEN=$(curl -s -S -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 60" 2>/dev/null || true)
+if [ -n "$EC2_TOKEN" ]; then
+    INSTANCE_ID=$(curl -s -S -H "X-aws-ec2-metadata-token: $EC2_TOKEN" "http://169.254.169.254/latest/meta-data/instance-id" 2>/dev/null || echo "frontend")
+else
+    INSTANCE_ID=$(curl -s -S "http://169.254.169.254/latest/meta-data/instance-id" 2>/dev/null || echo "frontend")
+fi
+
 # Run container with host networking:
 # --network host allows Nginx to bind directly to host port 80, resolve Tailscale MagicDNS
 # (hpms-backend), and send traffic across tailscale0 with zero iptables or NAT configuration needed on the VM.
@@ -54,6 +62,13 @@ docker run -d \
   --name "$CONTAINER_NAME" \
   --restart unless-stopped \
   --network host \
+  --log-driver=awslogs \
+  --log-opt awslogs-region="$AWS_REGION" \
+  --log-opt awslogs-group="/hpms/prod/frontend" \
+  --log-opt awslogs-stream="${INSTANCE_ID}-nginx" \
+  --log-opt awslogs-create-group=false \
+  --log-opt mode=non-blocking \
+  --log-opt max-buffer-size=4m \
   -e PORT=80 \
   -e BACKEND_API_URL="$BACKEND_API_URL" \
   "$TARGET_IMAGE"
