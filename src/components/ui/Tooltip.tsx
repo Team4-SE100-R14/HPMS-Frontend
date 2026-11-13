@@ -58,7 +58,7 @@ export default function Tooltip({
       {visible && (
         <div
           role="tooltip"
-          className={`pointer-events-none absolute z-[var(--z-modal)] ${positionClasses[position]} ${maxWidth} animate-fade-in w-max rounded-lg bg-slate-900 px-3 py-2 text-xs font-normal leading-relaxed text-slate-100 shadow-clinical-lg transition-all`}
+          className={`pointer-events-none absolute z-modal ${positionClasses[position]} ${maxWidth} animate-fade-in w-max rounded-lg bg-slate-900 px-3 py-2 text-xs font-normal leading-relaxed text-slate-100 shadow-clinical-lg transition-all`}
         >
           <div className="relative z-10">{content}</div>
           <span
