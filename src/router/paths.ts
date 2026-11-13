@@ -3,7 +3,7 @@
  * Grouped by domain for type-safe autocomplete across the codebase.
  */
 export const PATHS = {
-  HOME: "/login",
+  HOME: "/",
 
   AUTH: {
     LOGIN: "/login",
