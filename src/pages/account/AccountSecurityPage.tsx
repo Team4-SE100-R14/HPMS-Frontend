@@ -1,55 +1,58 @@
-import { useState } from "react";
+import { useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import Button from '@/components/ui/Button';
 import {
-  Link,
-  useLocation,
-  useNavigate,
-  useSearchParams,
-} from "react-router-dom";
-import { Button } from "@/components/ui/Button";
-import { Icon } from "@/components/ui/Icon";
-import { Notice } from "@/components/ui/Notice";
-import { SecurityHeader } from "@/components/security/SecurityHeader";
-import { WorkstationLockDialog } from "@/components/security/WorkstationLockDialog";
-import { SessionExpiryDialog } from "@/components/security/SessionExpiryDialog";
+  ArrowLeft,
+  Check,
+  Clock,
+  Info,
+  Key,
+  Lock,
+  Shield,
+} from '@/components/ui/Icon';
+import { Notice } from '@/components/ui/Notice';
+import { SecurityHeader } from '@/components/security/SecurityHeader';
+import { WorkstationLockDialog } from '@/components/security/WorkstationLockDialog';
+import { SessionExpiryDialog } from '@/components/security/SessionExpiryDialog';
 import {
   RecoveryCodesDialog,
   RecoveryConfirmDialog,
-} from "@/components/security/RecoveryCodesDialogs";
-import { securityProfile } from "@/components/security/securityFixtures";
-import { PATHS } from "@/router/paths";
-import type { SecurityDialog, SecurityPreviewState } from "@/types/security";
+} from '@/components/security/RecoveryCodesDialogs';
+import { securityProfile } from '@/components/security/securityFixtures';
+import { PATHS } from '@/router/paths';
+import type { SecurityDialog, SecurityPreviewState } from '@/types/security';
 
 export default function AccountSecurityPage() {
   const [dialog, setDialog] = useState<SecurityDialog>(null);
-  const [preview, setPreview] = useState<SecurityPreviewState>("default");
-  const [notice, setNotice] = useState("");
+  const [preview, setPreview] = useState<SecurityPreviewState>('default');
+  const [notice, setNotice] = useState('');
   const [codesReplaced, setCodesReplaced] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
 
   const isPatient =
-    searchParams.get("role") === "patient" ||
-    searchParams.get("from") === "patient" ||
+    searchParams.get('role') === 'patient' ||
+    searchParams.get('from') === 'patient' ||
     (location.state as { from?: string; role?: string } | null)?.from ===
       PATHS.PATIENT.PORTAL ||
     (location.state as { from?: string; role?: string } | null)?.role ===
-      "patient" ||
+      'patient' ||
     (() => {
       try {
         const session =
-          sessionStorage.getItem("hpms-demo-session") ||
-          localStorage.getItem("hpms-demo-session");
+          sessionStorage.getItem('hpms-demo-session') ||
+          localStorage.getItem('hpms-demo-session');
         if (session) {
           const parsed = JSON.parse(session);
           if (
-            parsed?.id?.toLowerCase().startsWith("bn-") ||
-            parsed?.role === "patient"
+            parsed?.id?.toLowerCase().startsWith('bn-') ||
+            parsed?.role === 'patient'
           ) {
             return true;
           }
         }
-        if (sessionStorage.getItem("hpms-patient-pii-unmasked") !== null) {
+        if (sessionStorage.getItem('hpms-patient-pii-unmasked') !== null) {
           return true;
         }
       } catch {
@@ -59,7 +62,7 @@ export default function AccountSecurityPage() {
     })();
 
   const openDialog = (next: SecurityDialog) => {
-    setNotice("");
+    setNotice('');
     setDialog(next);
   };
   const finishPreview = (message: string) => {
@@ -75,13 +78,17 @@ export default function AccountSecurityPage() {
           aria-label="Đường dẫn"
           className="mb-8 flex items-center gap-2 text-xs text-text-muted"
         >
-          <Link
-            to={isPatient ? PATHS.PATIENT.PORTAL : PATHS.HOME}
-            className="rounded hover:text-brand-deep focus-visible:outline-2 focus-visible:outline-brand-deep"
-          >
-            {isPatient ? "Cổng bệnh nhân" : "Trang chủ"}
-          </Link>
-          <span aria-hidden="true">/</span>
+          {isPatient && (
+            <>
+              <Link
+                to={PATHS.PATIENT.PORTAL}
+                className="rounded hover:text-brand-deep focus-visible:outline-2 focus-visible:outline-brand-deep"
+              >
+                Cổng bệnh nhân
+              </Link>
+              <span aria-hidden="true">/</span>
+            </>
+          )}
           <span aria-current="page" className="font-medium text-text-secondary">
             Bảo mật tài khoản
           </span>
@@ -100,11 +107,11 @@ export default function AccountSecurityPage() {
             </p>
           </div>
           <Link
-            to={isPatient ? PATHS.PATIENT.PORTAL : PATHS.HOME}
+            to={isPatient ? PATHS.PATIENT.PORTAL : PATHS.AUTH.LOGIN}
             className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-brand-deep hover:bg-brand-surface focus-visible:outline-2 focus-visible:outline-brand-deep"
           >
-            <Icon name="arrow" className="h-4 w-4" />
-            {isPatient ? "Quay lại Cổng bệnh nhân" : "Về trang chủ"}
+            <ArrowLeft strokeWidth={1.8} className="h-4 w-4" />
+            {isPatient ? 'Quay lại Cổng bệnh nhân' : 'Quay lại đăng nhập'}
           </Link>
         </div>
 
@@ -142,18 +149,18 @@ export default function AccountSecurityPage() {
                   id="mfa-heading"
                   className="flex items-center gap-3 font-heading text-lg font-semibold"
                 >
-                  <Icon name="shield" className="h-5 w-5 text-brand-deep" />
+                  <Shield strokeWidth={1.8} className="h-5 w-5 text-brand-deep" />
                   Xác thực đa yếu tố (MFA)
                 </h2>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-normal/20 bg-normal-bg px-3 py-1.5 text-xs font-semibold text-normal-deep">
-                  <Icon name="check" className="h-3.5 w-3.5" />
+                  <Check strokeWidth={1.8} className="h-3.5 w-3.5" />
                   Đang hoạt động
                 </span>
               </div>
               <div className="space-y-6 p-5 sm:p-6">
                 <div className="flex items-start gap-4">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-canvas text-brand-deep">
-                    <Icon name="key" />
+                    <Key strokeWidth={1.8} className="h-5 w-5" />
                   </span>
                   <div>
                     <h3 className="text-sm font-semibold">
@@ -180,16 +187,16 @@ export default function AccountSecurityPage() {
                     </p>
                     <p className="mt-2 text-xs text-text-muted">
                       {codesReplaced
-                        ? "Bộ mã mới đã được xác nhận sao lưu."
-                        : "Bạn nên lưu bộ mã ở nơi an toàn."}
+                        ? 'Bộ mã mới đã được xác nhận sao lưu.'
+                        : 'Bạn nên lưu bộ mã ở nơi an toàn.'}
                     </p>
                   </div>
-                  <Button onClick={() => openDialog("recovery-confirm")}>
+                  <Button onClick={() => openDialog('recovery-confirm')}>
                     Tạo lại mã khôi phục
                   </Button>
                 </div>
                 <div className="flex items-start gap-2 text-xs leading-relaxed text-text-muted">
-                  <Icon name="info" className="h-4 w-4 shrink-0" />
+                  <Info strokeWidth={1.8} className="h-4 w-4 shrink-0" />
                   <p>
                     Tạo bộ mã mới sẽ vô hiệu hóa toàn bộ mã cũ, kể cả những mã
                     chưa được sử dụng.
@@ -203,7 +210,7 @@ export default function AccountSecurityPage() {
           <aside aria-label="Hướng dẫn bảo mật" className="space-y-5">
             <section className="rounded-xl border border-brand-deep/15 bg-brand-surface p-6">
               <span className="mb-4 inline-flex h-10 w-10 items-center justify-center rounded-lg bg-surface text-brand-deep">
-                <Icon name="shield" />
+                <Shield strokeWidth={1.8} className="h-5 w-5" />
               </span>
               <h2 className="font-heading text-base font-semibold text-brand-dark">
                 Thêm một lớp bảo vệ
@@ -213,15 +220,12 @@ export default function AccountSecurityPage() {
               </p>
               <ul className="mt-5 space-y-4 text-sm text-text-secondary">
                 {[
-                  "Không chia sẻ mã xác thực với người khác.",
-                  "Lưu mã khôi phục tách biệt với thiết bị xác thực.",
-                  "Khóa máy trạm khi rời vị trí làm việc.",
+                  'Không chia sẻ mã xác thực với người khác.',
+                  'Lưu mã khôi phục tách biệt với thiết bị xác thực.',
+                  'Khóa máy trạm khi rời vị trí làm việc.',
                 ].map((text) => (
                   <li key={text} className="flex items-start gap-2">
-                    <Icon
-                      name="check"
-                      className="mt-0.5 h-4 w-4 shrink-0 text-brand-deep"
-                    />
+                    <Check strokeWidth={1.8} className="mt-0.5 h-4 w-4 shrink-0 text-brand-deep" />
                     {text}
                   </li>
                 ))}
@@ -268,19 +272,19 @@ export default function AccountSecurityPage() {
             </label>
           </div>
           <div className="mt-4 flex flex-wrap gap-3">
-            <Button variant="secondary" onClick={() => openDialog("lock")}>
-              <Icon name="lock" className="h-4 w-4" />
+            <Button variant="secondary" onClick={() => openDialog('lock')}>
+              <Lock strokeWidth={1.8} className="h-4 w-4" />
               Khóa máy trạm
             </Button>
-            <Button variant="secondary" onClick={() => openDialog("expiry")}>
-              <Icon name="clock" className="h-4 w-4" />
+            <Button variant="secondary" onClick={() => openDialog('expiry')}>
+              <Clock strokeWidth={1.8} className="h-4 w-4" />
               Hết hạn phiên
             </Button>
             <Link
               to={PATHS.AUTH.AUTHENTICATOR_SETUP}
               className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border-strong bg-surface px-4 py-2.5 text-sm font-semibold text-text-secondary hover:bg-subsurface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-deep"
             >
-              <Icon name="shield" className="h-4 w-4" />
+              <Shield strokeWidth={1.8} className="h-4 w-4" />
               Đăng ký Authenticator
             </Link>
           </div>
@@ -290,38 +294,38 @@ export default function AccountSecurityPage() {
         </p>
       </main>
 
-      {dialog === "lock" && (
+      {dialog === 'lock' && (
         <WorkstationLockDialog
           profile={securityProfile}
           preview={preview}
           onUnlock={() =>
-            finishPreview("Đã xem trước giao diện mở khóa máy trạm.")
+            finishPreview('Đã xem trước giao diện mở khóa máy trạm.')
           }
           onLogout={() => navigate(PATHS.AUTH.LOGIN)}
         />
       )}
-      {dialog === "expiry" && (
+      {dialog === 'expiry' && (
         <SessionExpiryDialog
           preview={preview}
           onRenew={() =>
-            finishPreview("Đã xem trước giao diện gia hạn phiên làm việc.")
+            finishPreview('Đã xem trước giao diện gia hạn phiên làm việc.')
           }
           onLogout={() => navigate(PATHS.AUTH.LOGIN)}
         />
       )}
-      {dialog === "recovery-confirm" && (
+      {dialog === 'recovery-confirm' && (
         <RecoveryConfirmDialog
           preview={preview}
           onClose={() => setDialog(null)}
-          onContinue={() => setDialog("recovery-codes")}
+          onContinue={() => setDialog('recovery-codes')}
         />
       )}
-      {dialog === "recovery-codes" && (
+      {dialog === 'recovery-codes' && (
         <RecoveryCodesDialog
           onDone={() => {
             setCodesReplaced(true);
             finishPreview(
-              "Đã hoàn tất xem trước bộ mã khôi phục mới và xác nhận sao lưu.",
+              'Đã hoàn tất xem trước bộ mã khôi phục mới và xác nhận sao lưu.',
             );
           }}
         />

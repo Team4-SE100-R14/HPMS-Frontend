@@ -1,9 +1,9 @@
-import { useState, useRef, type ReactNode } from "react";
+import { useState, useRef, type ReactNode } from 'react';
 
 export interface TooltipProps {
   content: ReactNode;
   children: ReactNode;
-  position?: "top" | "bottom" | "left" | "right";
+  position?: 'top' | 'bottom' | 'left' | 'right';
   className?: string;
   delayMs?: number;
   maxWidth?: string;
@@ -12,10 +12,10 @@ export interface TooltipProps {
 export function Tooltip({
   content,
   children,
-  position = "top",
-  className = "",
+  position = 'top',
+  className = '',
   delayMs = 120,
-  maxWidth = "max-w-xs",
+  maxWidth = 'max-w-xs',
 }: TooltipProps) {
   const [visible, setVisible] = useState(false);
   const timer = useRef<number | null>(null);
@@ -31,19 +31,17 @@ export function Tooltip({
   };
 
   const positionClasses = {
-    top: "bottom-full left-1/2 -translate-x-1/2 mb-2",
-    bottom: "top-full left-1/2 -translate-x-1/2 mt-2",
-    left: "right-full top-1/2 -translate-y-1/2 mr-2",
-    right: "left-full top-1/2 -translate-y-1/2 ml-2",
+    top: 'bottom-full left-1/2 -translate-x-1/2 mb-2',
+    bottom: 'top-full left-1/2 -translate-x-1/2 mt-2',
+    left: 'right-full top-1/2 -translate-y-1/2 mr-2',
+    right: 'left-full top-1/2 -translate-y-1/2 ml-2',
   };
 
   const arrowClasses = {
-    top: "top-full left-1/2 -translate-x-1/2 border-t-slate-900 border-x-transparent border-b-transparent",
-    bottom:
-      "bottom-full left-1/2 -translate-x-1/2 border-b-slate-900 border-x-transparent border-t-transparent",
-    left: "left-full top-1/2 -translate-y-1/2 border-l-slate-900 border-y-transparent border-r-transparent",
-    right:
-      "right-full top-1/2 -translate-y-1/2 border-r-slate-900 border-y-transparent border-l-transparent",
+    top: 'top-full left-1/2 -translate-x-1/2 border-t-slate-900 border-x-transparent border-b-transparent',
+    bottom: 'bottom-full left-1/2 -translate-x-1/2 border-b-slate-900 border-x-transparent border-t-transparent',
+    left: 'left-full top-1/2 -translate-y-1/2 border-l-slate-900 border-y-transparent border-r-transparent',
+    right: 'right-full top-1/2 -translate-y-1/2 border-r-slate-900 border-y-transparent border-r-transparent',
   };
 
   return (
@@ -58,7 +56,7 @@ export function Tooltip({
       {visible && (
         <div
           role="tooltip"
-          className={`pointer-events-none absolute z-[60] ${positionClasses[position]} ${maxWidth} animate-fade-in w-max rounded-lg bg-slate-900 px-3 py-2 text-xs font-normal leading-relaxed text-slate-100 shadow-clinical-lg transition-all`}
+          className={`pointer-events-none absolute z-[var(--z-modal)] ${positionClasses[position]} ${maxWidth} animate-fade-in w-max rounded-lg bg-slate-900 px-3 py-2 text-xs font-normal leading-relaxed text-slate-100 shadow-clinical-lg transition-all`}
         >
           <div className="relative z-10">{content}</div>
           <span

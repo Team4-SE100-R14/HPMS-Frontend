@@ -9,10 +9,6 @@ export const PATHS = {
     LOGIN: "/login",
     AUTHENTICATOR_SETUP: "/auth/authenticator/setup",
     FORGOT_PASSWORD: "/forgot-password",
-    /** First-login TOTP enrollment (scan QR + confirm code + recovery codes). */
-    MFA_SETUP: "/mfa/setup",
-    /** Step 2 of the login flow for accounts that already enrolled a device. */
-    MFA_VERIFY: "/mfa/verify",
   },
 
   ACCOUNT: {
