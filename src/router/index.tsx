@@ -1,4 +1,9 @@
-import { createBrowserRouter, Link, Navigate, type RouteObject } from "react-router-dom";
+import {
+  createBrowserRouter,
+  Link,
+  Navigate,
+  type RouteObject,
+} from "react-router-dom";
 import AccountSecurityPage from "@/pages/account/AccountSecurityPage";
 import AuthenticatorSetupPage from "@/pages/auth/AuthenticatorSetupPage";
 import { PATHS } from "./paths";
@@ -8,6 +13,7 @@ import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
 import { LoginPage } from "@/pages/auth/LoginPage";
 import { TotpSetupPage } from "@/pages/auth/TotpSetupPage";
 import { TotpVerifyPage } from "@/pages/auth/TotpVerifyPage";
+import PatientDashboardPage from "@/pages/patient/PatientDashboardPage";
 
 /**
  * ============================================================================
@@ -32,7 +38,12 @@ const publicRoutes: RouteObject[] = [
       <div className="flex min-h-screen items-center justify-center bg-canvas text-text-primary">
         <div className="space-y-5 p-6 text-center">
           <h1 className="text-2xl font-bold font-heading">HPMS Frontend</h1>
-          <Link to={PATHS.ACCOUNT.SECURITY} className="inline-flex min-h-11 items-center rounded-lg bg-brand-deep px-5 py-3 text-sm font-semibold text-white hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-deep">Bảo mật tài khoản</Link>
+          <Link
+            to={PATHS.ACCOUNT.SECURITY}
+            className="inline-flex min-h-11 items-center rounded-lg bg-brand-deep px-5 py-3 text-sm font-semibold text-white hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-deep"
+          >
+            Bảo mật tài khoản
+          </Link>
         </div>
       </div>
     ),
@@ -56,18 +67,11 @@ const publicRoutes: RouteObject[] = [
 ];
 
 /** 2. Clinical Routes (Bác sĩ, Điều dưỡng, KTV Cận lâm sàng) */
-const clinicalRoutes: RouteObject[] = [
-  // Attach clinical pages here, e.g.:
-  // { path: PATHS.CLINICAL.CONSULTATION, element: <ConsultationPage /> },
-  // { path: PATHS.CLINICAL.VITALS, element: <VitalSignsPage /> },
-];
+const clinicalRoutes: RouteObject[] = [];
 
 /** 3. Patient Portal Routes (Cổng bệnh nhân) */
 const patientRoutes: RouteObject[] = [
-  // Attach patient pages here, e.g.:
-  // { path: PATHS.PATIENT.PORTAL, element: <PatientDashboardPage /> },
-  // { path: PATHS.PATIENT.BOOKING, element: <AppointmentBookingPage /> },
-  // { path: PATHS.PATIENT.HEALTH_BOOKLET, element: <HealthBookletPage /> },
+  { path: PATHS.PATIENT.PORTAL, element: <PatientDashboardPage /> },
 ];
 
 /** 4. Admin & Governance Routes (Quản trị viên) */

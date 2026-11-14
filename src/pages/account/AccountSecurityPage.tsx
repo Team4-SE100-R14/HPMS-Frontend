@@ -1,5 +1,10 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Notice } from "@/components/ui/Notice";
@@ -20,6 +25,39 @@ export default function AccountSecurityPage() {
   const [notice, setNotice] = useState("");
   const [codesReplaced, setCodesReplaced] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+
+  const isPatient =
+    searchParams.get("role") === "patient" ||
+    searchParams.get("from") === "patient" ||
+    (location.state as { from?: string; role?: string } | null)?.from ===
+      PATHS.PATIENT.PORTAL ||
+    (location.state as { from?: string; role?: string } | null)?.role ===
+      "patient" ||
+    (() => {
+      try {
+        const session =
+          sessionStorage.getItem("hpms-demo-session") ||
+          localStorage.getItem("hpms-demo-session");
+        if (session) {
+          const parsed = JSON.parse(session);
+          if (
+            parsed?.id?.toLowerCase().startsWith("bn-") ||
+            parsed?.role === "patient"
+          ) {
+            return true;
+          }
+        }
+        if (sessionStorage.getItem("hpms-patient-pii-unmasked") !== null) {
+          return true;
+        }
+      } catch {
+        // ignore
+      }
+      return false;
+    })();
+
   const openDialog = (next: SecurityDialog) => {
     setNotice("");
     setDialog(next);
@@ -38,10 +76,10 @@ export default function AccountSecurityPage() {
           className="mb-8 flex items-center gap-2 text-xs text-text-muted"
         >
           <Link
-            to={PATHS.HOME}
+            to={isPatient ? PATHS.PATIENT.PORTAL : PATHS.HOME}
             className="rounded hover:text-brand-deep focus-visible:outline-2 focus-visible:outline-brand-deep"
           >
-            Trang chủ
+            {isPatient ? "Cổng bệnh nhân" : "Trang chủ"}
           </Link>
           <span aria-hidden="true">/</span>
           <span aria-current="page" className="font-medium text-text-secondary">
@@ -62,11 +100,11 @@ export default function AccountSecurityPage() {
             </p>
           </div>
           <Link
-            to={PATHS.HOME}
+            to={isPatient ? PATHS.PATIENT.PORTAL : PATHS.HOME}
             className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-brand-deep hover:bg-brand-surface focus-visible:outline-2 focus-visible:outline-brand-deep"
           >
             <Icon name="arrow" className="h-4 w-4" />
-            Về trang chủ
+            {isPatient ? "Quay lại Cổng bệnh nhân" : "Về trang chủ"}
           </Link>
         </div>
 

@@ -25,6 +25,7 @@ export const PATHS = {
     VITALS: "/clinical/vitals",
     EMERGENCY_ALERTS: "/clinical/alerts",
     PRESCRIPTION: "/clinical/prescription",
+    PARACLINICAL: "/clinical/paraclinical",
   },
 
   // Patient Self-Service Web Portal (Bệnh nhân)
