@@ -14,6 +14,7 @@ import { LoginPage } from "@/pages/auth/LoginPage";
 import { TotpSetupPage } from "@/pages/auth/TotpSetupPage";
 import { TotpVerifyPage } from "@/pages/auth/TotpVerifyPage";
 import PatientDashboardPage from "@/pages/patient/PatientDashboardPage";
+import ParaclinicalTechPage from "@/pages/clinical/ParaclinicalTechPage";
 
 /**
  * ============================================================================
@@ -67,7 +68,9 @@ const publicRoutes: RouteObject[] = [
 ];
 
 /** 2. Clinical Routes (Bác sĩ, Điều dưỡng, KTV Cận lâm sàng) */
-const clinicalRoutes: RouteObject[] = [];
+const clinicalRoutes: RouteObject[] = [
+  { path: PATHS.CLINICAL.PARACLINICAL, element: <ParaclinicalTechPage /> },
+];
 
 /** 3. Patient Portal Routes (Cổng bệnh nhân) */
 const patientRoutes: RouteObject[] = [

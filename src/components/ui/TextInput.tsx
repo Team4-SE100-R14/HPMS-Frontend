@@ -1,9 +1,9 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react';
-import { getFieldDescriptionId } from '@/utils/fieldIds';
-import { Field } from './Field';
+import { useId, type InputHTMLAttributes, type ReactNode } from "react";
+import { getFieldDescriptionId } from "@/utils/fieldIds";
+import { Field } from "./Field";
 
 const CONTROL_CLASS =
-  'w-full rounded-lg border bg-canvas px-3 py-2.5 body-clinical text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent transition-colors';
+  "w-full rounded-lg border border-border-strong bg-surface px-3 py-2.5 font-sans text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent transition-colors";
 
 type TextInputProps = InputHTMLAttributes<HTMLInputElement> & {
   label?: string;
@@ -13,7 +13,14 @@ type TextInputProps = InputHTMLAttributes<HTMLInputElement> & {
   trailing?: ReactNode;
 };
 
-export function TextInput({ label, hint, error, trailing, className = '', ...props }: TextInputProps) {
+export function TextInput({
+  label,
+  hint,
+  error,
+  trailing,
+  className = "",
+  ...props
+}: TextInputProps) {
   const generatedId = useId();
   const id = props.id ?? generatedId;
 
@@ -22,8 +29,8 @@ export function TextInput({ label, hint, error, trailing, className = '', ...pro
       id={id}
       aria-invalid={error ? true : undefined}
       aria-describedby={getFieldDescriptionId(id, !!error, !!hint)}
-      className={`${CONTROL_CLASS} ${error ? 'border-critical-border' : 'border-border-subtle'} ${
-        trailing ? 'pr-11' : ''
+      className={`${CONTROL_CLASS} ${error ? "border-critical-border" : "border-border-strong"} ${
+        trailing ? "pr-11" : ""
       } ${className}`}
       {...props}
     />
@@ -34,12 +41,20 @@ export function TextInput({ label, hint, error, trailing, className = '', ...pro
       {input}
       {trailing}
     </div>
-  ) : input;
+  ) : (
+    input
+  );
 
   if (!label) return control;
 
   return (
-    <Field label={label} htmlFor={id} hint={hint} error={error} required={props.required}>
+    <Field
+      label={label}
+      htmlFor={id}
+      hint={hint}
+      error={error}
+      required={props.required}
+    >
       {control}
     </Field>
   );
