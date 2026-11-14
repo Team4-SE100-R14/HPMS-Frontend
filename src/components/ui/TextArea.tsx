@@ -1,11 +1,7 @@
-import { useId, type TextareaHTMLAttributes } from "react";
-import { getFieldDescriptionId } from "@/utils/fieldIds";
-import { Field } from "./Field";
+import type { TextareaHTMLAttributes } from "react";
+import { TextArea as BaseTextArea } from "./TextInput";
 
-const CONTROL_CLASS =
-  "w-full rounded-lg border border-border-strong bg-surface px-3 py-2.5 font-sans text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-transparent transition-colors";
-
-type TextAreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
+export type TextAreaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & {
   label?: string;
   hint?: string;
   error?: string;
@@ -18,31 +14,33 @@ export function TextArea({
   className = "",
   ...props
 }: TextAreaProps) {
-  const generatedId = useId();
-  const id = props.id ?? generatedId;
-
-  const textarea = (
-    <textarea
-      id={id}
-      aria-invalid={error ? true : undefined}
-      aria-describedby={getFieldDescriptionId(id, !!error, !!hint)}
-      className={`${CONTROL_CLASS} ${error ? "border-critical-border" : "border-border-strong"} ${className}`}
-      {...props}
-    />
-  );
-
-  if (!label) return textarea;
+  if (!label && !hint && !error) {
+    return <BaseTextArea className={className} {...props} />;
+  }
 
   return (
-    <Field
-      label={label}
-      htmlFor={id}
-      hint={hint}
-      error={error}
-      required={props.required}
-    >
-      {textarea}
-    </Field>
+    <div className="min-w-0">
+      {label && (
+        <label
+          htmlFor={props.id}
+          className="mb-2 block text-sm font-medium text-text-secondary"
+        >
+          {label}
+          {props.required && (
+            <span aria-hidden="true" className="text-critical">
+              {" "}
+              *
+            </span>
+          )}
+        </label>
+      )}
+      <BaseTextArea className={className} {...props} />
+      {error ? (
+        <p className="mt-2 text-sm text-critical">{error}</p>
+      ) : hint ? (
+        <p className="mt-2 text-xs text-text-muted">{hint}</p>
+      ) : null}
+    </div>
   );
 }
 

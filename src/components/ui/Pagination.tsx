@@ -1,7 +1,11 @@
-/* oxlint-disable react/set-state-in-effect */
-import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "./Icon";
-import Tooltip from "./Tooltip";
+import { useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+} from '@/components/ui/Icon';
+import Tooltip from '@/components/ui/Tooltip';
 
 export interface PaginationProps {
   currentPage: number;
@@ -23,17 +27,14 @@ export function Pagination({
   onPageChange,
   onPageSizeChange,
   pageSizeOptions = [5, 10, 20, 50],
-  className = "",
-  itemLabel = "bản ghi",
+  className = '',
+  itemLabel = 'bản ghi',
 }: PaginationProps) {
   const safeTotalPages = Math.max(1, totalPages);
   const safeCurrentPage = Math.min(safeTotalPages, Math.max(1, currentPage));
 
-  const [inputVal, setInputVal] = useState<string>(String(safeCurrentPage));
-
-  useEffect(() => {
-    setInputVal(String(safeCurrentPage));
-  }, [safeCurrentPage]);
+  const [pageDraft, setPageDraft] = useState<string | null>(null);
+  const inputVal = pageDraft ?? String(safeCurrentPage);
 
   const start = totalItems === 0 ? 0 : (safeCurrentPage - 1) * pageSize + 1;
   const end = Math.min(safeCurrentPage * pageSize, totalItems);
@@ -52,9 +53,8 @@ export function Pagination({
     const val = parseInt(inputVal, 10);
     if (!Number.isNaN(val)) {
       goTo(val);
-    } else {
-      setInputVal(String(safeCurrentPage));
     }
+    setPageDraft(null);
   };
 
   return (
@@ -62,32 +62,19 @@ export function Pagination({
       className={`flex flex-wrap items-center justify-between gap-4 border-t border-border-subtle bg-canvas px-4 py-3 text-xs text-text-muted ${className}`}
       aria-label="Điều hướng phân trang"
     >
-      {/* Items Summary Readout */}
       <div className="font-sans text-text-secondary">
         {totalItems === 0 ? (
           <span>Không có {itemLabel} nào</span>
         ) : (
           <span>
-            Hiển thị{" "}
-            <strong className="font-mono text-text-primary tabular-nums">
-              {start}
-            </strong>{" "}
-            –{" "}
-            <strong className="font-mono text-text-primary tabular-nums">
-              {end}
-            </strong>{" "}
-            trên{" "}
-            <strong className="font-mono text-text-primary tabular-nums">
-              {totalItems}
-            </strong>{" "}
-            {itemLabel}
+            Hiển thị <strong className="font-mono text-text-primary tabular-nums">{start}</strong> –{' '}
+            <strong className="font-mono text-text-primary tabular-nums">{end}</strong> trên{' '}
+            <strong className="font-mono text-text-primary tabular-nums">{totalItems}</strong> {itemLabel}
           </span>
         )}
       </div>
 
-      {/* Controls: Page size + First, Prev, Direct Page Input, Next, Last */}
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-        {/* Page size selector */}
         <label className="flex items-center gap-1.5 text-text-secondary">
           <span className="hidden sm:inline">Số dòng:</span>
           <select
@@ -107,12 +94,8 @@ export function Pagination({
           </select>
         </label>
 
-        <div
-          className="hidden h-4 w-px bg-border-subtle sm:block"
-          aria-hidden="true"
-        />
+        <div className="hidden h-4 w-px bg-border-subtle sm:block" aria-hidden="true" />
 
-        {/* Navigation Buttons: First <<, Prev < */}
         <div className="flex items-center gap-1">
           <Tooltip content="Về trang đầu">
             <button
@@ -139,7 +122,6 @@ export function Pagination({
           </Tooltip>
         </div>
 
-        {/* Direct Page Input Selector */}
         <label className="flex items-center gap-1.5 text-text-secondary">
           <span className="text-[11px] font-medium text-text-muted">Trang</span>
           <input
@@ -147,22 +129,19 @@ export function Pagination({
             min={1}
             max={safeTotalPages}
             value={inputVal}
-            onChange={(e) => setInputVal(e.target.value)}
+            onChange={(e) => setPageDraft(e.target.value)}
             onBlur={handleInputCommit}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              if (e.key === 'Enter') {
                 handleInputCommit();
               }
             }}
             aria-label="Nhập số trang để chuyển đến"
             className="w-12 rounded-lg border border-border-subtle bg-surface px-1.5 py-1 text-center font-mono text-xs font-semibold text-text-primary shadow-clinical-xs focus:border-brand-primary focus:outline-none"
           />
-          <span className="font-mono tabular-nums text-text-muted">
-            / {safeTotalPages}
-          </span>
+          <span className="font-mono tabular-nums text-text-muted">/ {safeTotalPages}</span>
         </label>
 
-        {/* Navigation Buttons: Next >, Last >> */}
         <div className="flex items-center gap-1">
           <Tooltip content="Trang sau">
             <button
