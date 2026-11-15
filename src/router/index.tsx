@@ -67,7 +67,26 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute enabled />,
     children: [{ path: PATHS.ACCOUNT.SECURITY, element: <AccountSecurityPage /> }],
   },
-  { path: PATHS.AUTH.AUTHENTICATOR_SETUP, element: <AuthenticatorSetupPage /> },
+  {
+    element: (
+      <ProtectedRoute
+        allowedRoles={[
+          "Admin",
+          "DieuDuong",
+          "KyThuatVienCLS",
+          "NhanVienTiepDon",
+          "Patient",
+        ]}
+        enabled
+      />
+    ),
+    children: [
+      {
+        path: PATHS.AUTH.AUTHENTICATOR_SETUP,
+        element: <AuthenticatorSetupPage />,
+      },
+    ],
+  },
 
   // Protected role workspaces
   {

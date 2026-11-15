@@ -1,24 +1,36 @@
 import { Link } from "react-router-dom";
 import { PATHS } from "@/router/paths";
-import { Hospital } from "@/components/ui/Icon";
+import Favicon from "@/components/ui/Favicon";
+import type { UserRole } from "@/types/account";
 import type { SecurityProfile } from "@/types/security";
+import { readAuthSession } from "@/utils/authSession";
+
+const dashboardPaths: Record<UserRole, string> = {
+  admin: PATHS.DASHBOARD.ADMIN,
+  physician: PATHS.DASHBOARD.PHYSICIAN,
+  nurse: PATHS.DASHBOARD.NURSE,
+  paraclinical_tech: PATHS.DASHBOARD.PARACLINICAL_TECH,
+  receptionist: PATHS.DASHBOARD.RECEPTIONIST,
+  patient: PATHS.DASHBOARD.PATIENT,
+};
+
+export function getDashboardPath(role?: UserRole) {
+  return role ? dashboardPaths[role] ?? PATHS.AUTH.LOGIN : PATHS.AUTH.LOGIN;
+}
 
 export function SecurityHeader({ profile }: { profile: SecurityProfile }) {
+  const session = readAuthSession();
+  const dashboardPath = getDashboardPath(session?.role);
+
   return (
     <header className="border-b border-border-subtle bg-surface">
       <div className="mx-auto flex min-h-20 max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
         <Link
-          to={PATHS.ACCOUNT.SECURITY}
-          aria-label="HPMS — Bảo mật tài khoản"
+          to={dashboardPath}
+          aria-label="HPMS — Trang chủ"
           className="flex items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-brand-deep"
         >
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-deep text-white">
-            <Hospital
-              aria-hidden="true"
-              strokeWidth={1.8}
-              className="h-7 w-7"
-            />
-          </span>
+          <Favicon size={44} />
           <span>
             <span className="block font-heading text-xl font-bold tracking-tight text-brand-dark">
               HPMS<span className="text-brand-deep">.</span>

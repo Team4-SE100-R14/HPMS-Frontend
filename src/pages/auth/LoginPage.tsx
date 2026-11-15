@@ -2,12 +2,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import MfaModal from "@/components/auth/MfaModal";
 import PatientPasswordReset from "@/components/auth/PatientPasswordReset";
+import Favicon from "@/components/ui/Favicon";
 import {
   AlertCircle,
   ArrowRight,
   Eye,
   EyeOff,
-  HeartPulse,
   Lock,
   ShieldCheck,
 } from "@/components/ui/Icon";
@@ -183,9 +183,7 @@ export function LoginPage() {
     <main className="flex min-h-screen flex-col items-center justify-center bg-canvas px-4 py-10 sm:px-6">
       <div className="w-full max-w-2xl">
         <div className="mb-7 flex items-center justify-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-deep text-surface shadow-clinical-xs">
-            <HeartPulse aria-hidden="true" strokeWidth={1.75} className="h-6 w-6" />
-          </div>
+          <Favicon size={40} className="rounded-lg shadow-clinical-xs" />
           <div>
             <p className="font-heading text-lg font-bold leading-tight text-text-primary">
               HPMS

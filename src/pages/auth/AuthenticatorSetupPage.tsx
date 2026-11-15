@@ -9,12 +9,27 @@ import { RecoveryCodesDialog } from "@/components/security/RecoveryCodesDialogs"
 import { securityProfile } from "@/components/security/securityFixtures";
 import { PATHS } from "@/router/paths";
 import qrPreview from "@/assets/security/authenticator-preview.svg";
+import { readAuthSession } from "@/utils/authSession";
 
 export default function AuthenticatorSetupPage() {
   const [code, setCode] = useState("");
   const [showCodes, setShowCodes] = useState(false);
   const [copied, setCopied] = useState("");
   const navigate = useNavigate();
+  const currentUser = readAuthSession();
+  const profile = currentUser
+    ? {
+        displayName: currentUser.name,
+        username: currentUser.id,
+        department: currentUser.department || "Tài khoản bệnh nhân",
+        initials: currentUser.name
+          .split(/\s+/)
+          .map((part) => part[0])
+          .join("")
+          .slice(-2)
+          .toUpperCase(),
+      }
+    : securityProfile;
   const copyKey = async () => {
     try {
       await navigator.clipboard.writeText("HPMS-DEMO-NOT-A-REAL-KEY");
@@ -28,7 +43,7 @@ export default function AuthenticatorSetupPage() {
 
   return (
     <div className="min-h-screen bg-canvas">
-      <SecurityHeader profile={securityProfile} />
+      <SecurityHeader profile={profile} />
       <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
         <Link
           to={PATHS.ACCOUNT.SECURITY}
