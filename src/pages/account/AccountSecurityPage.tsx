@@ -4,10 +4,8 @@ import Button from "@/components/ui/Button";
 import {
   ArrowLeft,
   Check,
-  Clock,
   Info,
   Key,
-  Lock,
   Shield,
 } from "@/components/ui/Icon";
 import { Notice } from "@/components/ui/Notice";
@@ -21,13 +19,17 @@ import {
 import { securityProfile } from "@/components/security/securityFixtures";
 import { PATHS } from "@/router/paths";
 import type { SecurityDialog, SecurityPreviewState } from "@/types/security";
+import { readAuthSession } from "@/utils/authSession";
 
 export default function AccountSecurityPage() {
   const [dialog, setDialog] = useState<SecurityDialog>(null);
-  const [preview, setPreview] = useState<SecurityPreviewState>("default");
+  const preview: SecurityPreviewState = "default";
   const [notice, setNotice] = useState("");
   const [codesReplaced, setCodesReplaced] = useState(false);
   const navigate = useNavigate();
+  const currentUser = readAuthSession();
+  const canRegenerateRecoveryCodes =
+    currentUser !== null && currentUser.role !== "physician";
   const openDialog = (next: SecurityDialog) => {
     setNotice("");
     setDialog(next);
@@ -147,9 +149,16 @@ export default function AccountSecurityPage() {
                         : "Bạn nên lưu bộ mã ở nơi an toàn."}
                     </p>
                   </div>
-                  <Button onClick={() => openDialog("recovery-confirm")}>
-                    Tạo lại mã khôi phục
-                  </Button>
+                  {canRegenerateRecoveryCodes ? (
+                    <Button onClick={() => openDialog("recovery-confirm")}>
+                      Tạo lại mã khôi phục
+                    </Button>
+                  ) : (
+                    <p className="max-w-xs text-right text-xs leading-relaxed text-text-muted">
+                      Tài khoản bác sĩ không được phép tự tạo lại mã khôi phục.
+                      Liên hệ Quản trị viên để đặt lại MFA.
+                    </p>
+                  )}
                 </div>
                 <div className="flex items-start gap-2 text-xs leading-relaxed text-text-muted">
                   <Info strokeWidth={1.8} className="h-4 w-4 shrink-0" />
@@ -194,57 +203,6 @@ export default function AccountSecurityPage() {
           </aside>
         </div>
 
-        <section
-          aria-labelledby="preview-heading"
-          className="mt-9 rounded-xl border border-dashed border-border-strong bg-surface p-5"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h2
-                id="preview-heading"
-                className="text-sm font-semibold text-text-secondary"
-              >
-                Xem trước giao diện bảo mật
-              </h2>
-              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-text-muted">
-                Dữ liệu minh họa. Các thao tác chỉ chuyển giao diện, không xác
-                thực tài khoản hoặc thay đổi phiên làm việc thực tế.
-              </p>
-            </div>
-            <label className="flex items-center gap-2 text-xs font-medium text-text-secondary">
-              Kịch bản
-              <select
-                value={preview}
-                onChange={(event) =>
-                  setPreview(event.target.value as SecurityPreviewState)
-                }
-                className="min-h-11 rounded-lg border border-border-strong bg-surface px-3 text-sm focus-visible:outline-2 focus-visible:outline-brand-deep"
-              >
-                <option value="default">Mặc định</option>
-                <option value="error">Lỗi</option>
-                <option value="loading">Đang xử lý</option>
-                <option value="expired">Đã hết hạn (phiên)</option>
-              </select>
-            </label>
-          </div>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Button variant="secondary" onClick={() => openDialog("lock")}>
-              <Lock strokeWidth={1.8} className="h-4 w-4" />
-              Khóa máy trạm
-            </Button>
-            <Button variant="secondary" onClick={() => openDialog("expiry")}>
-              <Clock strokeWidth={1.8} className="h-4 w-4" />
-              Hết hạn phiên
-            </Button>
-            <Link
-              to={PATHS.AUTH.AUTHENTICATOR_SETUP}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border-strong bg-surface px-4 py-2.5 text-sm font-semibold text-text-secondary hover:bg-subsurface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-deep"
-            >
-              <Shield strokeWidth={1.8} className="h-4 w-4" />
-              Đăng ký Authenticator
-            </Link>
-          </div>
-        </section>
         <p className="mt-8 text-center text-xs text-text-muted">
           HPMS · Bảo vệ tài khoản và thông tin sức khỏe của bạn
         </p>

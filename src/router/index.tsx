@@ -6,6 +6,12 @@ import { ProtectedRoute } from "./ProtectedRoute";
 import { AccountsPage } from "@/pages/admin/AccountsPage";
 import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
 import { LoginPage } from "@/pages/auth/LoginPage";
+import AdminDashboardPage from "@/pages/dashboard/AdminDashboardPage";
+import PhysicianDashboardPage from "@/pages/dashboard/PhysicianDashboardPage";
+import NurseDashboardPage from "@/pages/dashboard/NurseDashboardPage";
+import ParaclinicalTechDashboardPage from "@/pages/dashboard/ParaclinicalTechDashboardPage";
+import ReceptionistDashboardPage from "@/pages/dashboard/ReceptionistDashboardPage";
+import PatientDashboardPage from "@/pages/dashboard/PatientDashboardPage";
 
 /**
  * ============================================================================
@@ -40,22 +46,14 @@ const publicRoutes: RouteObject[] = [
 ];
 
 /** 2. Clinical Routes (Bác sĩ, Điều dưỡng, KTV Cận lâm sàng) */
-const clinicalRoutes: RouteObject[] = [
-  // Attach clinical pages here, e.g.:
-  // { path: PATHS.CLINICAL.CONSULTATION, element: <ConsultationPage /> },
-  // { path: PATHS.CLINICAL.VITALS, element: <VitalSignsPage /> },
-];
-
 /** 3. Patient Portal Routes (Cổng bệnh nhân) */
 const patientRoutes: RouteObject[] = [
-  // Attach patient pages here, e.g.:
-  // { path: PATHS.PATIENT.PORTAL, element: <PatientDashboardPage /> },
-  // { path: PATHS.PATIENT.BOOKING, element: <AppointmentBookingPage /> },
-  // { path: PATHS.PATIENT.HEALTH_BOOKLET, element: <HealthBookletPage /> },
+  { path: PATHS.DASHBOARD.PATIENT, element: <PatientDashboardPage /> },
 ];
 
 /** 4. Admin & Governance Routes (Quản trị viên) */
 const adminRoutes: RouteObject[] = [
+  { path: PATHS.DASHBOARD.ADMIN, element: <AdminDashboardPage /> },
   { path: PATHS.ADMIN.ACCOUNTS, element: <AccountsPage /> },
   // Attach admin pages here, e.g.:
   // { path: PATHS.ADMIN.DASHBOARD, element: <AdminDashboardPage /> },
@@ -65,30 +63,49 @@ export const router = createBrowserRouter([
   // Public Section
   ...publicRoutes,
   // Security UI previews; authentication integration is deferred.
-  { path: PATHS.ACCOUNT.SECURITY, element: <AccountSecurityPage /> },
+  {
+    element: <ProtectedRoute enabled />,
+    children: [{ path: PATHS.ACCOUNT.SECURITY, element: <AccountSecurityPage /> }],
+  },
   { path: PATHS.AUTH.AUTHENTICATOR_SETUP, element: <AuthenticatorSetupPage /> },
 
-  // Protected Clinical Section (allowed: BacSi, DieuDuong, KyThuatVienCLS)
+  // Protected role workspaces
   {
-    element: (
-      <ProtectedRoute
-        allowedRoles={["BacSi", "DieuDuong", "KyThuatVienCLS"]}
-        enabled={false}
-      />
-    ),
-    children: clinicalRoutes,
+    element: <ProtectedRoute allowedRoles={["BacSi"]} enabled />,
+    children: [
+      { path: PATHS.DASHBOARD.PHYSICIAN, element: <PhysicianDashboardPage /> },
+    ],
+  },
+  {
+    element: <ProtectedRoute allowedRoles={["DieuDuong"]} enabled />,
+    children: [{ path: PATHS.DASHBOARD.NURSE, element: <NurseDashboardPage /> }],
+  },
+  {
+    element: <ProtectedRoute allowedRoles={["KyThuatVienCLS"]} enabled />,
+    children: [
+      {
+        path: PATHS.DASHBOARD.PARACLINICAL_TECH,
+        element: <ParaclinicalTechDashboardPage />,
+      },
+    ],
   },
 
   // Protected Patient Portal Section (allowed: Patient)
   {
-    element: <ProtectedRoute allowedRoles={["Patient"]} enabled={false} />,
+    element:     <ProtectedRoute allowedRoles={["Patient"]} enabled />,
     children: patientRoutes,
   },
 
   // Protected Admin Section (allowed: Admin)
   {
-    element: <ProtectedRoute allowedRoles={["Admin"]} enabled={false} />,
+    element:     <ProtectedRoute allowedRoles={["Admin"]} enabled />,
     children: adminRoutes,
+  },
+  {
+    element: <ProtectedRoute allowedRoles={["NhanVienTiepDon"]} enabled />,
+    children: [
+      { path: PATHS.DASHBOARD.RECEPTIONIST, element: <ReceptionistDashboardPage /> },
+    ],
   },
 
   // 404 Fallback

@@ -107,3 +107,14 @@ export async function consumeRecoveryCode(
 export function completeMfaSetup(id: string) {
   saveMfaState(id, { ...readMfaState(id), needsSetup: false });
 }
+
+export function requireMfaSetup(id: string) {
+  const previous = readMfaState(id);
+  saveMfaState(id, {
+    ...previous,
+    codes: [],
+    used: [],
+    batch: 0,
+    needsSetup: true,
+  });
+}
