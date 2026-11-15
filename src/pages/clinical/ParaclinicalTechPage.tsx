@@ -1,13 +1,13 @@
 /* oxlint-disable react/set-state-in-effect */
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { PATHS } from "@/router/paths";
 import TopNav, { type AuthUser } from "@/components/layout/TopNav";
 import { Button } from "@/components/ui/Button";
-import { Pagination } from "@/components/ui/Pagination";
 import { Check, FileText, FlaskConical, Upload } from "@/components/ui/Icon";
+import { Pagination } from "@/components/ui/Pagination";
 import { TextArea } from "@/components/ui/TextArea";
 import { TextInput } from "@/components/ui/TextInput";
+import { PATHS } from "@/router/paths";
 import {
   acceptClinicalOrder,
   CLINICAL_WORKFLOW_EVENT,
@@ -18,6 +18,7 @@ import {
   type ClinicalOrderStatus,
 } from "@/utils/clinicalWorkflow";
 import { PARACLINICAL_DEMO_USER } from "@/utils/demoUsers";
+import { clearDemoSession, readDemoSession } from "@/utils/session";
 
 export interface ParaclinicalTechPageProps {
   user?: AuthUser;
@@ -48,12 +49,35 @@ const RESULT_ROWS = [
   },
 ];
 
+const DEFAULT_METRICS = Object.fromEntries(
+  RESULT_ROWS.map((row) => [row.key, row.value]),
+);
+
+const DEFAULT_ATTACHMENT = "KetQua_Mau_NguyenVanA.pdf";
+
 export function ParaclinicalTechPage({
-  user = PARACLINICAL_DEMO_USER,
+  user,
   onLogout,
 }: ParaclinicalTechPageProps) {
   const navigate = useNavigate();
-  const handleLogout = onLogout ?? (() => navigate(PATHS.AUTH.LOGIN));
+  const sessionUser = readDemoSession();
+  const effectiveUser: AuthUser =
+    user ??
+    (sessionUser && sessionUser.role !== "patient"
+      ? {
+          id: sessionUser.id,
+          name: sessionUser.name,
+          role: sessionUser.role,
+          department: sessionUser.department,
+        }
+      : PARACLINICAL_DEMO_USER);
+
+  const handleLogout =
+    onLogout ??
+    (() => {
+      clearDemoSession();
+      navigate(PATHS.AUTH.INTERNAL_LOGIN);
+    });
 
   const [page, setPage] = useState<"queue" | "result">("queue");
   const [room, setRoom] = useState("Phòng Xét Nghiệm Máu 01");
@@ -62,15 +86,15 @@ export function ParaclinicalTechPage({
     useState<ClinicalOrder[]>(readClinicalOrders);
   const [selectedOrderId, setSelectedOrderId] = useState("CLS-26-1020");
   const [selectedServiceId, setSelectedServiceId] = useState("DV-1020-02");
-  const [results, setResults] = useState<Record<string, string>>(
-    Object.fromEntries(RESULT_ROWS.map((row) => [row.key, row.value])),
-  );
+  const [resultsByService, setResultsByService] = useState<
+    Record<string, Record<string, string>>
+  >({});
   const [conclusion, setConclusion] = useState(
     "Các chỉ số huyết học trong giới hạn tham chiếu.",
   );
-  const [attachmentName, setAttachmentName] = useState(
-    "KetQua_Mau_NguyenVanA.pdf",
-  );
+  const [attachmentByOrder, setAttachmentByOrder] = useState<
+    Record<string, string>
+  >({});
   const [notice, setNotice] = useState("");
 
   const [tablePage, setTablePage] = useState(1);
@@ -108,6 +132,15 @@ export function ParaclinicalTechPage({
     (order) => order.status !== "completed",
   ).length;
 
+  const activeMetrics =
+    (selectedService && resultsByService[selectedService.id]) ||
+    DEFAULT_METRICS;
+
+  const displayedAttachmentName =
+    (selectedOrder && attachmentByOrder[selectedOrder.id]) ||
+    selectedOrder?.attachments[0] ||
+    DEFAULT_ATTACHMENT;
+
   useEffect(() => {
     const refresh = () => setAllOrders(readClinicalOrders());
     window.addEventListener(CLINICAL_WORKFLOW_EVENT, refresh);
@@ -118,12 +151,18 @@ export function ParaclinicalTechPage({
     };
   }, []);
 
-  const acceptOrder = (order: ClinicalOrder) => {
-    acceptClinicalOrder(order.id);
+  const openOrder = (order: ClinicalOrder) => {
+    if (order.status !== "completed") {
+      acceptClinicalOrder(order.id);
+    }
+    const targetService =
+      order.services.find((service) => service.status !== "completed") ||
+      order.services[0];
     setSelectedOrderId(order.id);
-    setSelectedServiceId(
-      order.services.find((service) => service.status !== "completed")?.id ||
-        order.services[0].id,
+    setSelectedServiceId(targetService.id);
+    setConclusion(
+      targetService.resultSummary ||
+        "Các chỉ số huyết học trong giới hạn tham chiếu.",
     );
     setAllOrders(readClinicalOrders());
     setNotice("");
@@ -135,17 +174,17 @@ export function ParaclinicalTechPage({
       return (
         <div className="min-h-screen bg-canvas pb-28">
           <TopNav
-            user={user}
+            user={effectiveUser}
             onLogout={handleLogout}
             title="Không gian làm việc KTV Cận lâm sàng"
           />
           <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
-            <p className="text-text-muted">
+            <p className="body-clinical text-text-muted">
               Không tìm thấy dữ liệu phiếu chỉ định.
             </p>
             <Button
-              variant="ghost"
-              className="mt-4 border border-border-subtle bg-surface"
+              variant="secondary"
+              className="mt-4"
               onClick={() => setPage("queue")}
             >
               Quay lại hàng đợi
@@ -158,7 +197,7 @@ export function ParaclinicalTechPage({
     return (
       <div className="min-h-screen bg-canvas pb-28">
         <TopNav
-          user={user}
+          user={effectiveUser}
           onLogout={handleLogout}
           title="Không gian làm việc KTV Cận lâm sàng"
         />
@@ -166,21 +205,17 @@ export function ParaclinicalTechPage({
         <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
           <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
             <div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-brand-deep">
-                Phiếu {selectedOrder.id}
+              <div className="label-ui uppercase tracking-wider text-brand-deep">
+                Phiếu <span className="mono-data">{selectedOrder.id}</span>
               </div>
-              <div className="mt-2 font-display text-3xl font-bold text-text-primary">
+              <h1 className="display-kpi mt-2 text-text-primary">
                 Nhập kết quả CLS: {selectedService.name}
-              </div>
-              <div className="mt-2 text-sm text-text-muted">
+              </h1>
+              <p className="body-clinical mt-2 text-text-muted">
                 Ghi nhận kết quả xét nghiệm và hoàn tất phiếu chỉ định.
-              </div>
+              </p>
             </div>
-            <Button
-              variant="ghost"
-              className="border border-border-subtle bg-surface"
-              onClick={() => setPage("queue")}
-            >
+            <Button variant="secondary" onClick={() => setPage("queue")}>
               Quay lại hàng đợi
             </Button>
           </div>
@@ -188,7 +223,7 @@ export function ParaclinicalTechPage({
           {notice && (
             <div
               role="status"
-              className="mb-5 rounded-xl border border-normal/20 bg-normal-bg p-4 text-sm font-semibold text-normal"
+              className="body-clinical mb-5 rounded-xl border border-normal/20 bg-normal-bg p-4 font-semibold text-normal"
             >
               {notice}
             </div>
@@ -215,7 +250,7 @@ export function ParaclinicalTechPage({
                 />
               </div>
               <div className="overflow-hidden rounded-xl border border-border-subtle">
-                <div className="border-b border-border-subtle bg-subsurface px-4 py-3 text-sm font-semibold text-text-primary">
+                <div className="heading-card border-b border-border-subtle bg-subsurface px-4 py-3 text-text-primary">
                   Dịch vụ trong phiếu cha
                 </div>
                 <div className="divide-y divide-border-subtle">
@@ -225,14 +260,14 @@ export function ParaclinicalTechPage({
                       className="flex flex-wrap items-center justify-between gap-3 p-4"
                     >
                       <div className="flex items-center gap-3">
-                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-surface font-mono text-xs font-bold text-brand-deep">
+                        <span className="mono-data flex h-7 w-7 items-center justify-center rounded-lg bg-brand-surface font-bold text-brand-deep">
                           {index + 1}
                         </span>
                         <div>
-                          <div className="text-sm font-semibold text-text-primary">
+                          <div className="heading-card text-text-primary">
                             {service.name}
                           </div>
-                          <div className="mt-0.5 font-mono text-xs text-text-muted">
+                          <div className="mono-xs mt-0.5 text-text-muted">
                             {service.id}
                           </div>
                         </div>
@@ -243,13 +278,9 @@ export function ParaclinicalTechPage({
                           variant={
                             selectedService.id === service.id
                               ? "primary"
-                              : "ghost"
+                              : "secondary"
                           }
-                          className={
-                            selectedService.id === service.id
-                              ? ""
-                              : "border border-border-subtle"
-                          }
+                          size="sm"
                           onClick={() => {
                             setSelectedServiceId(service.id);
                             setConclusion(
@@ -277,8 +308,8 @@ export function ParaclinicalTechPage({
               {selectedService.category === "laboratory" && (
                 <div className="overflow-hidden rounded-xl border border-border-subtle">
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-3xl text-left text-sm">
-                      <thead className="border-b border-border-strong bg-subsurface text-xs uppercase tracking-wide text-text-secondary">
+                    <table className="w-full min-w-[640px] text-left text-sm">
+                      <thead className="caption-meta border-b border-border-strong bg-subsurface font-semibold uppercase tracking-wide text-text-secondary">
                         <tr>
                           {[
                             "Chỉ số",
@@ -286,10 +317,7 @@ export function ParaclinicalTechPage({
                             "Đơn vị",
                             "Khoảng tham chiếu",
                           ].map((heading) => (
-                            <th
-                              key={heading}
-                              className="px-4 py-3 font-semibold"
-                            >
+                            <th key={heading} className="px-4 py-3">
                               {heading}
                             </th>
                           ))}
@@ -308,20 +336,24 @@ export function ParaclinicalTechPage({
                               <TextInput
                                 className="w-32 font-mono"
                                 disabled={serviceCompleted}
-                                value={results[row.key]}
+                                value={activeMetrics[row.key] ?? row.value}
                                 aria-label={`Kết quả ${row.label}`}
                                 onChange={(event) =>
-                                  setResults((current) => ({
+                                  setResultsByService((current) => ({
                                     ...current,
-                                    [row.key]: event.target.value,
+                                    [selectedService.id]: {
+                                      ...(current[selectedService.id] ||
+                                        DEFAULT_METRICS),
+                                      [row.key]: event.target.value,
+                                    },
                                   }))
                                 }
                               />
                             </td>
-                            <td className="px-4 py-4 font-mono text-text-secondary">
+                            <td className="mono-data px-4 py-4 text-text-secondary">
                               {row.unit}
                             </td>
-                            <td className="px-4 py-4 font-mono text-text-secondary">
+                            <td className="mono-data px-4 py-4 text-text-secondary">
                               {row.range}
                             </td>
                           </tr>
@@ -332,19 +364,17 @@ export function ParaclinicalTechPage({
                 </div>
               )}
 
-              <label className="block">
-                <span className="mb-2 block text-sm font-semibold text-text-secondary">
-                  {selectedService.category === "imaging"
+              <TextArea
+                label={
+                  selectedService.category === "imaging"
                     ? "Mô tả hình ảnh / Kết luận của KTV"
-                    : "Mô tả / Kết luận của KTV"}
-                </span>
-                <TextArea
-                  rows={5}
-                  disabled={serviceCompleted}
-                  value={conclusion}
-                  onChange={(event) => setConclusion(event.target.value)}
-                />
-              </label>
+                    : "Mô tả / Kết luận của KTV"
+                }
+                rows={5}
+                disabled={serviceCompleted}
+                value={conclusion}
+                onChange={(event) => setConclusion(event.target.value)}
+              />
             </Section>
 
             <Section
@@ -352,7 +382,13 @@ export function ParaclinicalTechPage({
               title="Đính kèm tệp kết quả"
               description="Tải lên bản kết quả từ máy xét nghiệm hoặc tài liệu liên quan."
             >
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-border-strong bg-canvas px-6 py-8 text-center hover:border-brand-primary hover:bg-brand-surface">
+              <label
+                className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border-strong bg-canvas px-6 py-8 text-center transition-colors ${
+                  serviceCompleted
+                    ? "cursor-not-allowed opacity-60"
+                    : "cursor-pointer hover:border-brand-primary hover:bg-brand-surface"
+                }`}
+              >
                 <input
                   type="file"
                   className="sr-only"
@@ -360,7 +396,12 @@ export function ParaclinicalTechPage({
                   disabled={serviceCompleted}
                   onChange={(event) => {
                     const file = event.target.files?.[0];
-                    if (file) setAttachmentName(file.name);
+                    if (file && selectedOrder) {
+                      setAttachmentByOrder((current) => ({
+                        ...current,
+                        [selectedOrder.id]: file.name,
+                      }));
+                    }
                   }}
                 />
                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-surface text-brand-deep">
@@ -370,10 +411,10 @@ export function ParaclinicalTechPage({
                     className="h-6 w-6"
                   />
                 </span>
-                <span className="mt-3 text-sm font-semibold text-text-primary">
+                <span className="heading-card mt-3 text-text-primary">
                   Tải lên tệp PDF/Ảnh kết quả
                 </span>
-                <span className="mt-1 text-xs text-text-muted">
+                <span className="caption-meta mt-1 text-text-muted">
                   Chọn tệp hoặc kéo thả vào khu vực này
                 </span>
               </label>
@@ -388,27 +429,26 @@ export function ParaclinicalTechPage({
                     />
                   </span>
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-text-primary">
-                      {selectedOrder.attachments[0] || attachmentName}
+                    <div className="heading-card truncate text-text-primary">
+                      {displayedAttachmentName}
                     </div>
-                    <div className="mt-0.5 text-xs text-text-muted">
-                      Tệp PDF · 1,2 MB
+                    <div className="caption-meta mt-0.5 text-text-muted">
+                      Tệp kết quả đính kèm
                     </div>
                   </div>
                 </div>
-                <span className="rounded-full bg-normal-bg px-3 py-1 text-xs font-semibold text-normal">
-                  Đã tải lên
+                <span className="caption-meta rounded-full bg-normal-bg px-3 py-1 font-semibold text-normal">
+                  Đã đính kèm
                 </span>
               </div>
             </Section>
           </div>
         </main>
 
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border-subtle bg-surface/95 px-4 py-3 shadow-lg backdrop-blur sm:px-6">
+        <div className="fixed inset-x-0 bottom-0 z-[var(--z-dropdown)] border-t border-border-subtle bg-surface/95 px-4 py-3 shadow-lg backdrop-blur sm:px-6">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-end gap-2">
             <Button
-              variant="ghost"
-              className="border border-border-subtle"
+              variant="secondary"
               disabled={serviceCompleted}
               onClick={() => {
                 saveClinicalSubServiceDraft(
@@ -432,7 +472,7 @@ export function ParaclinicalTechPage({
                   orderId: selectedOrder.id,
                   serviceId: selectedService.id,
                   resultSummary: conclusion,
-                  attachment: attachmentName,
+                  attachment: displayedAttachmentName,
                 });
                 setAllOrders(readClinicalOrders());
                 const nextService = updated?.services.find(
@@ -446,7 +486,7 @@ export function ParaclinicalTechPage({
                   );
                 } else {
                   setNotice(
-                    "Tất cả dịch vụ con đã hoàn tất. Phiếu cha được tự động đóng và bác sĩ đã nhận thông báo.",
+                    `Đã hoàn tất toàn bộ dịch vụ của phiếu ${selectedOrder.id}.`,
                   );
                 }
               }}
@@ -454,7 +494,7 @@ export function ParaclinicalTechPage({
               <Check
                 aria-hidden="true"
                 strokeWidth={1.75}
-                className="mr-2 inline h-4 w-4"
+                className="h-4 w-4"
               />
               {serviceCompleted
                 ? "Dịch vụ đã hoàn tất"
@@ -469,7 +509,7 @@ export function ParaclinicalTechPage({
   return (
     <div className="min-h-screen bg-canvas">
       <TopNav
-        user={user}
+        user={effectiveUser}
         onLogout={handleLogout}
         title="Không gian làm việc KTV Cận lâm sàng"
       />
@@ -477,18 +517,18 @@ export function ParaclinicalTechPage({
       <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-deep">
+            <div className="label-ui mb-2 flex items-center gap-2 uppercase tracking-wider text-brand-deep">
               <span className="h-2 w-2 rounded-full bg-normal" />
               Phòng kỹ thuật đang hoạt động
             </div>
-            <div className="font-display text-3xl font-bold text-text-primary">
+            <h1 className="display-kpi text-text-primary">
               Danh sách Hàng đợi Cận lâm sàng
-            </div>
-            <div className="mt-2 text-sm text-text-muted">
+            </h1>
+            <p className="body-clinical mt-2 text-text-muted">
               Theo dõi, tiếp nhận và xử lý phiếu chỉ định CLS.
-            </div>
+            </p>
           </div>
-          <div className="flex items-center gap-3 rounded-xl border border-border-subtle bg-surface px-4 py-3 shadow-sm">
+          <div className="flex items-center gap-3 rounded-xl border border-border-subtle bg-surface px-4 py-3 shadow-clinical-xs">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-surface text-brand-deep">
               <FlaskConical
                 aria-hidden="true"
@@ -497,26 +537,26 @@ export function ParaclinicalTechPage({
               />
             </span>
             <div>
-              <div className="text-xs font-medium text-text-muted">
+              <div className="caption-meta font-medium text-text-muted">
                 Số ca cần xử lý
               </div>
-              <div className="font-display text-lg font-bold text-text-primary">
+              <div className="heading-page font-bold text-text-primary">
                 {pendingCount}
               </div>
             </div>
           </div>
         </div>
 
-        <section className="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-sm">
+        <section className="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-clinical-xs">
           <div className="grid gap-4 border-b border-border-subtle bg-subsurface/60 p-5 md:grid-cols-2">
             <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-text-secondary">
+              <span className="label-ui mb-2 block text-text-secondary">
                 Phòng làm việc
               </span>
               <select
                 value={room}
                 onChange={(event) => setRoom(event.target.value)}
-                className="w-full rounded-lg border border-border-strong bg-surface px-3.5 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-3 focus:ring-brand-primary/20"
+                className="body-clinical w-full rounded-lg border border-border-strong bg-surface px-3.5 py-2.5 text-text-primary focus:border-brand-primary focus:outline-none focus:ring-3 focus:ring-brand-primary/20"
               >
                 <option>Phòng Xét Nghiệm Máu 01</option>
                 <option>Phòng Xét Nghiệm Máu 02</option>
@@ -524,7 +564,7 @@ export function ParaclinicalTechPage({
               </select>
             </label>
             <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-text-secondary">
+              <span className="label-ui mb-2 block text-text-secondary">
                 Trạng thái
               </span>
               <select
@@ -532,7 +572,7 @@ export function ParaclinicalTechPage({
                 onChange={(event) =>
                   setStatus(event.target.value as "all" | ClinicalOrderStatus)
                 }
-                className="w-full rounded-lg border border-border-strong bg-surface px-3.5 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-3 focus:ring-brand-primary/20"
+                className="body-clinical w-full rounded-lg border border-border-strong bg-surface px-3.5 py-2.5 text-text-primary focus:border-brand-primary focus:outline-none focus:ring-3 focus:ring-brand-primary/20"
               >
                 <option value="pending">Chờ thực hiện</option>
                 <option value="processing">Đang thực hiện</option>
@@ -543,8 +583,8 @@ export function ParaclinicalTechPage({
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-5xl text-left text-sm">
-              <thead className="border-b border-border-strong bg-subsurface text-xs uppercase tracking-wide text-text-secondary">
+            <table className="w-full min-w-[780px] text-left text-sm lg:min-w-0">
+              <thead className="caption-meta border-b border-border-strong bg-subsurface font-semibold uppercase tracking-wide text-text-secondary">
                 <tr>
                   {[
                     "Mã phiếu CLS",
@@ -554,52 +594,70 @@ export function ParaclinicalTechPage({
                     "Trạng thái",
                     "Thao tác",
                   ].map((heading) => (
-                    <th key={heading} className="px-5 py-3.5 font-semibold">
+                    <th key={heading} className="whitespace-nowrap px-4 py-3.5">
                       {heading}
                     </th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {paginatedOrders.map((order) => (
-                  <tr
-                    key={order.id}
-                    className="border-t border-border-subtle transition-colors hover:bg-canvas"
-                  >
-                    <td className="px-5 py-5 font-mono font-semibold text-brand-deep">
-                      {order.id}
-                    </td>
-                    <td className="px-5 py-5 font-semibold text-text-primary">
-                      {order.patient}
-                    </td>
-                    <td className="px-5 py-5 text-text-secondary">
-                      <div className="font-semibold text-text-primary">
-                        {order.services.length} dịch vụ
-                      </div>
-                      <div className="mt-1 text-xs text-text-muted">
-                        {order.services
-                          .map((service) => service.name)
-                          .join(", ")}
-                      </div>
-                    </td>
-                    <td className="px-5 py-5 text-text-secondary">
-                      {order.doctor}
-                    </td>
-                    <td className="px-5 py-5">
-                      <StatusBadge status={order.status} />
-                    </td>
-                    <td className="px-5 py-5">
-                      <Button
-                        disabled={order.status === "completed"}
-                        onClick={() => acceptOrder(order)}
-                      >
-                        {order.status === "processing"
-                          ? "Tiếp tục nhập"
-                          : "Tiếp nhận"}
-                      </Button>
+                {paginatedOrders.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="body-clinical px-4 py-12 text-center text-text-muted"
+                    >
+                      Không tìm thấy phiếu CLS nào phù hợp với bộ lọc hiện tại.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  paginatedOrders.map((order) => (
+                    <tr
+                      key={order.id}
+                      className="border-t border-border-subtle transition-colors hover:bg-canvas"
+                    >
+                      <td className="mono-data whitespace-nowrap px-4 py-4 font-semibold text-brand-deep">
+                        {order.id}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-4 font-semibold text-text-primary">
+                        {order.patient}
+                      </td>
+                      <td className="px-4 py-4 text-text-secondary">
+                        <div className="heading-card text-text-primary">
+                          {order.services.length} dịch vụ
+                        </div>
+                        <div className="caption-meta mt-1 text-text-muted">
+                          {order.services
+                            .map((service) => service.name)
+                            .join(", ")}
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-4 text-text-secondary">
+                        {order.doctor}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-4">
+                        <StatusBadge status={order.status} />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-4">
+                        <Button
+                          variant={
+                            order.status === "completed"
+                              ? "secondary"
+                              : "primary"
+                          }
+                          size="sm"
+                          onClick={() => openOrder(order)}
+                        >
+                          {order.status === "completed"
+                            ? "Xem kết quả"
+                            : order.status === "processing"
+                              ? "Tiếp tục nhập"
+                              : "Tiếp nhận"}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -631,16 +689,14 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-sm">
+    <section className="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-clinical-xs">
       <div className="flex items-start gap-4 border-b border-border-subtle p-5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-surface font-mono text-sm font-bold text-brand-deep">
+        <span className="mono-data flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-surface font-bold text-brand-deep">
           {number}
         </span>
         <div>
-          <div className="font-display text-lg font-semibold text-text-primary">
-            {title}
-          </div>
-          <div className="mt-1 text-xs text-text-muted">{description}</div>
+          <h2 className="heading-section text-text-primary">{title}</h2>
+          <p className="caption-meta mt-1 text-text-muted">{description}</p>
         </div>
       </div>
       <div className="space-y-5 p-5">{children}</div>
@@ -651,7 +707,7 @@ function Section({
 function ReadOnlyDatum({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-border-subtle bg-canvas p-4">
-      <div className="text-xs font-medium text-text-muted">{label}</div>
+      <div className="caption-meta font-medium text-text-muted">{label}</div>
       <div className="mt-1 font-semibold text-text-primary">{value}</div>
     </div>
   );
@@ -671,7 +727,7 @@ function StatusBadge({ status }: { status: ClinicalOrderStatus }) {
 
   return (
     <span
-      className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${styles[status]}`}
+      className={`caption-meta inline-flex rounded-full px-3 py-1 font-semibold ${styles[status]}`}
     >
       {labels[status]}
     </span>
