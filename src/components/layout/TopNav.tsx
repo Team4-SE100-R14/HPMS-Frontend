@@ -2,7 +2,9 @@ import type { ReactNode } from "react";
 import { HeartPulse, LogOut } from "@/components/ui/Icon";
 import NamedIcon, { type IconName } from "@/components/ui/NamedIcon";
 import Tooltip from "@/components/ui/Tooltip";
-import SessionSecurityMenu from "./SessionSecurityMenu";
+import SessionSecurityMenu, {
+  type SessionSecurityControls,
+} from "./SessionSecurityMenu";
 
 export type UserRole =
   | "admin"
@@ -31,6 +33,7 @@ export interface TopNavProps {
   onLogout: () => void;
   title?: string;
   actions?: ReactNode;
+  securityControls?: SessionSecurityControls | null;
 }
 
 const ROLE_META: Record<
@@ -115,7 +118,13 @@ const ROLE_META: Record<
   },
 };
 
-export function TopNav({ user, onLogout, title, actions }: TopNavProps) {
+export function TopNav({
+  user,
+  onLogout,
+  title,
+  actions,
+  securityControls,
+}: TopNavProps) {
   const meta = ROLE_META[user.role] ?? ROLE_META.paraclinical_tech;
   const now = new Date();
   const timeStr = now.toLocaleTimeString("vi-VN", {
@@ -130,7 +139,7 @@ export function TopNav({ user, onLogout, title, actions }: TopNavProps) {
   });
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 flex-shrink-0 items-center gap-4 border-b border-border-subtle bg-surface px-4">
+    <header className="sticky top-0 z-[var(--z-nav)] flex h-14 flex-shrink-0 items-center gap-4 border-b border-border-subtle bg-surface px-4">
       {/* Logo */}
       <div className="flex min-w-0 items-center gap-2.5">
         <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-brand-deep text-surface shadow-clinical-xs">
@@ -140,13 +149,13 @@ export function TopNav({ user, onLogout, title, actions }: TopNavProps) {
             className="h-4 w-4 text-surface"
           />
         </div>
-        <span className="font-heading text-sm font-bold tracking-tight text-text-primary">
+        <span className="heading-card font-bold tracking-tight text-text-primary">
           HPMS
         </span>
         {title && (
           <>
             <span className="mx-0.5 text-border-strong">/</span>
-            <span className="hidden truncate font-heading text-sm font-medium text-text-secondary sm:block">
+            <span className="heading-card hidden truncate font-medium text-text-secondary sm:block">
               {title}
             </span>
           </>
@@ -161,19 +170,19 @@ export function TopNav({ user, onLogout, title, actions }: TopNavProps) {
 
       {/* Right side */}
       <div className="flex flex-shrink-0 items-center gap-3">
-        <SessionSecurityMenu />
+        <SessionSecurityMenu user={user} controls={securityControls} />
         {/* Clock */}
         <div className="hidden text-right md:block">
-          <div className="font-mono text-xs font-semibold tabular-nums text-text-secondary">
+          <div className="mono-data text-xs font-semibold text-text-secondary">
             {timeStr}
           </div>
-          <div className="text-xs tabular-nums text-text-muted">{dateStr}</div>
+          <div className="caption-meta text-text-muted">{dateStr}</div>
         </div>
 
         {/* Role badge */}
-        <Tooltip content={meta.desc}>
+        <Tooltip content={meta.desc} position="bottom">
           <span
-            className={`hidden cursor-help items-center gap-1.5 rounded-full border px-2.5 py-1 font-heading text-xs font-semibold sm:inline-flex ${meta.badge}`}
+            className={`label-ui hidden cursor-help items-center gap-1.5 rounded-full border px-2.5 py-1 sm:inline-flex ${meta.badge}`}
           >
             <NamedIcon name={meta.icon} className="size-3.5" />
             {meta.label}
@@ -182,28 +191,33 @@ export function TopNav({ user, onLogout, title, actions }: TopNavProps) {
 
         {/* User avatar */}
         <div className="flex items-center gap-2 border-l border-border-subtle pl-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-surface font-heading text-sm font-semibold text-brand-deep">
+          <div className="heading-card flex h-8 w-8 items-center justify-center rounded-full bg-brand-surface text-brand-deep">
             {user.name.split(" ").pop()?.charAt(0).toUpperCase()}
           </div>
           <div className="hidden md:block">
-            <div className="font-heading text-xs font-semibold leading-tight text-text-primary">
+            <div className="label-ui leading-tight text-text-primary">
               {user.name}
             </div>
             {user.department && (
-              <div className="max-w-36 truncate text-xs leading-tight text-text-muted">
+              <div className="caption-meta max-w-36 truncate leading-tight text-text-muted">
                 {user.department}
               </div>
             )}
           </div>
-          <button
-            type="button"
-            onClick={onLogout}
-            aria-label="Đăng xuất"
-            className="ml-1 cursor-pointer rounded-md p-1.5 text-text-muted transition-colors duration-150 hover:bg-subsurface hover:text-text-primary"
-            title="Đăng xuất"
-          >
-            <LogOut aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
-          </button>
+          <Tooltip content="Đăng xuất" position="bottom">
+            <button
+              type="button"
+              onClick={onLogout}
+              aria-label="Đăng xuất"
+              className="interactive-tactile ml-1 cursor-pointer rounded-md p-1.5 text-text-muted hover:bg-subsurface hover:text-text-primary"
+            >
+              <LogOut
+                aria-hidden="true"
+                strokeWidth={1.75}
+                className="h-4 w-4"
+              />
+            </button>
+          </Tooltip>
         </div>
       </div>
     </header>

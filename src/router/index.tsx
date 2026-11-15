@@ -1,12 +1,17 @@
-import { createBrowserRouter, Navigate, type RouteObject } from 'react-router-dom';
-import AccountSecurityPage from '@/pages/account/AccountSecurityPage';
-import AuthenticatorSetupPage from '@/pages/auth/AuthenticatorSetupPage';
-import { PATHS } from './paths';
-import { ProtectedRoute } from './ProtectedRoute';
-import { AccountsPage } from '@/pages/admin/AccountsPage';
-import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
-import { LoginPage } from '@/pages/auth/LoginPage';
-import PatientDashboardPage from '@/pages/patient/PatientDashboardPage';
+import {
+  createBrowserRouter,
+  Navigate,
+  type RouteObject,
+} from "react-router-dom";
+import AccountSecurityPage from "@/pages/account/AccountSecurityPage";
+import AuthenticatorSetupPage from "@/pages/auth/AuthenticatorSetupPage";
+import { PATHS } from "./paths";
+import { ProtectedRoute } from "./ProtectedRoute";
+import { AccountsPage } from "@/pages/admin/AccountsPage";
+import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
+import { InternalLoginPage } from "@/pages/auth/InternalLoginPage";
+import { LoginPage } from "@/pages/auth/LoginPage";
+import PatientDashboardPage from "@/pages/patient/PatientDashboardPage";
 
 /**
  * ============================================================================
@@ -33,6 +38,10 @@ const publicRoutes: RouteObject[] = [
   {
     path: PATHS.AUTH.LOGIN,
     element: <LoginPage />,
+  },
+  {
+    path: PATHS.AUTH.INTERNAL_LOGIN,
+    element: <InternalLoginPage />,
   },
   {
     path: PATHS.AUTH.FORGOT_PASSWORD,
@@ -70,7 +79,7 @@ export const router = createBrowserRouter([
   {
     element: (
       <ProtectedRoute
-        allowedRoles={['BacSi', 'DieuDuong', 'KyThuatVienCLS']}
+        allowedRoles={["BacSi", "DieuDuong", "KyThuatVienCLS"]}
         enabled={false}
       />
     ),
@@ -79,19 +88,19 @@ export const router = createBrowserRouter([
 
   // Protected Patient Portal Section (allowed: Patient)
   {
-    element: <ProtectedRoute allowedRoles={['Patient']} enabled={false} />,
+    element: <ProtectedRoute allowedRoles={["Patient"]} enabled={false} />,
     children: patientRoutes,
   },
 
   // Protected Admin Section (allowed: Admin)
   {
-    element: <ProtectedRoute allowedRoles={['Admin']} enabled={false} />,
+    element: <ProtectedRoute allowedRoles={["Admin"]} enabled={false} />,
     children: adminRoutes,
   },
 
   // 404 Fallback
   {
-    path: '*',
+    path: "*",
     element: <Navigate to={PATHS.AUTH.LOGIN} replace />,
   },
 ]);

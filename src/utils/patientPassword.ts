@@ -1,10 +1,30 @@
 /** Browser-only adapter for this milestone; no SMS gateway and no production credentials. */
-export const PATIENT_ID = "BN-26-0089";
+export const PATIENT_ID = "BN-26-0001";
 export const PATIENT_PHONE = "0901234567";
-export const PATIENT_CCCD = "079026000089";
+export const PATIENT_CCCD = "079123456789";
+export const PATIENT_LEGACY_IDENTITIES = [
+  "BN-26-0089",
+  "079026000089",
+] as const;
 export const SMS_TEST_CODE = "482619";
 
 export const PATIENT_PASSWORD_KEY = "hpms-patient-password-hash";
+
+export function matchesPatientRecoveryIdentity(
+  identity: string,
+  phone: string,
+): boolean {
+  const normalizedIdentity = identity.trim().toUpperCase();
+  const normalizedPhone = phone.trim();
+  const allowedIds = new Set<string>([
+    PATIENT_ID,
+    PATIENT_CCCD,
+    ...PATIENT_LEGACY_IDENTITIES,
+  ]);
+  return (
+    allowedIds.has(normalizedIdentity) && normalizedPhone === PATIENT_PHONE
+  );
+}
 
 const encode = (bytes: Uint8Array) =>
   Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
