@@ -9,6 +9,7 @@ import { PATHS } from "./paths";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { AccountsPage } from "@/pages/admin/AccountsPage";
 import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
+import { InternalLoginPage } from "@/pages/auth/InternalLoginPage";
 import { LoginPage } from "@/pages/auth/LoginPage";
 import PatientDashboardPage from "@/pages/patient/PatientDashboardPage";
 import ParaclinicalTechPage from "@/pages/clinical/ParaclinicalTechPage";
@@ -38,6 +39,10 @@ const publicRoutes: RouteObject[] = [
   {
     path: PATHS.AUTH.LOGIN,
     element: <LoginPage />,
+  },
+  {
+    path: PATHS.AUTH.INTERNAL_LOGIN,
+    element: <InternalLoginPage />,
   },
   {
     path: PATHS.AUTH.FORGOT_PASSWORD,

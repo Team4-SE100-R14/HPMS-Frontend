@@ -7,6 +7,7 @@ export const PATHS = {
 
   AUTH: {
     LOGIN: "/login",
+    INTERNAL_LOGIN: "/internal/login",
     AUTHENTICATOR_SETUP: "/auth/authenticator/setup",
     FORGOT_PASSWORD: "/forgot-password",
   },

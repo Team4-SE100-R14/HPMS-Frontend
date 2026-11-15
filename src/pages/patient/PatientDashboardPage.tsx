@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { ModalShell } from "@/components/ui/Modal";
@@ -27,6 +27,14 @@ import {
   type SessionSecurityControls,
 } from "@/components/layout/SessionSecurityMenu";
 import { PATHS } from "@/router/paths";
+import {
+  clearDemoSession,
+  getUserInitials,
+  PATIENT_PII_STORAGE_KEY,
+  readDemoSession,
+  readPatientPiiVisible,
+  writePatientPiiVisible,
+} from "@/utils/session";
 
 export interface PatientDashboardPageProps {
   user?: {
@@ -38,7 +46,25 @@ export interface PatientDashboardPageProps {
 }
 
 type PortalTab = "outpatient" | "inpatient" | "medications" | "results";
-const PATIENT_PII_KEY = "hpms-patient-pii-unmasked";
+type AttachmentId = "xray" | "ecg" | "cbc" | "biochem";
+
+interface LabMetricRow {
+  name: string;
+  value: string;
+  unit: string;
+  reference: string;
+}
+
+interface AttachmentDetail {
+  id: AttachmentId;
+  title: string;
+  type: string;
+  date: string;
+  source: string;
+  conclusion: string;
+  labRows?: readonly LabMetricRow[];
+}
+
 const VALID_TABS: readonly PortalTab[] = [
   "outpatient",
   "inpatient",
@@ -75,13 +101,15 @@ const TABS: PortalTabDefinition[] = [
   },
 ];
 
-const ATTACHMENTS = [
+const ATTACHMENTS: readonly AttachmentDetail[] = [
   {
     id: "xray",
     title: "X-Quang Ngực Thẳng",
     type: "Tệp PDF / Ảnh",
     date: "28/09/2026",
     source: "Khoa Chẩn đoán hình ảnh",
+    conclusion:
+      "Bóng tim không to. Hai phế trường sáng, không thấy tổn thương nhu mô phổi khu trú. Không tràn dịch màng phổi.",
   },
   {
     id: "ecg",
@@ -89,8 +117,91 @@ const ATTACHMENTS = [
     type: "Đã có kết quả",
     date: "28/09/2026",
     source: "Khoa Khám ngoại trú",
+    conclusion:
+      "Nhịp xoang đều, tần số 72 lần/phút. Trục tim bình thường. Chưa ghi nhận biến đổi thiếu máu cơ tim cấp.",
   },
-] as const;
+  {
+    id: "cbc",
+    title: "Công thức máu toàn phần",
+    type: "Xét nghiệm huyết học",
+    date: "27/09/2026",
+    source: "Khoa Xét nghiệm huyết học",
+    conclusion:
+      "Các dòng tế bào máu ngoại vi trong giới hạn tham chiếu bình thường. Chưa ghi nhận thiếu máu hay tăng bạch cầu.",
+    labRows: [
+      {
+        name: "Hồng cầu (RBC)",
+        value: "4.6",
+        unit: "T/L",
+        reference: "4.0 - 5.8",
+      },
+      {
+        name: "Bạch cầu (WBC)",
+        value: "7.8",
+        unit: "G/L",
+        reference: "4.0 - 10.0",
+      },
+      {
+        name: "Huyết sắc tố (HGB)",
+        value: "142",
+        unit: "g/L",
+        reference: "130 - 170",
+      },
+      {
+        name: "Tiểu cầu (PLT)",
+        value: "245",
+        unit: "G/L",
+        reference: "150 - 400",
+      },
+    ],
+  },
+  {
+    id: "biochem",
+    title: "Sinh hóa máu cơ bản",
+    type: "Xét nghiệm sinh hóa",
+    date: "27/09/2026",
+    source: "Khoa Xét nghiệm sinh hóa",
+    conclusion:
+      "Đường huyết đói, chức năng thận và men gan trong ngưỡng bình thường. Tiếp tục duy trì chế độ ăn và thuốc theo đơn.",
+    labRows: [
+      {
+        name: "Glucose (đói)",
+        value: "5.4",
+        unit: "mmol/L",
+        reference: "3.9 - 6.1",
+      },
+      {
+        name: "Creatinin",
+        value: "82",
+        unit: "µmol/L",
+        reference: "62 - 106",
+      },
+      {
+        name: "AST (GOT)",
+        value: "24",
+        unit: "U/L",
+        reference: "< 37",
+      },
+      {
+        name: "ALT (GPT)",
+        value: "26",
+        unit: "U/L",
+        reference: "< 41",
+      },
+    ],
+  },
+];
+
+const ENCOUNTER_ATTACHMENTS = ATTACHMENTS.filter(
+  (item) => item.id === "xray" || item.id === "ecg",
+);
+
+const ATTACHMENT_BY_ID: Record<AttachmentId, AttachmentDetail> = {
+  xray: ATTACHMENTS[0],
+  ecg: ATTACHMENTS[1],
+  cbc: ATTACHMENTS[2],
+  biochem: ATTACHMENTS[3],
+};
 
 function BrandMark() {
   return (
@@ -116,10 +227,8 @@ function Section({
           {icon}
         </div>
         <div className="min-w-0 flex-1">
-          <h3 className="font-display text-sm font-semibold text-text-primary">
-            {title}
-          </h3>
-          <div className="mt-2 text-base leading-[1.6] text-text-secondary">
+          <h3 className="heading-card text-text-primary">{title}</h3>
+          <div className="body-patient mt-2 text-text-secondary">
             {children}
           </div>
         </div>
@@ -144,10 +253,8 @@ function EmptyTab({
       <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-surface text-brand-deep">
         {icon}
       </div>
-      <h2 className="font-display text-xl font-semibold text-text-primary">
-        {title}
-      </h2>
-      <p className="mt-2 max-w-2xl text-base leading-[1.6] text-text-muted">
+      <h2 className="heading-page text-text-primary">{title}</h2>
+      <p className="body-patient mt-2 max-w-2xl text-text-muted">
         {description}
       </p>
       {children}
@@ -157,9 +264,11 @@ function EmptyTab({
 
 function ResultPreview({
   attachment,
+  onDownload,
   onClose,
 }: {
-  attachment: (typeof ATTACHMENTS)[number];
+  attachment: AttachmentDetail;
+  onDownload: (attachment: AttachmentDetail) => void;
   onClose: () => void;
 }) {
   return (
@@ -170,18 +279,16 @@ function ResultPreview({
     >
       <div className="flex items-start justify-between gap-4 border-b border-border-subtle px-5 py-4 sm:px-6">
         <div>
-          <p className="mb-1 text-xs font-semibold text-brand-deep">
-            KẾT QUẢ ĐÃ HOÀN TẤT
-          </p>
+          <p className="label-ui mb-1 text-brand-deep">KẾT QUẢ ĐÃ HOÀN TẤT</p>
           <h2
             id="result-preview-title"
-            className="font-display text-lg font-semibold text-text-primary"
+            className="heading-section text-text-primary"
           >
             {attachment.title}
           </h2>
           <p
             id="result-preview-description"
-            className="mt-1 text-xs text-text-muted"
+            className="caption-meta mt-1 text-text-muted"
           >
             {attachment.date} · {attachment.source}
           </p>
@@ -190,7 +297,7 @@ function ResultPreview({
           type="button"
           onClick={onClose}
           aria-label="Đóng bản xem kết quả"
-          className="rounded-lg p-2 text-text-muted hover:bg-subsurface hover:text-text-primary"
+          className="interactive-tactile cursor-pointer rounded-lg p-2 text-text-muted hover:bg-subsurface hover:text-text-primary"
         >
           <X aria-hidden="true" strokeWidth={1.75} className="h-5 w-5" />
         </button>
@@ -213,11 +320,11 @@ function ResultPreview({
                 />
               </svg>
             </div>
-            <p className="mt-4 text-center text-xs text-slate-300">
+            <p className="caption-meta mt-4 text-center text-slate-300">
               Bản xem trước hình ảnh chẩn đoán đã được giảm độ phân giải.
             </p>
           </div>
-        ) : (
+        ) : attachment.id === "ecg" ? (
           <div className="overflow-hidden rounded-xl border border-border-subtle bg-canvas p-4">
             <svg
               aria-label="Hình minh họa điện tâm đồ"
@@ -249,19 +356,52 @@ function ResultPreview({
               />
             </svg>
           </div>
+        ) : (
+          <div className="overflow-hidden rounded-xl border border-border-subtle">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="caption-meta border-b border-border-strong bg-subsurface font-semibold uppercase text-text-secondary">
+                  <tr>
+                    <th className="px-4 py-3">Chỉ số xét nghiệm</th>
+                    <th className="px-4 py-3">Kết quả</th>
+                    <th className="px-4 py-3">Đơn vị</th>
+                    <th className="px-4 py-3">Khoảng tham chiếu</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-subtle">
+                  {attachment.labRows?.map((row) => (
+                    <tr key={row.name} className="bg-surface">
+                      <td className="px-4 py-3 font-semibold text-text-primary">
+                        {row.name}
+                      </td>
+                      <td className="mono-data px-4 py-3 font-bold text-brand-deep">
+                        {row.value}
+                      </td>
+                      <td className="mono-data px-4 py-3 text-text-secondary">
+                        {row.unit}
+                      </td>
+                      <td className="mono-data px-4 py-3 text-text-muted">
+                        {row.reference}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         )}
         <div className="mt-5 rounded-xl border border-border-subtle bg-canvas p-4">
-          <p className="text-xs font-semibold text-text-muted">
-            KẾT LUẬN CHUYÊN MÔN
-          </p>
-          <p className="mt-2 text-sm leading-relaxed text-text-secondary">
-            {attachment.id === "xray"
-              ? "Bóng tim không to. Hai phế trường sáng, không thấy tổn thương nhu mô phổi khu trú. Không tràn dịch màng phổi."
-              : "Nhịp xoang đều, tần số 72 lần/phút. Trục tim bình thường. Chưa ghi nhận biến đổi thiếu máu cơ tim cấp."}
+          <p className="label-ui text-text-muted">KẾT LUẬN CHUYÊN MÔN</p>
+          <p className="body-clinical mt-2 text-text-secondary">
+            {attachment.conclusion}
           </p>
         </div>
       </div>
-      <div className="flex justify-end border-t border-border-subtle bg-canvas px-5 py-4 sm:px-6">
+      <div className="flex flex-wrap justify-end gap-2 border-t border-border-subtle bg-canvas px-5 py-4 sm:px-6">
+        <Button variant="secondary" onClick={() => onDownload(attachment)}>
+          <Download aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
+          Tải về bản text
+        </Button>
         <Button onClick={onClose}>Đã hiểu</Button>
       </div>
     </ModalShell>
@@ -281,20 +421,25 @@ export default function PatientDashboardPage({
   const activeTab: PortalTab =
     tabParam && VALID_TABS.includes(tabParam) ? tabParam : localTab;
 
-  const [preview, setPreview] = useState<(typeof ATTACHMENTS)[number] | null>(
-    null,
-  );
+  const [preview, setPreview] = useState<AttachmentDetail | null>(null);
   const [resultsPage, setResultsPage] = useState(1);
   const [resultsPageSize, setResultsPageSize] = useState(2);
   const [notice, setNotice] = useState("");
+  const [piiVisible, setPiiVisible] = useState<boolean>(readPatientPiiVisible);
 
-  const [piiVisible, setPiiVisible] = useState(() => {
-    try {
-      return sessionStorage.getItem(PATIENT_PII_KEY) === "true";
-    } catch {
-      return false;
-    }
-  });
+  const sessionUser = readDemoSession();
+  const effectiveUser =
+    user ?? (sessionUser?.role === "patient" ? sessionUser : undefined);
+
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === PATIENT_PII_STORAGE_KEY || event.key === null) {
+        setPiiVisible(readPatientPiiVisible());
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const handleTabChange = (tabId: PortalTab) => {
     setLocalTab(tabId);
@@ -314,13 +459,7 @@ export default function PatientDashboardPage({
       onLogout();
       return;
     }
-    try {
-      localStorage.removeItem("hpms-demo-session");
-      sessionStorage.removeItem("hpms-demo-session");
-      sessionStorage.removeItem(PATIENT_PII_KEY);
-    } catch {
-      // storage unavailable
-    }
+    clearDemoSession();
     navigate(PATHS.AUTH.LOGIN);
   };
 
@@ -333,36 +472,41 @@ export default function PatientDashboardPage({
   };
 
   const PARACLINICAL_RESULTS = useMemo(
-    () => [
-      {
-        code: "CLS-26-01",
-        name: "X-Quang Ngực Thẳng",
-        date: "28/09/2026",
-        status: "Đã có kết quả",
-        type: "Chẩn đoán hình ảnh",
-      },
-      {
-        code: "CLS-26-02",
-        name: "Điện tâm đồ ECG thường quy",
-        date: "28/09/2026",
-        status: "Đã có kết quả",
-        type: "Thăm dò chức năng",
-      },
-      {
-        code: "CLS-26-03",
-        name: "Công thức máu toàn phần",
-        date: "27/09/2026",
-        status: "Đã có kết quả",
-        type: "Xét nghiệm huyết học",
-      },
-      {
-        code: "CLS-26-04",
-        name: "Sinh hóa máu cơ bản",
-        date: "27/09/2026",
-        status: "Đã có kết quả",
-        type: "Xét nghiệm sinh hóa",
-      },
-    ],
+    () =>
+      [
+        {
+          code: "CLS-26-01",
+          attachmentId: "xray" as const,
+          name: "X-Quang Ngực Thẳng",
+          date: "28/09/2026",
+          status: "Đã có kết quả",
+          type: "Chẩn đoán hình ảnh",
+        },
+        {
+          code: "CLS-26-02",
+          attachmentId: "ecg" as const,
+          name: "Điện tâm đồ ECG thường quy",
+          date: "28/09/2026",
+          status: "Đã có kết quả",
+          type: "Thăm dò chức năng",
+        },
+        {
+          code: "CLS-26-03",
+          attachmentId: "cbc" as const,
+          name: "Công thức máu toàn phần",
+          date: "27/09/2026",
+          status: "Đã có kết quả",
+          type: "Xét nghiệm huyết học",
+        },
+        {
+          code: "CLS-26-04",
+          attachmentId: "biochem" as const,
+          name: "Sinh hóa máu cơ bản",
+          date: "27/09/2026",
+          status: "Đã có kết quả",
+          type: "Xét nghiệm sinh hóa",
+        },
+      ] as const,
     [],
   );
 
@@ -381,29 +525,35 @@ export default function PatientDashboardPage({
   const togglePii = () => {
     setPiiVisible((visible) => {
       const next = !visible;
-      try {
-        if (next) sessionStorage.setItem(PATIENT_PII_KEY, "true");
-        else sessionStorage.removeItem(PATIENT_PII_KEY);
-      } catch {
-        // The in-memory self-view remains available when storage is unavailable.
-      }
+      writePatientPiiVisible(next);
       return next;
     });
   };
 
-  const download = (attachment: (typeof ATTACHMENTS)[number]) => {
+  const download = (attachment: AttachmentDetail) => {
+    const labLines = attachment.labRows
+      ? [
+          "",
+          "Bảng chỉ số:",
+          ...attachment.labRows.map(
+            (r) =>
+              `- ${r.name}: ${r.value} ${r.unit} (Tham chiếu: ${r.reference})`,
+          ),
+        ]
+      : [];
+
     const text = [
       "HPMS - KẾT QUẢ Y KHOA",
       `Tên kết quả: ${attachment.title}`,
       `Ngày thực hiện: ${attachment.date}`,
       `Đơn vị thực hiện: ${attachment.source}`,
+      ...labLines,
       "",
-      attachment.id === "xray"
-        ? "Kết luận: Bóng tim không to. Hai phế trường sáng, không thấy tổn thương nhu mô phổi khu trú."
-        : "Kết luận: Nhịp xoang đều, tần số 72 lần/phút. Chưa ghi nhận biến đổi thiếu máu cơ tim cấp.",
+      `Kết luận: ${attachment.conclusion}`,
       "",
       "Tài liệu minh họa trên cổng thông tin bệnh nhân HPMS.",
     ].join("\n");
+
     const url = URL.createObjectURL(
       new Blob(["\uFEFF", text], { type: "text/plain;charset=utf-8" }),
     );
@@ -415,52 +565,67 @@ export default function PatientDashboardPage({
     setNotice(`Đã tạo tệp tải về cho “${attachment.title}”.`);
   };
 
-  const patientName = user?.name || "Nguyễn Văn An";
-  const patientId = user?.id || "BN-26-0001";
+  const patientName = effectiveUser?.name || "Nguyễn Văn An";
+  const patientId = effectiveUser?.id || "BN-26-0001";
   const hsskCode = "HSSK-26-0001";
+  const headerInitials = getUserInitials(patientName);
 
   return (
     <div className="min-h-screen bg-canvas text-text-primary">
-      <header className="sticky top-0 z-40 border-b border-border-subtle bg-surface/95 backdrop-blur">
+      <header className="sticky top-0 z-[var(--z-nav)] border-b border-border-subtle bg-surface/95 backdrop-blur">
         <div className="mx-auto flex min-h-16 max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
           <BrandMark />
           <div className="min-w-0 flex-1">
-            <p className="font-display text-sm font-bold text-text-primary sm:text-base">
+            <p className="heading-card text-text-primary sm:heading-section">
               HPMS - Cổng Thông Tin Bệnh Nhân
             </p>
-            <p className="hidden text-xs text-text-muted sm:block">
+            <p className="caption-meta hidden text-text-muted sm:block">
               Hồ sơ sức khỏe cá nhân an toàn và liên tục
             </p>
           </div>
-          <SessionSecurityMenu controls={sessionControls} />
+          <SessionSecurityMenu
+            user={
+              effectiveUser ?? {
+                id: patientId,
+                name: patientName,
+                role: "patient",
+              }
+            }
+            controls={sessionControls}
+          />
           <div className="hidden items-center gap-3 border-l border-border-subtle pl-3 sm:flex">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-surface font-display text-sm font-bold text-brand-deep">
-              A
+            <div className="heading-card flex h-9 w-9 items-center justify-center rounded-full bg-brand-surface font-bold text-brand-deep">
+              {headerInitials}
             </div>
             <div>
-              <p className="text-xs font-semibold text-text-primary">
+              <p className="caption-meta font-semibold text-text-primary">
                 Bệnh nhân: {patientName}
               </p>
-              <span className="mt-0.5 inline-flex rounded-full bg-normal-bg px-2 py-0.5 text-xs font-medium text-normal">
+              <span className="caption-meta mt-0.5 inline-flex rounded-full bg-normal-bg px-2 py-0.5 font-medium text-normal">
                 Chỉ xem (Read-only)
               </span>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            title="Đăng xuất"
-            aria-label="Đăng xuất"
-            className="rounded-lg p-2.5 text-text-muted hover:bg-subsurface hover:text-text-primary cursor-pointer"
-          >
-            <LogOut aria-hidden="true" strokeWidth={1.75} className="h-5 w-5" />
-          </button>
+          <Tooltip content="Đăng xuất" position="bottom">
+            <button
+              type="button"
+              onClick={handleLogout}
+              aria-label="Đăng xuất"
+              className="interactive-tactile cursor-pointer rounded-lg p-2.5 text-text-muted hover:bg-subsurface hover:text-text-primary"
+            >
+              <LogOut
+                aria-hidden="true"
+                strokeWidth={1.75}
+                className="h-5 w-5"
+              />
+            </button>
+          </Tooltip>
         </div>
         <div className="flex items-center justify-between border-t border-border-subtle px-4 py-2 sm:hidden">
-          <span className="text-xs font-semibold text-text-primary">
+          <span className="caption-meta font-semibold text-text-primary">
             Bệnh nhân: {patientName}
           </span>
-          <span className="rounded-full bg-normal-bg px-2 py-1 text-xs font-medium text-normal">
+          <span className="caption-meta rounded-full bg-normal-bg px-2 py-1 font-medium text-normal">
             Chỉ xem (Read-only)
           </span>
         </div>
@@ -474,35 +639,34 @@ export default function PatientDashboardPage({
           <div className="bg-brand-surface/60 px-5 py-5 sm:px-7 sm:py-6">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <p className="text-xs font-semibold text-brand-deep">
+                <p className="label-ui text-brand-deep">
                   HỒ SƠ SỨC KHỎE CÁ NHÂN
                 </p>
                 <h1
                   id="patient-summary-title"
-                  className="mt-1 font-display text-2xl font-semibold text-text-primary sm:text-3xl"
+                  className="display-kpi mt-1 text-text-primary"
                 >
                   {patientName}
                 </h1>
-                <p className="mt-1 font-mono text-sm text-text-muted">
-                  {patientId}
-                </p>
+                <p className="mono-data mt-1 text-text-muted">{patientId}</p>
               </div>
               <div className="flex flex-col items-start gap-3 lg:items-end">
-                <div className="flex flex-wrap gap-2 text-xs">
+                <div className="caption-meta flex flex-wrap gap-2">
                   <span className="rounded-full border border-border-subtle bg-surface px-3 py-2 text-text-secondary">
                     Mã định danh EMR:{" "}
-                    <strong className="font-mono text-text-primary">
+                    <strong className="mono-data text-text-primary">
                       {patientId}
                     </strong>
                   </span>
                   <span className="rounded-full border border-border-subtle bg-surface px-3 py-2 text-text-secondary">
                     Mã HSSK:{" "}
-                    <strong className="font-mono text-text-primary">
+                    <strong className="mono-data text-text-primary">
                       {hsskCode}
                     </strong>
                   </span>
                 </div>
                 <Tooltip
+                  position="bottom"
                   content={
                     piiVisible
                       ? "Che số CCCD và Số điện thoại cá nhân để bảo vệ quyền riêng tư trên màn hình hiển thị"
@@ -513,7 +677,7 @@ export default function PatientDashboardPage({
                     type="button"
                     onClick={togglePii}
                     aria-pressed={piiVisible}
-                    className="inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-brand-deep hover:bg-surface interactive-tactile"
+                    className="label-ui interactive-tactile inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-brand-deep hover:bg-surface"
                   >
                     {piiVisible ? (
                       <EyeOff
@@ -544,10 +708,10 @@ export default function PatientDashboardPage({
               ["SĐT", piiVisible ? "0901234567" : "090xxxx567"],
             ].map(([label, value]) => (
               <div key={label} className="bg-surface px-5 py-4 sm:px-7">
-                <p className="text-xs text-text-muted">{label}</p>
+                <p className="caption-meta text-text-muted">{label}</p>
                 <p
                   className={`mt-1 text-sm font-semibold text-text-primary ${
-                    label === "Số CCCD" || label === "SĐT" ? "font-mono" : ""
+                    label === "Số CCCD" || label === "SĐT" ? "mono-data" : ""
                   }`}
                 >
                   {value}
@@ -557,36 +721,38 @@ export default function PatientDashboardPage({
           </div>
           <div className="grid gap-3 border-t border-border-subtle p-5 sm:p-6 lg:grid-cols-2">
             <Tooltip
+              position="top"
               content="Cảnh báo an toàn: Tiền sử dị ứng thuốc cố định theo Hồ sơ sức khỏe. Bác sĩ sẽ bị chặn cứng nếu kê đơn thuốc chứa Penicillin."
               className="w-full"
             >
-              <div className="w-full flex items-start gap-3 rounded-xl border border-critical-border bg-critical-bg p-4 text-critical cursor-help interactive-peek">
+              <div className="interactive-peek flex w-full cursor-help items-start gap-3 rounded-xl border border-critical-border bg-critical-bg p-4 text-critical">
                 <AlertTriangle
                   aria-hidden="true"
                   strokeWidth={1.75}
                   className="mt-0.5 h-5 w-5 shrink-0"
                 />
                 <div>
-                  <p className="text-xs font-bold">TIỀN SỬ DỊ ỨNG</p>
-                  <p className="mt-1 text-sm font-semibold leading-relaxed">
+                  <p className="label-ui font-bold">TIỀN SỬ DỊ ỨNG</p>
+                  <p className="body-clinical mt-1 font-semibold">
                     Penicillin (Sốc phản vệ), Aspirin (Phát ban nhẹ)
                   </p>
                 </div>
               </div>
             </Tooltip>
             <Tooltip
+              position="bottom"
               content="Phân loại bệnh lý mạn tính theo mã chuẩn quốc tế WHO ICD-10 (I10: Tăng huyết áp vô căn / nguyên phát)."
               className="w-full"
             >
-              <div className="w-full flex items-start gap-3 rounded-xl border border-warning/30 bg-warning-bg p-4 text-warning cursor-help interactive-peek">
+              <div className="interactive-peek flex w-full cursor-help items-start gap-3 rounded-xl border border-warning/30 bg-warning-bg p-4 text-warning">
                 <AlertCircle
                   aria-hidden="true"
                   strokeWidth={1.75}
                   className="mt-0.5 h-5 w-5 shrink-0"
                 />
                 <div>
-                  <p className="text-xs font-bold">BỆNH LÝ MẠN TÍNH</p>
-                  <p className="mt-1 text-sm font-semibold leading-relaxed">
+                  <p className="label-ui font-bold">BỆNH LÝ MẠN TÍNH</p>
+                  <p className="body-clinical mt-1 font-semibold">
                     Tăng huyết áp nguyên phát (I10)
                   </p>
                 </div>
@@ -608,7 +774,7 @@ export default function PatientDashboardPage({
                 aria-selected={activeTab === tab.id}
                 aria-controls={`panel-${tab.id}`}
                 onClick={() => handleTabChange(tab.id)}
-                className={`min-h-12 cursor-pointer rounded-lg px-4 py-3 font-heading text-sm font-semibold transition-colors ${
+                className={`interactive-tactile label-ui min-h-12 cursor-pointer rounded-lg px-4 py-3 ${
                   activeTab === tab.id
                     ? "bg-brand-deep text-surface shadow-clinical-xs"
                     : "text-text-muted hover:bg-subsurface hover:text-text-primary"
@@ -624,7 +790,7 @@ export default function PatientDashboardPage({
         {notice && (
           <p
             role="status"
-            className="mt-4 rounded-xl border border-normal/20 bg-normal-bg p-4 text-sm text-normal"
+            className="body-clinical mt-4 rounded-xl border border-normal/20 bg-normal-bg p-4 text-normal"
           >
             {notice}
           </p>
@@ -635,14 +801,14 @@ export default function PatientDashboardPage({
             <article className="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-clinical-xs">
               <header className="flex flex-col gap-3 border-b border-border-subtle bg-canvas px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <div>
-                  <p className="text-xs font-semibold text-brand-deep">
+                  <p className="label-ui text-brand-deep">
                     LƯỢT KHÁM NGOẠI TRÚ
                   </p>
-                  <h2 className="mt-1 font-display text-lg font-semibold text-text-primary">
+                  <h2 className="heading-section mt-1 text-text-primary">
                     Lượt khám #PK-26-0128 - Ngày khám: 28/09/2026
                   </h2>
                 </div>
-                <span className="self-start rounded-full bg-normal px-3 py-1.5 text-xs font-bold text-surface sm:self-auto">
+                <span className="label-ui self-start rounded-full bg-normal px-3 py-1.5 font-bold text-surface sm:self-auto">
                   Đã hoàn tất
                 </span>
               </header>
@@ -671,7 +837,7 @@ export default function PatientDashboardPage({
                 }
               >
                 <p>
-                  <strong className="font-mono text-brand-deep">I10</strong> -
+                  <strong className="mono-data text-brand-deep">I10</strong> -
                   Bệnh tăng huyết áp vô căn (nguyên phát)
                 </p>
               </Section>
@@ -712,7 +878,7 @@ export default function PatientDashboardPage({
                         ].map((column) => (
                           <th
                             key={column}
-                            className="whitespace-nowrap px-4 py-3 text-xs font-semibold text-text-muted"
+                            className="caption-meta whitespace-nowrap px-4 py-3 font-semibold text-text-muted"
                           >
                             {column}
                           </th>
@@ -747,7 +913,7 @@ export default function PatientDashboardPage({
                 }
               >
                 <div className="grid gap-3 lg:grid-cols-2">
-                  {ATTACHMENTS.map((attachment) => (
+                  {ENCOUNTER_ATTACHMENTS.map((attachment) => (
                     <div
                       key={attachment.id}
                       className="rounded-xl border border-border-subtle bg-canvas p-4"
@@ -764,7 +930,7 @@ export default function PatientDashboardPage({
                           <p className="font-semibold text-text-primary">
                             {attachment.title}
                           </p>
-                          <p className="mt-1 text-xs text-text-muted">
+                          <p className="caption-meta mt-1 text-text-muted">
                             {attachment.type} · {attachment.date}
                           </p>
                         </div>
@@ -772,14 +938,14 @@ export default function PatientDashboardPage({
                       <div className="mt-4 flex flex-col gap-2 sm:flex-row">
                         <Button
                           onClick={() => setPreview(attachment)}
-                          className="flex-1 cursor-pointer"
+                          className="flex-1"
                         >
                           Xem kết quả
                         </Button>
                         <Button
                           variant="ghost"
                           onClick={() => download(attachment)}
-                          className="flex flex-1 items-center justify-center gap-2 border border-border-subtle cursor-pointer"
+                          className="flex-1 border border-border-subtle"
                         >
                           <Download
                             aria-hidden="true"
@@ -809,13 +975,13 @@ export default function PatientDashboardPage({
               }
             >
               <div className="mt-6 rounded-xl border border-border-subtle bg-canvas p-5">
-                <p className="text-xs font-semibold text-brand-deep">
+                <p className="label-ui text-brand-deep">
                   ĐỢT ĐIỀU TRỊ #NT-26-0041
                 </p>
                 <p className="mt-2 font-semibold text-text-primary">
                   Khoa Nội trú chung · 12/08/2026 - 18/08/2026
                 </p>
-                <p className="mt-2 text-sm text-text-muted">
+                <p className="body-clinical mt-2 text-text-muted">
                   Chẩn đoán ra viện: Viêm phổi cộng đồng. Tình trạng ra viện: Ổn
                   định.
                 </p>
@@ -840,11 +1006,11 @@ export default function PatientDashboardPage({
                   <p className="font-semibold text-text-primary">
                     Amlodipine 5mg
                   </p>
-                  <p className="mt-1 text-sm text-text-muted">
+                  <p className="body-clinical mt-1 text-text-muted">
                     1 viên/ngày · Uống vào buổi sáng sau ăn
                   </p>
                 </div>
-                <span className="self-start rounded-full bg-normal-bg px-3 py-1.5 text-xs font-semibold text-normal sm:self-auto">
+                <span className="label-ui self-start rounded-full bg-normal-bg px-3 py-1.5 text-normal sm:self-auto">
                   Đang sử dụng
                 </span>
               </div>
@@ -866,7 +1032,7 @@ export default function PatientDashboardPage({
               <div className="mt-6 overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-clinical-xs">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-sm">
-                    <thead className="border-b border-border-strong bg-subsurface text-xs uppercase tracking-wide text-text-secondary">
+                    <thead className="caption-meta border-b border-border-strong bg-subsurface font-semibold uppercase text-text-secondary">
                       <tr>
                         {[
                           "Mã CLS",
@@ -888,38 +1054,33 @@ export default function PatientDashboardPage({
                           key={result.code}
                           className="transition-colors hover:bg-canvas"
                         >
-                          <td className="px-4 py-3 font-mono text-xs font-semibold text-brand-deep">
+                          <td className="mono-data px-4 py-3 font-semibold text-brand-deep">
                             {result.code}
                           </td>
                           <td className="px-4 py-3 font-semibold text-text-primary">
                             {result.name}
                           </td>
-                          <td className="px-4 py-3 text-xs text-text-muted">
+                          <td className="caption-meta px-4 py-3 text-text-muted">
                             {result.type}
                           </td>
-                          <td className="px-4 py-3 font-mono text-xs text-text-secondary">
+                          <td className="mono-data px-4 py-3 text-text-secondary">
                             {result.date}
                           </td>
                           <td className="px-4 py-3">
-                            <span className="inline-flex rounded-full bg-normal-bg px-2.5 py-0.5 text-xs font-semibold text-normal">
+                            <span className="caption-meta inline-flex rounded-full bg-normal-bg px-2.5 py-0.5 font-semibold text-normal">
                               {result.status}
                             </span>
                           </td>
                           <td className="px-4 py-3">
                             <Button
                               variant="ghost"
-                              className="border border-border-subtle !px-2.5 !py-1 text-xs text-brand-deep hover:bg-brand-surface cursor-pointer"
-                              onClick={() => {
-                                const matched =
-                                  ATTACHMENTS.find((a) =>
-                                    a.title
-                                      .toLowerCase()
-                                      .includes(
-                                        result.name.slice(0, 4).toLowerCase(),
-                                      ),
-                                  ) || ATTACHMENTS[0];
-                                setPreview(matched);
-                              }}
+                              size="sm"
+                              className="border border-border-subtle text-brand-deep hover:bg-brand-surface"
+                              onClick={() =>
+                                setPreview(
+                                  ATTACHMENT_BY_ID[result.attachmentId],
+                                )
+                              }
                             >
                               Xem chi tiết
                             </Button>
@@ -950,7 +1111,7 @@ export default function PatientDashboardPage({
             strokeWidth={1.75}
             className="mt-0.5 h-5 w-5 shrink-0"
           />
-          <p className="text-sm leading-relaxed">
+          <p className="body-clinical">
             Hồ sơ bệnh án điện tử tuân thủ Thông tư 46/2018/TT-BYT. Mọi thông
             tin chưa hoàn tất hoặc ghi chú nội bộ tạm thời không hiển thị trên
             cổng thông tin này để đảm bảo an toàn y khoa.
@@ -958,7 +1119,11 @@ export default function PatientDashboardPage({
         </footer>
       </main>
       {preview && (
-        <ResultPreview attachment={preview} onClose={() => setPreview(null)} />
+        <ResultPreview
+          attachment={preview}
+          onDownload={download}
+          onClose={() => setPreview(null)}
+        />
       )}
     </div>
   );
