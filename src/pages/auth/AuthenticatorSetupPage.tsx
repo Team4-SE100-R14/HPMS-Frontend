@@ -15,15 +15,11 @@ import {
   resolveSecurityContext,
 } from "@/utils/session";
 
-type SetupPreview = "default" | "error" | "loading";
-
 export default function AuthenticatorSetupPage() {
   const [code, setCode] = useState("");
   const [showCodes, setShowCodes] = useState(false);
-  const [preview, setPreview] = useState<SetupPreview>("default");
   const [copied, setCopied] = useState("");
   const navigate = useNavigate();
-  const busy = preview === "loading";
   const activeContext = resolveSecurityContext(securityProfile);
   const activeProfile = {
     displayName: activeContext.displayName,
@@ -79,8 +75,7 @@ export default function AuthenticatorSetupPage() {
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              if (/^\d{6}$/.test(code) && !busy && preview !== "error")
-                setShowCodes(true);
+              if (/^\d{6}$/.test(code)) setShowCodes(true);
             }}
           >
             <ol className="space-y-7 p-6 sm:p-8">
@@ -155,15 +150,10 @@ export default function AuthenticatorSetupPage() {
                     maxLength={6}
                     pattern="[0-9]{6}"
                     required
-                    disabled={busy}
+                    disabled={false}
                     placeholder="000000"
                     className="font-mono tracking-[0.35em]"
                     hint="Mã được hiển thị trong ứng dụng Authenticator."
-                    error={
-                      preview === "error"
-                        ? "Mã xác thực không hợp lệ hoặc đã hết hạn. Vui lòng thử lại."
-                        : undefined
-                    }
                   />
                 </div>
               </li>
@@ -184,24 +174,12 @@ export default function AuthenticatorSetupPage() {
               >
                 Quay lại đăng nhập
               </Button>
-              <Button type="submit" disabled={code.length !== 6 || busy}>
-                {busy ? "Đang xác nhận…" : "Xác nhận & Tiếp tục"}
+              <Button type="submit" disabled={code.length !== 6}>
+                Xác nhận &amp; Tiếp tục
               </Button>
             </footer>
           </form>
         </section>
-        <label className="mt-5 flex flex-wrap items-center justify-center gap-3 text-xs text-text-muted">
-          Xem trước trạng thái
-          <select
-            value={preview}
-            onChange={(event) => setPreview(event.target.value as SetupPreview)}
-            className="min-h-11 rounded-lg border border-border-strong bg-surface px-3 text-sm text-text-secondary focus-visible:outline-2 focus-visible:outline-brand-deep"
-          >
-            <option value="default">Mặc định</option>
-            <option value="error">Mã không hợp lệ</option>
-            <option value="loading">Đang xác nhận</option>
-          </select>
-        </label>
       </main>
       {showCodes && (
         <RecoveryCodesDialog onDone={() => navigate(PATHS.ACCOUNT.SECURITY)} />

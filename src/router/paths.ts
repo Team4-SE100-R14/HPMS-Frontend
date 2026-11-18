@@ -40,6 +40,15 @@ export const PATHS = {
     /** Account provisioning, directory and admin-only password reset. */
     ACCOUNTS: "/admin/accounts",
   },
+
+  DASHBOARD: {
+    ADMIN: "/admin",
+    PHYSICIAN: "/clinical",
+    NURSE: "/nurse",
+    PARACLINICAL_TECH: "/paraclinical",
+    RECEPTIONIST: "/reception",
+    PATIENT: "/patient",
+  },
 } as const;
 
 export type AppPaths = typeof PATHS;

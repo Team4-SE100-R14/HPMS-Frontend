@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import { Copy, Download } from "@/components/ui/Icon";
-import { SecurityAlert, SecurityDialogHeader } from "@/components/ui/SecurityDialog";
+import { SecurityAlert, SecurityDialogHeader } from "@/components/security/SecurityDialog";
 
 export function NewRecoveryCodesModal({
   codes,

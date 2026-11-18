@@ -1,9 +1,9 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 const OVERLAY = {
-  default: 'z-[var(--z-modal)] bg-slate-900/55 backdrop-blur-[2px]',
-  workstation: 'z-[var(--z-auth-lock)] bg-slate-950/92 backdrop-blur-xl',
+  default: "z-[var(--z-modal)] bg-slate-900/55 backdrop-blur-[2px]",
+  workstation: "z-[var(--z-auth-lock)] bg-slate-950/92 backdrop-blur-xl",
 };
 
 export interface ModalProps {
@@ -12,7 +12,7 @@ export interface ModalProps {
   descriptionId?: string;
   onClose: () => void;
   dismissible?: boolean;
-  backdrop?: 'default' | 'workstation';
+  backdrop?: "default" | "workstation";
   widthClass?: string;
   overlayClass?: string;
   panelClass?: string;
@@ -30,8 +30,8 @@ export function Modal({
   descriptionId,
   onClose,
   dismissible = true,
-  backdrop = 'default',
-  widthClass = 'max-w-2xl',
+  backdrop = "default",
+  widthClass = "max-w-2xl",
   overlayClass,
   panelClass,
 }: ModalProps) {
@@ -45,7 +45,7 @@ export function Modal({
   useEffect(() => {
     const previousFocus = document.activeElement as HTMLElement | null;
     const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    document.body.style.overflow = "hidden";
 
     const focusable = () =>
       Array.from(
@@ -55,17 +55,17 @@ export function Modal({
       );
 
     const initial =
-      panel.current?.querySelector<HTMLElement>('[data-initial-focus]') ||
+      panel.current?.querySelector<HTMLElement>("[data-initial-focus]") ||
       focusable()[0];
     initial?.focus();
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && dismissible) {
+      if (event.key === "Escape" && dismissible) {
         event.preventDefault();
         closeRef.current();
         return;
       }
-      if (event.key !== 'Tab') return;
+      if (event.key !== "Tab") return;
 
       const items = focusable();
       const first = items[0];
@@ -92,9 +92,9 @@ export function Modal({
       }
     };
 
-    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = previousOverflow;
       previousFocus?.focus();
     };

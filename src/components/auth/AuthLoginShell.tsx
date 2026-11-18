@@ -10,16 +10,19 @@ import {
 } from "@/components/ui/Icon";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { TextInput } from "@/components/ui/TextInput";
-import { PATHS } from "@/router/paths";
 import type { AuthUser } from "@/types/account";
 import {
   MFA_ROLES,
   resolveDemoAccount,
   type DemoUserEntry,
 } from "@/utils/demoUsers";
-import { completeMfaSetup, readMfaState } from "@/utils/mfaLifecycle";
+import {
+  completeMfaSetup,
+  readMfaState,
+  requireMfaSetup,
+} from "@/utils/mfaLifecycle";
 import { verifyPatientPassword } from "@/utils/patientPassword";
-import { writeDemoSession } from "@/utils/session";
+import { getDashboardPathForRole, writeDemoSession } from "@/utils/session";
 
 interface Attempt {
   failures: number;
@@ -27,6 +30,8 @@ interface Attempt {
 }
 
 const ATTEMPTS_KEY = "hpms-login-attempts";
+const MFA_DEMO_SYNC_KEY = "hpms-mfa-demo-sync-v2";
+const MFA_DEMO_ACCOUNTS_TO_SYNC = ["NV-26-004", "BN-26-0001", "BN-26-0089"];
 
 function readAttempts(): Record<string, Attempt> {
   try {
@@ -126,6 +131,16 @@ export function AuthLoginShell({
 
   useEffect(() => {
     try {
+      if (localStorage.getItem(MFA_DEMO_SYNC_KEY) === "done") return;
+      MFA_DEMO_ACCOUNTS_TO_SYNC.forEach(requireMfaSetup);
+      localStorage.setItem(MFA_DEMO_SYNC_KEY, "done");
+    } catch {
+      // The demo remains usable when browser storage is unavailable.
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
       localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(attempts));
     } catch {
       // The preview still works when browser storage is unavailable.
@@ -140,13 +155,7 @@ export function AuthLoginShell({
 
   const routeAfterAuth = (user: AuthUser) => {
     writeDemoSession(user);
-    if (user.role === "patient") {
-      navigate(PATHS.PATIENT.PORTAL, { replace: true });
-    } else if (user.role === "paraclinical_tech") {
-      navigate(PATHS.CLINICAL.PARACLINICAL, { replace: true });
-    } else {
-      navigate(PATHS.ACCOUNT.SECURITY, { replace: true });
-    }
+    navigate(getDashboardPathForRole(user.role), { replace: true });
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -226,11 +235,15 @@ export function AuthLoginShell({
         <div className="mb-7 flex flex-col items-center gap-3 text-center">
           {brandBadge}
           <div className="flex items-center gap-3 text-left">
-            <div
-              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl shadow-clinical-xs ${brandIconClassName}`}
-            >
-              {brandIcon}
-            </div>
+            {brandIconClassName === "" ? (
+              brandIcon
+            ) : (
+              <div
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl shadow-clinical-xs ${brandIconClassName}`}
+              >
+                {brandIcon}
+              </div>
+            )}
             <div>
               <p className="heading-page text-text-primary">{brandTitle}</p>
               <p className="caption-meta text-text-muted">{brandSubtitle}</p>

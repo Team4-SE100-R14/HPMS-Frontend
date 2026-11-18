@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import AuthLoginShell from "@/components/auth/AuthLoginShell";
 import PatientPasswordReset from "@/components/auth/PatientPasswordReset";
-import { HeartPulse, ShieldCheck, UserCheck } from "@/components/ui/Icon";
+import Favicon from "@/components/ui/Favicon";
+import { ShieldCheck, UserCheck } from "@/components/ui/Icon";
 import { PATHS } from "@/router/paths";
 import { DEMO_USERS } from "@/utils/demoUsers";
 
@@ -27,10 +28,8 @@ export function LoginPage() {
       portal="patient"
       brandTitle="HPMS · Cổng Bệnh Nhân"
       brandSubtitle="Tra cứu hồ sơ sức khỏe, đơn thuốc và kết quả cận lâm sàng"
-      brandIcon={
-        <HeartPulse aria-hidden="true" strokeWidth={1.75} className="h-6 w-6" />
-      }
-      brandIconClassName="bg-brand-deep text-surface"
+      brandIcon={<Favicon size={44} className="shadow-clinical-xs" />}
+      brandIconClassName=""
       heading="Đăng nhập Cổng Bệnh nhân"
       subheading="Sử dụng Mã bệnh nhân, Số điện thoại hoặc Số CCCD đã đăng ký tại bệnh viện."
       usernameLabel="Mã bệnh nhân / SĐT / Số CCCD"

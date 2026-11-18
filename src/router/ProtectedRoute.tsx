@@ -1,6 +1,17 @@
 import type { ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import type { Role } from "@/types";
+import { PATHS } from "./paths";
+import { readAuthSession } from "@/utils/authSession";
+import { getDashboardPathForRole } from "@/utils/session";
+
+const INTERNAL_ROUTE_PREFIXES = [
+  "/admin",
+  "/clinical",
+  "/paraclinical",
+  "/nurse",
+  "/reception",
+];
 
 export type { Role };
 
@@ -38,22 +49,40 @@ export function ProtectedRoute({
   }
 
   // Placeholder authentication state (to be connected to auth context/service later)
-  const isAuthenticated = false;
-  const userRole: Role | null = null;
+  const session = readAuthSession();
+  const isAuthenticated = !!session;
+  const roleMap: Record<string, Role> = {
+    admin: "Admin",
+    physician: "BacSi",
+    nurse: "DieuDuong",
+    paraclinical_tech: "KyThuatVienCLS",
+    receptionist: "NhanVienTiepDon",
+    patient: "Patient",
+  };
+  const userRole: Role | null = session ? roleMap[session.role] : null;
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
+    const isInternalRoute = INTERNAL_ROUTE_PREFIXES.some((prefix) =>
+      location.pathname.startsWith(prefix),
+    );
+    return (
+      <Navigate
+        to={isInternalRoute ? PATHS.AUTH.INTERNAL_LOGIN : PATHS.AUTH.LOGIN}
+        state={{ from: location }}
+        replace
+      />
+    );
   }
 
-  if (allowedRoles && allowedRoles.length > 0 && userRole) {
-    const hasPermission = allowedRoles.includes(userRole);
-    if (!hasPermission) {
-      return <Navigate to="/" replace />;
-    }
+  if (
+    allowedRoles &&
+    allowedRoles.length > 0 &&
+    (!userRole || !allowedRoles.includes(userRole))
+  ) {
+    return <Navigate to={getDashboardPathForRole(session?.role)} replace />;
   }
 
   return children ? <>{children}</> : <Outlet />;
 }
 
 export default ProtectedRoute;
-

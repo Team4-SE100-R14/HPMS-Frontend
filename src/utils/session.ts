@@ -3,6 +3,7 @@ import type { AuthUser, UserRole } from "@/types/account";
 import { findDemoUserById } from "./demoUsers";
 
 const SESSION_STORAGE_KEY = "hpms-demo-session";
+export const AUTH_SESSION_KEY = "hpms-auth-session";
 const PATIENT_PII_STORAGE_KEY = "hpms-patient-pii-unmasked";
 
 const INTERNAL_ROLES: ReadonlySet<UserRole> = new Set([
@@ -33,11 +34,11 @@ export function isInternalRole(role?: string | null): boolean {
  */
 export function readDemoSession(): AuthUser | null {
   try {
-    const localRaw = localStorage.getItem(SESSION_STORAGE_KEY);
-    const legacyRaw = !localRaw
-      ? sessionStorage.getItem(SESSION_STORAGE_KEY)
-      : null;
-    const raw = localRaw || legacyRaw;
+    const demoRaw = localStorage.getItem(SESSION_STORAGE_KEY);
+    const authRaw = localStorage.getItem(AUTH_SESSION_KEY);
+    const legacyRaw =
+      !demoRaw && !authRaw ? sessionStorage.getItem(SESSION_STORAGE_KEY) : null;
+    const raw = demoRaw || authRaw || legacyRaw;
     if (!raw) return null;
 
     const parsed = JSON.parse(raw) as Partial<AuthUser> | null;
@@ -58,8 +59,10 @@ export function readDemoSession(): AuthUser | null {
       avatar: parsed.avatar,
     };
 
-    if (legacyRaw) {
-      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(resolved));
+    if (legacyRaw || !demoRaw || !authRaw) {
+      const serialized = JSON.stringify(resolved);
+      localStorage.setItem(SESSION_STORAGE_KEY, serialized);
+      localStorage.setItem(AUTH_SESSION_KEY, serialized);
       sessionStorage.removeItem(SESSION_STORAGE_KEY);
     }
 
@@ -71,15 +74,15 @@ export function readDemoSession(): AuthUser | null {
 
 export function writeDemoSession(user: AuthUser): void {
   try {
-    localStorage.setItem(
-      SESSION_STORAGE_KEY,
-      JSON.stringify({
-        id: user.id,
-        name: user.name,
-        role: user.role,
-        department: user.department,
-      }),
-    );
+    const serialized = JSON.stringify({
+      id: user.id,
+      name: user.name,
+      role: user.role,
+      department: user.department,
+      avatar: user.avatar,
+    });
+    localStorage.setItem(SESSION_STORAGE_KEY, serialized);
+    localStorage.setItem(AUTH_SESSION_KEY, serialized);
     sessionStorage.removeItem(SESSION_STORAGE_KEY);
   } catch {
     // Storage may be unavailable in private or locked browser contexts.
@@ -89,8 +92,10 @@ export function writeDemoSession(user: AuthUser): void {
 export function clearDemoSession(): void {
   try {
     localStorage.removeItem(SESSION_STORAGE_KEY);
+    localStorage.removeItem(AUTH_SESSION_KEY);
     localStorage.removeItem(PATIENT_PII_STORAGE_KEY);
     sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    sessionStorage.removeItem(AUTH_SESSION_KEY);
     sessionStorage.removeItem(PATIENT_PII_STORAGE_KEY);
   } catch {
     // Ignore storage cleanup errors.
@@ -139,6 +144,25 @@ export function getLoginPathForRole(role?: string | null): string {
   return isInternalRole(role) ? PATHS.AUTH.INTERNAL_LOGIN : PATHS.AUTH.LOGIN;
 }
 
+export function getDashboardPathForRole(role?: string | null): string {
+  switch (role) {
+    case "admin":
+      return PATHS.DASHBOARD.ADMIN;
+    case "physician":
+      return PATHS.DASHBOARD.PHYSICIAN;
+    case "nurse":
+      return PATHS.DASHBOARD.NURSE;
+    case "paraclinical_tech":
+      return PATHS.CLINICAL.PARACLINICAL;
+    case "receptionist":
+      return PATHS.DASHBOARD.RECEPTIONIST;
+    case "patient":
+      return PATHS.PATIENT.PORTAL;
+    default:
+      return getLoginPathForRole(role);
+  }
+}
+
 export interface ResolvedSecurityContext {
   displayName: string;
   username: string;
@@ -147,6 +171,7 @@ export interface ResolvedSecurityContext {
   roleLabel: string;
   roleBadgeClass: string;
   isPatient: boolean;
+  hasActiveSession: boolean;
   role?: UserRole | string;
 }
 
@@ -203,6 +228,7 @@ export function resolveSecurityContext(
       roleLabel: meta.label,
       roleBadgeClass: meta.badgeClass,
       isPatient,
+      hasActiveSession: true,
       role: session.role,
     };
   }
@@ -217,6 +243,7 @@ export function resolveSecurityContext(
       roleLabel: meta.label,
       roleBadgeClass: meta.badgeClass,
       isPatient: true,
+      hasActiveSession: false,
       role: "patient",
     };
   }
@@ -227,6 +254,7 @@ export function resolveSecurityContext(
     roleLabel: doctorMeta.label,
     roleBadgeClass: doctorMeta.badgeClass,
     isPatient: false,
+    hasActiveSession: false,
     role: "physician",
   };
 }
