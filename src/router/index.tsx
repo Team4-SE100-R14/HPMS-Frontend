@@ -1,17 +1,22 @@
-import { createBrowserRouter, Navigate, type RouteObject } from "react-router-dom";
+import {
+  createBrowserRouter,
+  Navigate,
+  type RouteObject,
+} from "react-router-dom";
 import AccountSecurityPage from "@/pages/account/AccountSecurityPage";
 import AuthenticatorSetupPage from "@/pages/auth/AuthenticatorSetupPage";
 import { PATHS } from "./paths";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { AccountsPage } from "@/pages/admin/AccountsPage";
 import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
+import { InternalLoginPage } from "@/pages/auth/InternalLoginPage";
 import { LoginPage } from "@/pages/auth/LoginPage";
 import AdminDashboardPage from "@/pages/dashboard/AdminDashboardPage";
-import PhysicianDashboardPage from "@/pages/dashboard/PhysicianDashboardPage";
 import NurseDashboardPage from "@/pages/dashboard/NurseDashboardPage";
-import ParaclinicalTechDashboardPage from "@/pages/dashboard/ParaclinicalTechDashboardPage";
+import PhysicianDashboardPage from "@/pages/dashboard/PhysicianDashboardPage";
 import ReceptionistDashboardPage from "@/pages/dashboard/ReceptionistDashboardPage";
-import PatientDashboardPage from "@/pages/dashboard/PatientDashboardPage";
+import PatientDashboardPage from "@/pages/patient/PatientDashboardPage";
+import ParaclinicalTechPage from "@/pages/clinical/ParaclinicalTechPage";
 
 /**
  * ============================================================================
@@ -40,32 +45,36 @@ const publicRoutes: RouteObject[] = [
     element: <LoginPage />,
   },
   {
+    path: PATHS.AUTH.INTERNAL_LOGIN,
+    element: <InternalLoginPage />,
+  },
+  {
     path: PATHS.AUTH.FORGOT_PASSWORD,
     element: <ForgotPasswordPage />,
   },
 ];
 
-/** 2. Clinical Routes (Bác sĩ, Điều dưỡng, KTV Cận lâm sàng) */
 /** 3. Patient Portal Routes (Cổng bệnh nhân) */
 const patientRoutes: RouteObject[] = [
-  { path: PATHS.DASHBOARD.PATIENT, element: <PatientDashboardPage /> },
+  { path: PATHS.PATIENT.PORTAL, element: <PatientDashboardPage /> },
 ];
 
 /** 4. Admin & Governance Routes (Quản trị viên) */
 const adminRoutes: RouteObject[] = [
   { path: PATHS.DASHBOARD.ADMIN, element: <AdminDashboardPage /> },
   { path: PATHS.ADMIN.ACCOUNTS, element: <AccountsPage /> },
-  // Attach admin pages here, e.g.:
-  // { path: PATHS.ADMIN.DASHBOARD, element: <AdminDashboardPage /> },
 ];
 
 export const router = createBrowserRouter([
   // Public Section
   ...publicRoutes,
-  // Security UI previews; authentication integration is deferred.
+
+  // Protected Account Security & MFA Setup
   {
     element: <ProtectedRoute enabled />,
-    children: [{ path: PATHS.ACCOUNT.SECURITY, element: <AccountSecurityPage /> }],
+    children: [
+      { path: PATHS.ACCOUNT.SECURITY, element: <AccountSecurityPage /> },
+    ],
   },
   {
     element: (
@@ -97,33 +106,39 @@ export const router = createBrowserRouter([
   },
   {
     element: <ProtectedRoute allowedRoles={["DieuDuong"]} enabled />,
-    children: [{ path: PATHS.DASHBOARD.NURSE, element: <NurseDashboardPage /> }],
+    children: [
+      { path: PATHS.DASHBOARD.NURSE, element: <NurseDashboardPage /> },
+    ],
   },
   {
     element: <ProtectedRoute allowedRoles={["KyThuatVienCLS"]} enabled />,
     children: [
+      { path: PATHS.CLINICAL.PARACLINICAL, element: <ParaclinicalTechPage /> },
       {
         path: PATHS.DASHBOARD.PARACLINICAL_TECH,
-        element: <ParaclinicalTechDashboardPage />,
+        element: <Navigate to={PATHS.CLINICAL.PARACLINICAL} replace />,
       },
     ],
   },
 
   // Protected Patient Portal Section (allowed: Patient)
   {
-    element:     <ProtectedRoute allowedRoles={["Patient"]} enabled />,
+    element: <ProtectedRoute allowedRoles={["Patient"]} enabled />,
     children: patientRoutes,
   },
 
   // Protected Admin Section (allowed: Admin)
   {
-    element:     <ProtectedRoute allowedRoles={["Admin"]} enabled />,
+    element: <ProtectedRoute allowedRoles={["Admin"]} enabled />,
     children: adminRoutes,
   },
   {
     element: <ProtectedRoute allowedRoles={["NhanVienTiepDon"]} enabled />,
     children: [
-      { path: PATHS.DASHBOARD.RECEPTIONIST, element: <ReceptionistDashboardPage /> },
+      {
+        path: PATHS.DASHBOARD.RECEPTIONIST,
+        element: <ReceptionistDashboardPage />,
+      },
     ],
   },
 

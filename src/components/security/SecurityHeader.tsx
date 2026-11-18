@@ -1,26 +1,12 @@
 import { Link } from "react-router-dom";
-import { PATHS } from "@/router/paths";
 import Favicon from "@/components/ui/Favicon";
-import type { UserRole } from "@/types/account";
 import type { SecurityProfile } from "@/types/security";
 import { readAuthSession } from "@/utils/authSession";
-
-const dashboardPaths: Record<UserRole, string> = {
-  admin: PATHS.DASHBOARD.ADMIN,
-  physician: PATHS.DASHBOARD.PHYSICIAN,
-  nurse: PATHS.DASHBOARD.NURSE,
-  paraclinical_tech: PATHS.DASHBOARD.PARACLINICAL_TECH,
-  receptionist: PATHS.DASHBOARD.RECEPTIONIST,
-  patient: PATHS.DASHBOARD.PATIENT,
-};
-
-export function getDashboardPath(role?: UserRole) {
-  return role ? dashboardPaths[role] ?? PATHS.AUTH.LOGIN : PATHS.AUTH.LOGIN;
-}
+import { getDashboardPathForRole } from "@/utils/session";
 
 export function SecurityHeader({ profile }: { profile: SecurityProfile }) {
   const session = readAuthSession();
-  const dashboardPath = getDashboardPath(session?.role);
+  const dashboardPath = getDashboardPathForRole(session?.role);
 
   return (
     <header className="border-b border-border-subtle bg-surface">

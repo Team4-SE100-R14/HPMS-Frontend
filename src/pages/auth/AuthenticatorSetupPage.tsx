@@ -9,27 +9,25 @@ import { RecoveryCodesDialog } from "@/components/security/RecoveryCodesDialogs"
 import { securityProfile } from "@/components/security/securityFixtures";
 import { PATHS } from "@/router/paths";
 import qrPreview from "@/assets/security/authenticator-preview.svg";
-import { readAuthSession } from "@/utils/authSession";
+import {
+  clearDemoSession,
+  getLoginPathForRole,
+  resolveSecurityContext,
+} from "@/utils/session";
 
 export default function AuthenticatorSetupPage() {
   const [code, setCode] = useState("");
   const [showCodes, setShowCodes] = useState(false);
   const [copied, setCopied] = useState("");
   const navigate = useNavigate();
-  const currentUser = readAuthSession();
-  const profile = currentUser
-    ? {
-        displayName: currentUser.name,
-        username: currentUser.id,
-        department: currentUser.department || "Tài khoản bệnh nhân",
-        initials: currentUser.name
-          .split(/\s+/)
-          .map((part) => part[0])
-          .join("")
-          .slice(-2)
-          .toUpperCase(),
-      }
-    : securityProfile;
+  const activeContext = resolveSecurityContext(securityProfile);
+  const activeProfile = {
+    displayName: activeContext.displayName,
+    username: activeContext.username,
+    department: activeContext.department,
+    initials: activeContext.initials,
+  };
+  const backLoginPath = getLoginPathForRole(activeContext.role);
   const copyKey = async () => {
     try {
       await navigator.clipboard.writeText("HPMS-DEMO-NOT-A-REAL-KEY");
@@ -43,7 +41,7 @@ export default function AuthenticatorSetupPage() {
 
   return (
     <div className="min-h-screen bg-canvas">
-      <SecurityHeader profile={profile} />
+      <SecurityHeader profile={activeProfile} />
       <main className="mx-auto max-w-2xl px-4 py-8 sm:px-6 sm:py-12">
         <Link
           to={PATHS.ACCOUNT.SECURITY}
@@ -77,8 +75,7 @@ export default function AuthenticatorSetupPage() {
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              if (/^\d{6}$/.test(code))
-                setShowCodes(true);
+              if (/^\d{6}$/.test(code)) setShowCodes(true);
             }}
           >
             <ol className="space-y-7 p-6 sm:p-8">
@@ -170,12 +167,15 @@ export default function AuthenticatorSetupPage() {
             <footer className="flex flex-col-reverse gap-3 border-t border-border-subtle bg-canvas px-6 py-5 sm:flex-row sm:justify-end sm:px-8">
               <Button
                 variant="secondary"
-                onClick={() => navigate(PATHS.AUTH.LOGIN)}
+                onClick={() => {
+                  clearDemoSession();
+                  navigate(backLoginPath);
+                }}
               >
                 Quay lại đăng nhập
               </Button>
               <Button type="submit" disabled={code.length !== 6}>
-                Xác nhận & Tiếp tục
+                Xác nhận &amp; Tiếp tục
               </Button>
             </footer>
           </form>

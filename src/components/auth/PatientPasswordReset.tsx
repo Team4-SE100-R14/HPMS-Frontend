@@ -1,14 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
-import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
+import Modal from "@/components/ui/Modal";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import { TextInput } from "@/components/ui/TextInput";
 import {
+  matchesPatientRecoveryIdentity,
+  PATIENT_CCCD,
   PATIENT_ID,
   PATIENT_PHONE,
-  PATIENT_CCCD,
+  savePatientPassword,
   SMS_TEST_CODE,
   validPassword,
-  savePatientPassword,
 } from "@/utils/patientPassword";
 
 export default function PatientPasswordReset({
@@ -16,9 +18,9 @@ export default function PatientPasswordReset({
 }: {
   onClose: () => void;
 }) {
-  const [step, setStep] = useState<
-    "identity" | "otp" | "password" | "success"
-  >("identity");
+  const [step, setStep] = useState<"identity" | "otp" | "password" | "success">(
+    "identity",
+  );
   const [identity, setIdentity] = useState("");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
@@ -29,15 +31,18 @@ export default function PatientPasswordReset({
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
   const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
+
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
+
   useEffect(() => {
     if (step !== "success") return;
     const timer = window.setTimeout(onClose, 2500);
     return () => window.clearTimeout(timer);
   }, [step, onClose]);
+
   const send = () => {
     setDeadline(Date.now() + 120000);
     setNow(Date.now());
@@ -45,15 +50,12 @@ export default function PatientPasswordReset({
     setError("");
     setStep("otp");
   };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
     if (step === "identity") {
-      if (
-        ![PATIENT_ID, PATIENT_CCCD].includes(
-          identity.trim().toUpperCase(),
-        ) || phone.trim() !== PATIENT_PHONE
-      ) {
+      if (!matchesPatientRecoveryIdentity(identity, phone)) {
         setError(
           "Không thể xác minh thông tin bệnh nhân và số điện thoại đăng ký.",
         );
@@ -98,13 +100,14 @@ export default function PatientPasswordReset({
       }
     }
   };
+
   return (
     <Modal titleId="reset-title" onClose={onClose} widthClass="max-w-lg">
       <div className="border-b border-border-subtle p-6">
-        <h2 id="reset-title" className="text-lg font-semibold">
+        <h2 id="reset-title" className="heading-section text-text-primary">
           Đặt lại mật khẩu bệnh nhân
         </h2>
-        <p className="mt-2 text-sm text-text-muted">
+        <p className="caption-meta mt-1.5 text-text-muted">
           Prototype: SMS được mô phỏng trên trình duyệt.
         </p>
       </div>
@@ -112,54 +115,57 @@ export default function PatientPasswordReset({
         <div className="space-y-4 p-6">
           {step === "identity" && (
             <>
-              <p className="text-xs text-text-muted">
-                Dữ liệu minh họa: {PATIENT_ID} hoặc CCCD {PATIENT_CCCD}; SĐT{" "}
-                {PATIENT_PHONE}.
+              <p className="caption-meta text-text-muted">
+                Dữ liệu minh họa:{" "}
+                <strong className="mono-data">{PATIENT_ID}</strong> hoặc CCCD{" "}
+                <strong className="mono-data">{PATIENT_CCCD}</strong>; SĐT{" "}
+                <strong className="mono-data">{PATIENT_PHONE}</strong>.
               </p>
-              <label className="block text-sm">
-                Mã bệnh nhân hoặc số CCCD
-                <TextInput
-                  value={identity}
-                  onChange={(e) => setIdentity(e.target.value)}
-                  required
-                  autoComplete="off"
-                />
-              </label>
-              <label className="block text-sm">
-                Số điện thoại đăng ký
-                <TextInput
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  required
-                  type="tel"
-                  autoComplete="tel"
-                />
-              </label>
+              <TextInput
+                label="Mã bệnh nhân hoặc số CCCD"
+                placeholder="VD: BN-26-0001 hoặc 079123456789"
+                value={identity}
+                onChange={(e) => setIdentity(e.target.value)}
+                required
+                autoComplete="off"
+              />
+              <TextInput
+                label="Số điện thoại đăng ký"
+                placeholder="VD: 0901234567"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                required
+                type="tel"
+                autoComplete="tel"
+              />
             </>
           )}
           {step === "otp" && (
             <>
-              <p className="text-sm">
+              <p className="body-clinical text-text-secondary">
                 Mã SMS gửi đến số ******4567. Mã kiểm thử:{" "}
-                <strong>{SMS_TEST_CODE}</strong>.
+                <strong className="mono-data text-brand-deep">
+                  {SMS_TEST_CODE}
+                </strong>
+                .
               </p>
-              <p role="timer" className="text-sm">
-                Hiệu lực OTP: {seconds} giây
+              <p role="timer" className="body-clinical text-text-secondary">
+                Hiệu lực OTP: <strong className="mono-data">{seconds}</strong>{" "}
+                giây
               </p>
-              <label className="block text-sm">
-                Mã OTP SMS 6 chữ số
-                <TextInput
-                  value={otp}
-                  onChange={(e) =>
-                    setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
-                  }
-                  inputMode="numeric"
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  autoComplete="one-time-code"
-                  required
-                />
-              </label>
+              <TextInput
+                label="Mã OTP SMS 6 chữ số"
+                value={otp}
+                onChange={(e) =>
+                  setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                }
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                autoComplete="one-time-code"
+                className="font-mono tracking-[0.2em]"
+                required
+              />
               <Button variant="ghost" disabled={seconds > 0} onClick={send}>
                 Gửi lại mã OTP
               </Button>
@@ -167,38 +173,35 @@ export default function PatientPasswordReset({
           )}
           {step === "password" && (
             <>
-              <p className="text-sm text-text-muted">
+              <p className="caption-meta text-text-muted">
                 Ít nhất 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt.
               </p>
-              <label className="block text-sm">
-                Mật khẩu mới
-                <TextInput
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  autoComplete="new-password"
-                  required
-                />
-              </label>
-              <label className="block text-sm">
-                Xác nhận mật khẩu mới
-                <TextInput
-                  type="password"
-                  value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                  autoComplete="new-password"
-                  required
-                />
-              </label>
+              <PasswordInput
+                label="Mật khẩu mới"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="new-password"
+                required
+              />
+              <PasswordInput
+                label="Xác nhận mật khẩu mới"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                autoComplete="new-password"
+                required
+              />
             </>
           )}
           {step === "success" && (
-            <p role="status" className="text-normal">
+            <p
+              role="status"
+              className="body-clinical font-semibold text-normal"
+            >
               Đặt lại mật khẩu thành công. Đang trở về màn hình đăng nhập…
             </p>
           )}
           {error && (
-            <p role="alert" className="text-sm text-critical">
+            <p role="alert" className="body-clinical text-critical">
               {error}
             </p>
           )}

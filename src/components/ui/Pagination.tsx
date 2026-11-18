@@ -19,7 +19,7 @@ export interface PaginationProps {
   itemLabel?: string;
 }
 
-export default function Pagination({
+export function Pagination({
   currentPage,
   totalPages,
   totalItems,
@@ -59,24 +59,18 @@ export default function Pagination({
 
   return (
     <footer
-      className={`flex flex-wrap items-center justify-between gap-4 border-t border-border-subtle bg-canvas px-4 py-3 text-xs text-text-muted ${className}`}
+      className={`caption-meta flex flex-wrap items-center justify-between gap-4 border-t border-border-subtle bg-canvas px-4 py-3 text-text-muted ${className}`}
       aria-label="Điều hướng phân trang"
     >
-      <div className="font-sans text-text-secondary">
+      <div className="text-text-secondary">
         {totalItems === 0 ? (
           <span>Không có {itemLabel} nào</span>
         ) : (
           <span>
             Hiển thị{" "}
-            <strong className="font-mono text-text-primary tabular-nums">
-              {start}
-            </strong>{" "}
-            –{" "}
-            <strong className="font-mono text-text-primary tabular-nums">
-              {end}
-            </strong>{" "}
-            trên{" "}
-            <strong className="font-mono text-text-primary tabular-nums">
+            <strong className="mono-data text-text-primary">{start}</strong> –{" "}
+            <strong className="mono-data text-text-primary">{end}</strong> trên{" "}
+            <strong className="mono-data text-text-primary">
               {totalItems}
             </strong>{" "}
             {itemLabel}
@@ -105,7 +99,7 @@ export default function Pagination({
         </label>
 
         <div
-          className="h-4 w-px bg-border-subtle hidden sm:block"
+          className="hidden h-4 w-px bg-border-subtle sm:block"
           aria-hidden="true"
         />
 
@@ -152,7 +146,7 @@ export default function Pagination({
             aria-label="Nhập số trang để chuyển đến"
             className="w-12 rounded-lg border border-border-subtle bg-surface px-1.5 py-1 text-center font-mono text-xs font-semibold text-text-primary shadow-clinical-xs focus:border-brand-primary focus:outline-none"
           />
-          <span className="font-mono text-text-muted tabular-nums">
+          <span className="font-mono tabular-nums text-text-muted">
             / {safeTotalPages}
           </span>
         </label>
@@ -186,3 +180,5 @@ export default function Pagination({
     </footer>
   );
 }
+
+export default Pagination;
