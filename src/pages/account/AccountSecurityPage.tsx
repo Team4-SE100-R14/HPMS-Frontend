@@ -4,14 +4,15 @@ import Button from "@/components/ui/Button";
 import {
   ArrowLeft,
   Check,
-  Clock,
   Info,
   Key,
-  Lock,
   Shield,
 } from "@/components/ui/Icon";
 import { Notice } from "@/components/ui/Notice";
-import { SecurityHeader } from "@/components/security/SecurityHeader";
+import {
+  getDashboardPath,
+  SecurityHeader,
+} from "@/components/security/SecurityHeader";
 import { WorkstationLockDialog } from "@/components/security/WorkstationLockDialog";
 import { SessionExpiryDialog } from "@/components/security/SessionExpiryDialog";
 import {
@@ -21,13 +22,30 @@ import {
 import { securityProfile } from "@/components/security/securityFixtures";
 import { PATHS } from "@/router/paths";
 import type { SecurityDialog, SecurityPreviewState } from "@/types/security";
+import { readAuthSession } from "@/utils/authSession";
 
 export default function AccountSecurityPage() {
   const [dialog, setDialog] = useState<SecurityDialog>(null);
-  const [preview, setPreview] = useState<SecurityPreviewState>("default");
+  const preview: SecurityPreviewState = "default";
   const [notice, setNotice] = useState("");
   const [codesReplaced, setCodesReplaced] = useState(false);
   const navigate = useNavigate();
+  const currentUser = readAuthSession();
+  const profile = currentUser
+    ? {
+        displayName: currentUser.name,
+        username: currentUser.id,
+        department: currentUser.department || "Tài khoản bệnh nhân",
+        initials: currentUser.name
+          .split(/\s+/)
+          .map((part) => part[0])
+          .join("")
+          .slice(-2)
+          .toUpperCase(),
+      }
+    : securityProfile;
+  const canRegenerateRecoveryCodes =
+    currentUser !== null && currentUser.role !== "physician";
   const openDialog = (next: SecurityDialog) => {
     setNotice("");
     setDialog(next);
@@ -39,7 +57,7 @@ export default function AccountSecurityPage() {
 
   return (
     <div className="min-h-screen bg-canvas">
-      <SecurityHeader profile={securityProfile} />
+      <SecurityHeader profile={profile} />
       <main className="mx-auto max-w-6xl px-4 py-7 sm:px-8 sm:py-10">
         <nav
           aria-label="Đường dẫn"
@@ -63,11 +81,11 @@ export default function AccountSecurityPage() {
             </p>
           </div>
           <Link
-            to={PATHS.AUTH.LOGIN}
+            to={getDashboardPath(currentUser?.role)}
             className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-brand-deep hover:bg-brand-surface focus-visible:outline-2 focus-visible:outline-brand-deep"
           >
             <ArrowLeft strokeWidth={1.8} className="h-4 w-4" />
-            Quay lại đăng nhập
+            Quay lại
           </Link>
         </div>
 
@@ -81,18 +99,18 @@ export default function AccountSecurityPage() {
                 aria-hidden="true"
                 className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-brand-surface font-heading text-lg font-bold text-brand-deep"
               >
-                {securityProfile.initials}
+                {profile.initials}
               </span>
               <div className="min-w-0 flex-1">
                 <h2 className="font-heading text-base font-semibold">
-                  {securityProfile.displayName}
+                  {profile.displayName}
                 </h2>
                 <p className="mt-1 break-words text-sm text-text-muted">
-                  {securityProfile.username} · {securityProfile.department}
+                  {profile.username} · {profile.department}
                 </p>
               </div>
-              <span className="rounded-full border border-role-doctor-border bg-role-doctor-bg px-3 py-1 text-xs font-semibold text-role-doctor">
-                Bác sĩ
+              <span className="rounded-full border border-brand-deep/20 bg-brand-surface px-3 py-1 text-xs font-semibold text-brand-deep">
+                {currentUser?.role || "Tài khoản"}
               </span>
             </section>
 
@@ -147,9 +165,16 @@ export default function AccountSecurityPage() {
                         : "Bạn nên lưu bộ mã ở nơi an toàn."}
                     </p>
                   </div>
-                  <Button onClick={() => openDialog("recovery-confirm")}>
-                    Tạo lại mã khôi phục
-                  </Button>
+                  {canRegenerateRecoveryCodes ? (
+                    <Button onClick={() => openDialog("recovery-confirm")}>
+                      Tạo lại mã khôi phục
+                    </Button>
+                  ) : (
+                    <p className="max-w-xs text-right text-xs leading-relaxed text-text-muted">
+                      Tài khoản bác sĩ không được phép tự tạo lại mã khôi phục.
+                      Liên hệ Quản trị viên để đặt lại MFA.
+                    </p>
+                  )}
                 </div>
                 <div className="flex items-start gap-2 text-xs leading-relaxed text-text-muted">
                   <Info strokeWidth={1.8} className="h-4 w-4 shrink-0" />
@@ -194,57 +219,6 @@ export default function AccountSecurityPage() {
           </aside>
         </div>
 
-        <section
-          aria-labelledby="preview-heading"
-          className="mt-9 rounded-xl border border-dashed border-border-strong bg-surface p-5"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h2
-                id="preview-heading"
-                className="text-sm font-semibold text-text-secondary"
-              >
-                Xem trước giao diện bảo mật
-              </h2>
-              <p className="mt-1 max-w-2xl text-xs leading-relaxed text-text-muted">
-                Dữ liệu minh họa. Các thao tác chỉ chuyển giao diện, không xác
-                thực tài khoản hoặc thay đổi phiên làm việc thực tế.
-              </p>
-            </div>
-            <label className="flex items-center gap-2 text-xs font-medium text-text-secondary">
-              Kịch bản
-              <select
-                value={preview}
-                onChange={(event) =>
-                  setPreview(event.target.value as SecurityPreviewState)
-                }
-                className="min-h-11 rounded-lg border border-border-strong bg-surface px-3 text-sm focus-visible:outline-2 focus-visible:outline-brand-deep"
-              >
-                <option value="default">Mặc định</option>
-                <option value="error">Lỗi</option>
-                <option value="loading">Đang xử lý</option>
-                <option value="expired">Đã hết hạn (phiên)</option>
-              </select>
-            </label>
-          </div>
-          <div className="mt-4 flex flex-wrap gap-3">
-            <Button variant="secondary" onClick={() => openDialog("lock")}>
-              <Lock strokeWidth={1.8} className="h-4 w-4" />
-              Khóa máy trạm
-            </Button>
-            <Button variant="secondary" onClick={() => openDialog("expiry")}>
-              <Clock strokeWidth={1.8} className="h-4 w-4" />
-              Hết hạn phiên
-            </Button>
-            <Link
-              to={PATHS.AUTH.AUTHENTICATOR_SETUP}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-border-strong bg-surface px-4 py-2.5 text-sm font-semibold text-text-secondary hover:bg-subsurface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-deep"
-            >
-              <Shield strokeWidth={1.8} className="h-4 w-4" />
-              Đăng ký Authenticator
-            </Link>
-          </div>
-        </section>
         <p className="mt-8 text-center text-xs text-text-muted">
           HPMS · Bảo vệ tài khoản và thông tin sức khỏe của bạn
         </p>
@@ -252,7 +226,7 @@ export default function AccountSecurityPage() {
 
       {dialog === "lock" && (
         <WorkstationLockDialog
-          profile={securityProfile}
+          profile={profile}
           preview={preview}
           onUnlock={() =>
             finishPreview("Đã xem trước giao diện mở khóa máy trạm.")

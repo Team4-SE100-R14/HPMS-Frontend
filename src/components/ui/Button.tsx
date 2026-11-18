@@ -2,11 +2,11 @@ import type { ButtonHTMLAttributes } from "react";
 
 const variants = {
   primary:
-    "bg-brand-deep text-surface shadow-clinical-xs hover:bg-brand-dark disabled:bg-subsurface disabled:text-text-disabled",
+    "bg-cta text-surface shadow-clinical-xs hover:bg-cta-hover disabled:bg-subsurface disabled:text-text-disabled",
   cta: "bg-cta text-surface shadow-clinical-xs hover:bg-cta-hover disabled:bg-subsurface disabled:text-text-disabled",
   ghost: "text-text-secondary hover:bg-subsurface disabled:opacity-48",
   secondary:
-    "border border-border-strong bg-surface text-text-secondary shadow-clinical-xs hover:border-brand-primary hover:bg-canvas hover:text-brand-deep disabled:opacity-48",
+    "border border-border-strong bg-surface text-text-secondary shadow-clinical-xs hover:border-brand-primary hover:bg-canvas hover:text-brand-primary disabled:opacity-48",
   report:
     "bg-cta text-surface shadow-clinical-xs hover:bg-cta-hover disabled:bg-subsurface disabled:text-text-disabled",
   danger:

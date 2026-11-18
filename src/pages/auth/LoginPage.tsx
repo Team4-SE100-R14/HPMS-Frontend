@@ -2,12 +2,12 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import MfaModal from "@/components/auth/MfaModal";
 import PatientPasswordReset from "@/components/auth/PatientPasswordReset";
+import Favicon from "@/components/ui/Favicon";
 import {
   AlertCircle,
   ArrowRight,
   Eye,
   EyeOff,
-  HeartPulse,
   Lock,
   ShieldCheck,
 } from "@/components/ui/Icon";
@@ -16,9 +16,11 @@ import type { AuthUser, UserRole } from "@/types/account";
 import { DEMO_USERS, MFA_ROLES } from "@/utils/demoUsers";
 import {
   completeMfaSetup,
+  requireMfaSetup,
   readMfaState,
 } from "@/utils/mfaLifecycle";
 import { verifyPatientPassword } from "@/utils/patientPassword";
+import { saveAuthSession } from "@/utils/authSession";
 
 const ROLES: {
   username: string;
@@ -33,7 +35,7 @@ const ROLES: {
     role: "paraclinical_tech",
     label: "KTV Cận lâm sàng",
   },
-  { username: "lan.tiepdon", role: "receptionist", label: "Tiếp đón" },
+  { username: "lan.tiepdon", role: "receptionist", label: "Nhân viên Tiếp đón" },
   { username: "bn-26-0089", role: "patient", label: "Bệnh nhân" },
 ];
 
@@ -43,6 +45,8 @@ interface Attempt {
 }
 
 const ATTEMPTS_KEY = "hpms-login-attempts";
+const MFA_DEMO_SYNC_KEY = "hpms-mfa-demo-sync-v2";
+const MFA_DEMO_ACCOUNTS_TO_SYNC = ["NV-26-004", "BN-26-0089"];
 
 function readAttempts(): Record<string, Attempt> {
   try {
@@ -92,6 +96,16 @@ export function LoginPage() {
   const countdown = `${Math.floor(secondsLeft / 60)
     .toString()
     .padStart(2, "0")}:${(secondsLeft % 60).toString().padStart(2, "0")}`;
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(MFA_DEMO_SYNC_KEY) === "done") return;
+      MFA_DEMO_ACCOUNTS_TO_SYNC.forEach(requireMfaSetup);
+      localStorage.setItem(MFA_DEMO_SYNC_KEY, "done");
+    } catch {
+      // The demo remains usable when browser storage is unavailable.
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -169,9 +183,7 @@ export function LoginPage() {
     <main className="flex min-h-screen flex-col items-center justify-center bg-canvas px-4 py-10 sm:px-6">
       <div className="w-full max-w-2xl">
         <div className="mb-7 flex items-center justify-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-deep text-surface shadow-clinical-xs">
-            <HeartPulse aria-hidden="true" strokeWidth={1.75} className="h-6 w-6" />
-          </div>
+          <Favicon size={40} className="rounded-lg shadow-clinical-xs" />
           <div>
             <p className="font-heading text-lg font-bold leading-tight text-text-primary">
               HPMS
@@ -407,9 +419,18 @@ export function LoginPage() {
           requireSetup={readMfaState(pendingMfa.id).needsSetup}
           onSetupCompleted={() => completeMfaSetup(pendingMfa.id)}
           onCancel={() => setPendingMfa(null)}
-          onVerified={() =>
-            navigate(PATHS.ACCOUNT.SECURITY, { replace: true })
-          }
+          onVerified={() => {
+            saveAuthSession(pendingMfa);
+            const destinations = {
+              admin: PATHS.DASHBOARD.ADMIN,
+              physician: PATHS.DASHBOARD.PHYSICIAN,
+              nurse: PATHS.DASHBOARD.NURSE,
+              paraclinical_tech: PATHS.DASHBOARD.PARACLINICAL_TECH,
+              receptionist: PATHS.DASHBOARD.RECEPTIONIST,
+              patient: PATHS.DASHBOARD.PATIENT,
+            } as const;
+            navigate(destinations[pendingMfa.role], { replace: true });
+          }}
         />
       )}
     </main>

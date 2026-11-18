@@ -38,6 +38,12 @@ export type Role = BackendRole | VietnameseRole;
  */
 export type Gender = "MALE" | "FEMALE" | "OTHER";
 
+export enum MfaMethod {
+  TOTP = "TOTP",
+  EMAIL = "EMAIL",
+  SMS = "SMS",
+}
+
 /**
  * Department master classification.
  * Matches backend `com.hpms.entity.auth.Department`.

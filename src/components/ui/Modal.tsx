@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 const OVERLAY = {
-  default: "z-[var(--z-modal)] bg-slate-900/55 backdrop-blur-[2px]",
+  default: "z-modal bg-slate-900/55 backdrop-blur-[2px]",
   workstation: "z-[var(--z-auth-lock)] bg-slate-950/92 backdrop-blur-xl",
 };
 
