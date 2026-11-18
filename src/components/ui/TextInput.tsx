@@ -90,3 +90,5 @@ export function TextArea({
 }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea className={`${field} ${className}`} {...props} />;
 }
+
+export default TextInput;
