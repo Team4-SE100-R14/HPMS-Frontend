@@ -102,6 +102,7 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute allowedRoles={["BacSi"]} enabled />,
     children: [
       { path: PATHS.DASHBOARD.PHYSICIAN, element: <PhysicianDashboardPage /> },
+      { path: PATHS.CLINICAL.CONSULTATION, element: <PhysicianDashboardPage /> },
     ],
   },
   {

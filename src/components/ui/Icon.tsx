@@ -3,6 +3,10 @@ import createIcon, { type IconProps } from './createIcon';
 
 export type { IconProps };
 
+export const Activity = createIcon([
+  ['polyline', { points: '22 12 18 12 15 21 9 3 6 12 2 12' }],
+]);
+
 export const AlertCircle = createIcon([
   ['circle', { cx: '12', cy: '12', r: '10' }],
   ['line', { x1: '12', x2: '12', y1: '8', y2: '12' }],
@@ -30,6 +34,11 @@ export const Bed = createIcon([
   ['path', { d: 'M2 8h18a2 2 0 0 1 2 2v10' }],
   ['path', { d: 'M2 17h20' }],
   ['path', { d: 'M6 8v9' }],
+]);
+
+export const Bell = createIcon([
+  ['path', { d: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9' }],
+  ['path', { d: 'M10.3 21a1.94 1.94 0 0 0 3.4 0' }],
 ]);
 
 export const Building2 = createIcon([
@@ -176,6 +185,15 @@ export const KeyRound = createIcon([
   ['circle', { cx: '16.5', cy: '7.5', r: '.5', fill: 'currentColor' }],
 ]);
 
+export const List = createIcon([
+  ['line', { x1: '8', x2: '21', y1: '6', y2: '6' }],
+  ['line', { x1: '8', x2: '21', y1: '12', y2: '12' }],
+  ['line', { x1: '8', x2: '21', y1: '18', y2: '18' }],
+  ['line', { x1: '3', x2: '3.01', y1: '6', y2: '6' }],
+  ['line', { x1: '3', x2: '3.01', y1: '12', y2: '12' }],
+  ['line', { x1: '3', x2: '3.01', y1: '18', y2: '18' }],
+]);
+
 export const Lock = createIcon([
   ['rect', { width: '18', height: '11', x: '3', y: '11', rx: '2', ry: '2' }],
   ['path', { d: 'M7 11V7a5 5 0 0 1 10 0v4' }],
@@ -204,8 +222,19 @@ export const MessageSquareText = createIcon([
   ['path', { d: 'M7 7h8' }],
 ]);
 
+export const MoreVertical = createIcon([
+  ['circle', { cx: '12', cy: '12', r: '1' }],
+  ['circle', { cx: '12', cy: '5', r: '1' }],
+  ['circle', { cx: '12', cy: '19', r: '1' }],
+]);
+
 export const Phone = createIcon([
   ['path', { d: 'M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384' }],
+]);
+
+export const Plus = createIcon([
+  ['path', { d: 'M5 12h14' }],
+  ['path', { d: 'M12 5v14' }],
 ]);
 
 export const RotateCcw = createIcon([
@@ -241,6 +270,14 @@ export const Stethoscope = createIcon([
   ['circle', { cx: '20', cy: '10', r: '2' }],
 ]);
 
+export const Sparkles = createIcon([
+  ['path', { d: 'm12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z' }],
+  ['path', { d: 'M5 3v4' }],
+  ['path', { d: 'M19 17v4' }],
+  ['path', { d: 'M3 5h4' }],
+  ['path', { d: 'M17 19h4' }],
+]);
+
 export const Upload = createIcon([
   ['path', { d: 'M12 3v12' }],
   ['path', { d: 'm17 8-5-5-5 5' }],
@@ -272,12 +309,24 @@ export const Users = createIcon([
   ['circle', { cx: '9', cy: '7', r: '4' }],
 ]);
 
+export const Volume2 = createIcon([
+  ['polygon', { points: '11 5 6 9 2 9 2 15 6 15 11 19 11 5' }],
+  ['path', { d: 'M15.54 8.46a5 5 0 0 1 0 7.07' }],
+  ['path', { d: 'M19.07 4.93a10 10 0 0 1 0 14.14' }],
+]);
+
 export const X = createIcon([
   ['path', { d: 'M18 6 6 18' }],
   ['path', { d: 'm6 6 12 12' }],
 ]);
 
+export const Zap = createIcon([
+  ['path', { d: 'M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z' }],
+]);
+
 const ICON_REGISTRY: Record<string, ReturnType<typeof createIcon>> = {
+  activity: Activity,
+  Activity,
   alert: AlertCircle,
   alertCircle: AlertCircle,
   AlertCircle,
@@ -290,6 +339,8 @@ const ICON_REGISTRY: Record<string, ReturnType<typeof createIcon>> = {
   ArrowRight,
   bed: Bed,
   Bed,
+  bell: Bell,
+  Bell,
   building: Building2,
   Building2,
   calendar: Calendar,
@@ -298,6 +349,7 @@ const ICON_REGISTRY: Record<string, ReturnType<typeof createIcon>> = {
   Check,
   checkCircle2: CheckCircle2,
   CheckCircle2,
+  chevron: ChevronLeft,
   chevronLeft: ChevronLeft,
   ChevronLeft,
   chevronRight: ChevronRight,
@@ -345,6 +397,8 @@ const ICON_REGISTRY: Record<string, ReturnType<typeof createIcon>> = {
   Key,
   keyRound: KeyRound,
   KeyRound,
+  list: List,
+  List,
   lock: Lock,
   Lock,
   lockOpen: LockOpen,
@@ -355,9 +409,13 @@ const ICON_REGISTRY: Record<string, ReturnType<typeof createIcon>> = {
   Mail,
   messageSquareText: MessageSquareText,
   MessageSquareText,
+  'more-vertical': MoreVertical,
+  moreVertical: MoreVertical,
+  MoreVertical,
   phone: Phone,
   Phone,
-  plus: UserPlus,
+  plus: Plus,
+  Plus,
   refresh: RotateCcw,
   rotateCcw: RotateCcw,
   RotateCcw,
@@ -370,6 +428,8 @@ const ICON_REGISTRY: Record<string, ReturnType<typeof createIcon>> = {
   'shield-check': ShieldCheck,
   shieldPlus: ShieldPlus,
   ShieldPlus,
+  sparkles: Sparkles,
+  Sparkles,
   stethoscope: Stethoscope,
   Stethoscope,
   upload: Upload,
@@ -384,8 +444,12 @@ const ICON_REGISTRY: Record<string, ReturnType<typeof createIcon>> = {
   UserPlus,
   users: Users,
   Users,
+  volume2: Volume2,
+  Volume2,
   x: X,
   X,
+  zap: Zap,
+  Zap,
 };
 
 export type IconName = keyof typeof ICON_REGISTRY;

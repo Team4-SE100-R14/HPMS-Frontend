@@ -6,27 +6,8 @@ import SessionSecurityMenu, {
   type SessionSecurityControls,
 } from "./SessionSecurityMenu";
 
-export type UserRole =
-  | "admin"
-  | "physician"
-  | "nurse"
-  | "paraclinical_tech"
-  | "receptionist"
-  | "patient"
-  | "Admin"
-  | "BacSi"
-  | "DieuDuong"
-  | "KyThuatVienCLS"
-  | "TiepDon"
-  | "Patient";
-
-export interface AuthUser {
-  id: string;
-  name: string;
-  role: UserRole;
-  department?: string;
-  avatar?: string;
-}
+import type { AuthUser, UserRole } from "@/types/account";
+export type { AuthUser, UserRole };
 
 export interface TopNavProps {
   user: AuthUser;
