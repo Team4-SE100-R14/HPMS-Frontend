@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import type { UserRole } from "@/types/account"
 import {
   canAddNote,
@@ -13,13 +13,30 @@ import Button from "@/components/ui/Button"
 import FieldLabel from "@/components/ui/FieldLabel"
 import NamedIcon from "@/components/ui/NamedIcon"
 import VitalChart from "./VitalChart"
+import {
+  classify,
+  formatValue,
+  METRICS,
+  type RecordVitalSnapshot,
+} from "./inpatientVitals"
 
-const TABS = ["Diễn biến bệnh", "Sinh hiệu", "Y lệnh", "Thông tin nhập viện"]
+const TABS = [
+  "Diễn biến bệnh",
+  "Sinh hiệu",
+  "Y lệnh",
+  "Thông tin nhập viện",
+] as const
+
+export type RecordDetailTab = (typeof TABS)[number]
 
 export default function InpatientRecordPage({
   record,
   bed,
   role,
+  initialTab = "Diễn biến bệnh",
+  vitalSection,
+  vitalSnapshot,
+  backLabel = "← Quay lại danh sách giường",
   onBack,
   onTransfer,
   onDischarge,
@@ -28,25 +45,48 @@ export default function InpatientRecordPage({
   record: InpatientRecord
   bed?: Bed
   role: UserRole
+  initialTab?: RecordDetailTab
+  vitalSection?: ReactNode
+  vitalSnapshot?: RecordVitalSnapshot
+  backLabel?: string
   onBack: () => void
   onTransfer: () => void
   onDischarge: () => void
   onAddNote: (text: string) => boolean
 }) {
-  const [activeTab, setActiveTab] = useState(TABS[0])
+  const [activeTab, setActiveTab] = useState<RecordDetailTab>(initialTab)
+  const [lastInitialTab, setLastInitialTab] = useState(initialTab)
+  if (lastInitialTab !== initialTab) {
+    setLastInitialTab(initialTab)
+    setActiveTab(initialTab)
+  }
+
   const [note, setNote] = useState("")
   const discharged = record.status === "discharged"
   const treating = record.status === "treating"
   const days = treatmentDays(record)
+
+  const handleTabKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return
+    event.preventDefault()
+    const nextIndex =
+      event.key === "ArrowRight"
+        ? (index + 1) % TABS.length
+        : (index - 1 + TABS.length) % TABS.length
+    setActiveTab(TABS[nextIndex])
+  }
 
   return (
     <div>
       <button
         type="button"
         onClick={onBack}
-        className="mb-4 text-sm font-semibold text-slate-500 hover:text-cyan-700"
+        className="mb-4 cursor-pointer text-sm font-semibold text-slate-500 hover:text-cyan-700"
       >
-        ← Quay lại bảng giường
+        {backLabel}
       </button>
       <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-col justify-between gap-5 p-6 lg:flex-row lg:items-start">
@@ -95,7 +135,7 @@ export default function InpatientRecordPage({
               )}
             </div>
           </div>
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <Button
               variant="secondary"
               className="inline-flex items-center gap-2"
@@ -142,18 +182,53 @@ export default function InpatientRecordPage({
           ))}
         </div>
 
+        {vitalSnapshot && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white px-6 py-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+              <NamedIcon name="activity" className="size-4 text-cyan-700" />
+              <span>Sinh hiệu gần nhất ({vitalSnapshot.measuredAt}):</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {METRICS.map((item) => {
+                const val = vitalSnapshot.values[item.key]
+                const level = classify(item.key, val)
+                const badgeClass =
+                  level === "red"
+                    ? "border-sptt-red-border bg-sptt-red-bg text-sptt-red"
+                    : level === "yellow"
+                      ? "border-sptt-yellow-border bg-sptt-yellow-bg text-sptt-yellow"
+                      : level === "missing"
+                        ? "border-dashed border-sptt-incomplete-border bg-sptt-incomplete-bg text-sptt-incomplete"
+                        : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                return (
+                  <span
+                    key={item.key}
+                    className={`rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold ${badgeClass}`}
+                  >
+                    {item.short}: {formatValue(item.key, val, true)}
+                  </span>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
         <div
           className="flex overflow-x-auto border-t border-slate-200 px-6"
           role="tablist"
+          aria-label="Chi tiết hồ sơ nội trú"
         >
-          {TABS.map((tab) => (
+          {TABS.map((tab, index) => (
             <button
               key={tab}
               type="button"
               role="tab"
+              id={`record-tab-${tab}`}
               aria-selected={activeTab === tab}
+              tabIndex={activeTab === tab ? 0 : -1}
               onClick={() => setActiveTab(tab)}
-              className={`shrink-0 border-b-2 px-4 py-3.5 text-sm font-bold transition ${
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+              className={`shrink-0 cursor-pointer border-b-2 px-4 py-3.5 text-sm font-bold transition ${
                 activeTab === tab
                   ? "border-cyan-700 text-cyan-800"
                   : "border-transparent text-slate-500 hover:text-slate-800"
@@ -286,6 +361,14 @@ export default function InpatientRecordPage({
             )}
           </section>
         </div>
+      ) : activeTab === "Sinh hiệu" ? (
+        <div className="mt-6">
+          {vitalSection ?? (
+            <div className="space-y-6">
+              <VitalChart />
+            </div>
+          )}
+        </div>
       ) : activeTab === "Thông tin nhập viện" ? (
         <section className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="mb-5 font-extrabold text-slate-900">
@@ -308,6 +391,29 @@ export default function InpatientRecordPage({
               </div>
             ))}
           </dl>
+          {record.bedHistory.length > 0 && (
+            <div className="mt-6 border-t border-slate-100 pt-5">
+              <h3 className="mb-3 text-sm font-extrabold text-slate-900">
+                Lịch sử giường bệnh
+              </h3>
+              <div className="space-y-2">
+                {record.bedHistory.map((stay, idx) => (
+                  <div
+                    key={`${stay.bedCode}-${stay.from}-${idx}`}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs"
+                  >
+                    <span className="font-mono font-bold text-cyan-800">
+                      {stay.bedCode} · {stay.department}
+                    </span>
+                    <span className="text-slate-600">
+                      {stay.from} → {stay.to ?? "Hiện tại"}
+                      {stay.reason ? ` (${stay.reason})` : ""}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {record.discharge && (
             <div className="mt-6 border-t border-slate-100 pt-5">
               <h3 className="mb-4 text-sm font-extrabold text-slate-900">
@@ -319,12 +425,19 @@ export default function InpatientRecordPage({
                   ["Thời điểm xuất viện", record.discharge.dischargedAt],
                   ["Kết luận điều trị", record.discharge.conclusion],
                   ["Lời dặn / tái khám", record.discharge.instructions],
-                  ["Ngày tái khám", record.discharge.followUpDate.split("-").reverse().join("/")],
+                  [
+                    "Ngày tái khám",
+                    record.discharge.followUpDate.split("-").reverse().join("/"),
+                  ],
                   ["Bác sĩ xác nhận", record.discharge.by],
                 ].map(([label, value]) => (
                   <div key={label}>
-                    <dt className="text-xs font-medium text-slate-500">{label}</dt>
-                    <dd className="mt-1 text-sm font-bold text-slate-800">{value}</dd>
+                    <dt className="text-xs font-medium text-slate-500">
+                      {label}
+                    </dt>
+                    <dd className="mt-1 text-sm font-bold text-slate-800">
+                      {value}
+                    </dd>
                   </div>
                 ))}
               </dl>
@@ -345,4 +458,3 @@ export default function InpatientRecordPage({
     </div>
   )
 }
-

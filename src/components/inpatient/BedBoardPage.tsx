@@ -13,6 +13,7 @@ import {
 import NamedIcon from "@/components/ui/NamedIcon"
 import BedCard from "./BedCard"
 import WaitingList from "./WaitingList"
+import type { RecordVitalSnapshot } from "./inpatientVitals"
 
 function SummaryChip({
   label,
@@ -47,7 +48,19 @@ export default function BedBoardPage({
   onPickEmptyBed,
   onTransfer,
   onViewRecord,
+  onRecordVitals,
   onMarkReady,
+  department: controlledDepartment,
+  onDepartmentChange,
+  room: controlledRoom,
+  onRoomChange,
+  search: controlledSearch,
+  onSearchChange,
+  hideHeader = false,
+  hideFilters = false,
+  hideWaitingSidebar = false,
+  vitalSnapshots,
+  flashingBedCode,
 }: {
   state: InpatientState
   role: UserRole
@@ -55,12 +68,41 @@ export default function BedBoardPage({
   onPickEmptyBed: (bed: Bed) => void
   onTransfer: (record: InpatientRecord) => void
   onViewRecord: (record: InpatientRecord) => void
+  onRecordVitals?: (record: InpatientRecord) => void
   onMarkReady: (bed: Bed) => void
+  department?: Department | ""
+  onDepartmentChange?: (value: Department | "") => void
+  room?: string
+  onRoomChange?: (value: string) => void
+  search?: string
+  onSearchChange?: (value: string) => void
+  hideHeader?: boolean
+  hideFilters?: boolean
+  hideWaitingSidebar?: boolean
+  vitalSnapshots?: Record<string, RecordVitalSnapshot>
+  flashingBedCode?: string | null
 }) {
   const [collapsed, setCollapsed] = useState(false)
-  const [search, setSearch] = useState("")
-  const [department, setDepartment] = useState<Department | "">("")
-  const [room, setRoom] = useState("")
+  const [localSearch, setLocalSearch] = useState("")
+  const [localDepartment, setLocalDepartment] = useState<Department | "">("")
+  const [localRoom, setLocalRoom] = useState("")
+
+  const search = controlledSearch ?? localSearch
+  const department = controlledDepartment ?? localDepartment
+  const room = controlledRoom ?? localRoom
+
+  const setSearch = (value: string) => {
+    if (onSearchChange) onSearchChange(value)
+    else setLocalSearch(value)
+  }
+  const setDepartment = (value: Department | "") => {
+    if (onDepartmentChange) onDepartmentChange(value)
+    else setLocalDepartment(value)
+  }
+  const setRoom = (value: string) => {
+    if (onRoomChange) onRoomChange(value)
+    else setLocalRoom(value)
+  }
 
   const waiting = state.records.filter((record) => record.status === "waiting")
   const counts = bedCounts(state.beds)
@@ -74,96 +116,126 @@ export default function BedBoardPage({
       (item) =>
         (!department || item.department === department) &&
         (!room || item.name === room),
-    ).map((item) => ({
-      ...item,
-      beds: state.beds.filter((candidate) => {
-        if (candidate.room !== item.name) return false
-        if (!term) return true
-        const record = findRecord(state, candidate.recordId ?? "")
-        return (
-          candidate.code.toLocaleLowerCase("vi").includes(term) ||
-          !!record?.patientName.toLocaleLowerCase("vi").includes(term) ||
-          !!record?.patientCode.toLocaleLowerCase("vi").includes(term)
-        )
-      }),
-    }))
+    )
+      .map((item) => ({
+        ...item,
+        beds: state.beds.filter((candidate) => {
+          if (candidate.room !== item.name) return false
+          if (!term) return true
+          const record = findRecord(state, candidate.recordId ?? "")
+          return (
+            candidate.code.toLocaleLowerCase("vi").includes(term) ||
+            candidate.room.toLocaleLowerCase("vi").includes(term) ||
+            !!record?.patientName.toLocaleLowerCase("vi").includes(term) ||
+            !!record?.patientCode.toLocaleLowerCase("vi").includes(term) ||
+            !!record?.id.toLocaleLowerCase("vi").includes(term)
+          )
+        }),
+      }))
+      .filter((item) => !term || item.beds.length > 0)
   }, [state, search, department, room])
 
   return (
     <div>
-      <div className="mb-6">
-        <div className="flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-              Quản lý giường bệnh
-            </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Theo dõi công suất và tình trạng giường nội trú
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <SummaryChip label="Trống" count={counts.empty} tone="green" />
-            <SummaryChip label="Đang sử dụng" count={counts.occupied} tone="blue" />
-            <SummaryChip label="Bảo trì" count={counts.maintenance} tone="gray" />
-            <div className="ml-2 flex items-center gap-2 text-xs font-semibold text-slate-500">
-              <span className="relative flex size-2">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
-              </span>
-              Cập nhật trực tiếp
+      {(!hideHeader || !hideFilters) && (
+        <div className="mb-6">
+          {!hideHeader && (
+            <div className="flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
+              <div>
+                <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+                  Quản lý giường bệnh
+                </h1>
+                <p className="mt-1 text-sm text-slate-500">
+                  Theo dõi công suất và tình trạng giường nội trú
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <SummaryChip label="Trống" count={counts.empty} tone="green" />
+                <SummaryChip
+                  label="Đang sử dụng"
+                  count={counts.occupied}
+                  tone="blue"
+                />
+                <SummaryChip
+                  label="Bảo trì"
+                  count={counts.maintenance}
+                  tone="gray"
+                />
+                <div className="ml-2 flex items-center gap-2 text-xs font-semibold text-slate-500">
+                  <span className="relative flex size-2">
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+                  </span>
+                  Cập nhật trực tiếp
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
+          )}
 
-        <div className="mt-6 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:flex-row">
-          <select
-            aria-label="Lọc theo khoa"
-            value={department}
-            onChange={(event) => {
-              setDepartment(event.target.value as Department | "")
-              setRoom("")
-            }}
-            className={SELECT}
-          >
-            <option value="">Tất cả khoa</option>
-            {DEPARTMENTS.map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </select>
-          <select
-            aria-label="Lọc theo phòng"
-            value={room}
-            onChange={(event) => setRoom(event.target.value)}
-            className={SELECT}
-          >
-            <option value="">Tất cả phòng / khu</option>
-            {roomOptions.map((item) => (
-              <option key={item.name}>{item.name}</option>
-            ))}
-          </select>
-          <div className="relative flex-1 md:max-w-md">
-            <NamedIcon
-              name="search"
-              className="absolute left-3 top-2.5 size-5 text-slate-400"
-            />
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Tìm theo tên bệnh nhân hoặc mã giường"
-              className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-cyan-600 focus:bg-white focus:ring-3 focus:ring-cyan-100"
-            />
-          </div>
+          {!hideFilters && (
+            <div className="mt-6 flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm md:flex-row">
+              <select
+                aria-label="Lọc theo khoa"
+                value={department}
+                onChange={(event) => {
+                  const nextDept = event.target.value as Department | ""
+                  setDepartment(nextDept)
+                  if (
+                    room &&
+                    nextDept &&
+                    !ROOMS.some(
+                      (item) =>
+                        item.name === room && item.department === nextDept,
+                    )
+                  ) {
+                    setRoom("")
+                  }
+                }}
+                className={SELECT}
+              >
+                <option value="">Tất cả khoa</option>
+                {DEPARTMENTS.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+              <select
+                aria-label="Lọc theo phòng"
+                value={room}
+                onChange={(event) => setRoom(event.target.value)}
+                className={SELECT}
+              >
+                <option value="">Tất cả phòng / khu</option>
+                {roomOptions.map((item) => (
+                  <option key={item.name}>{item.name}</option>
+                ))}
+              </select>
+              <div className="relative flex-1 md:max-w-md">
+                <NamedIcon
+                  name="search"
+                  className="absolute left-3 top-2.5 size-5 text-slate-400"
+                />
+                <input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Tìm theo tên bệnh nhân, mã BN hoặc mã giường"
+                  className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-cyan-600 focus:bg-white focus:ring-3 focus:ring-cyan-100"
+                />
+              </div>
+            </div>
+          )}
         </div>
-      </div>
+      )}
 
       <div className="flex flex-col gap-5 xl:flex-row">
-        <WaitingList
-          collapsed={collapsed}
-          onToggle={() => setCollapsed(!collapsed)}
-          records={waiting}
-          role={role}
-          onAllocate={onAllocate}
-        />
+        {!hideWaitingSidebar && (
+          <WaitingList
+            collapsed={collapsed}
+            onToggle={() => setCollapsed(!collapsed)}
+            records={waiting}
+            role={role}
+            onAllocate={onAllocate}
+          />
+        )}
         <div className="min-w-0 flex-1 space-y-6">
           {visibleRooms.map((item) => (
             <section
@@ -194,8 +266,17 @@ export default function BedBoardPage({
                         bed={bed}
                         record={record}
                         role={role}
+                        vitalSnapshot={
+                          record ? vitalSnapshots?.[record.id] : undefined
+                        }
+                        flashing={flashingBedCode === bed.code}
                         onPickEmpty={() => onPickEmptyBed(bed)}
                         onViewRecord={() => record && onViewRecord(record)}
+                        onRecordVitals={
+                          record && onRecordVitals
+                            ? () => onRecordVitals(record)
+                            : undefined
+                        }
                         onTransfer={() => record && onTransfer(record)}
                         onMarkReady={() => onMarkReady(bed)}
                       />
@@ -211,7 +292,7 @@ export default function BedBoardPage({
           ))}
           {visibleRooms.length === 0 && (
             <div className="rounded-xl border border-dashed border-slate-300 bg-white py-16 text-center text-sm text-slate-500">
-              Không có phòng nào khớp bộ lọc.
+              Không có giường hoặc phòng nào khớp bộ lọc.
             </div>
           )}
         </div>
@@ -219,4 +300,3 @@ export default function BedBoardPage({
     </div>
   )
 }
-

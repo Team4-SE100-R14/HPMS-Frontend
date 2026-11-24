@@ -1,11 +1,11 @@
 import { useCallback, useState } from "react"
 import type { AuthUser } from "@/components/layout/TopNav"
-import WardVitalWorkspace, {
-  type WardWorkspaceStatus,
-} from "@/components/clinical/WardVitalWorkspace"
 import ClinicalExamPage from "@/components/doctor/ClinicalExamPage"
 import PatientQueue from "@/components/doctor/PatientQueue"
-import InpatientWorkspace from "@/components/inpatient/InpatientWorkspace"
+import UnifiedInpatientWorkspace, {
+  type UnifiedWorkspaceTab,
+} from "@/components/inpatient/UnifiedInpatientWorkspace"
+import type { WardWorkspaceStatus } from "@/components/inpatient/inpatientVitals"
 import PrescriptionWorkspace from "@/components/prescription/PrescriptionWorkspace"
 import { TopNav } from "@/components/layout/TopNav"
 import Button from "@/components/ui/Button"
@@ -13,17 +13,16 @@ import {
   Bed,
   Bell,
   FileText,
-  List,
   Stethoscope,
   Volume2,
 } from "@/components/ui/Icon"
 import Modal from "@/components/ui/Modal"
 
-type Workspace = "clinical" | "prescription" | "inpatient" | "beds" | "alerts"
+type Workspace = "clinical" | "prescription" | "inpatient"
 type NavigationIntent = {
   workspace: Workspace
   examOpen?: boolean
-  wardView?: "beds" | "alerts"
+  inpatientTab?: UnifiedWorkspaceTab
 }
 
 const NAV_ITEMS = [
@@ -39,18 +38,8 @@ const NAV_ITEMS = [
   },
   {
     id: "inpatient" as const,
-    label: "Nội trú",
+    label: "Nội trú & giường bệnh",
     icon: Bed,
-  },
-  {
-    id: "beds" as const,
-    label: "Bảng giường bệnh",
-    icon: Bed,
-  },
-  {
-    id: "alerts" as const,
-    label: "Danh sách cảnh báo",
-    icon: List,
   },
 ]
 
@@ -69,7 +58,7 @@ export default function PhysicianDashboardPage() {
   const [patientId, setPatientId] = useState("BN-2026-0901")
   const [workspace, setWorkspace] = useState<Workspace>("clinical")
   const [examOpen, setExamOpen] = useState(false)
-  const [wardView, setWardView] = useState<"beds" | "alerts">("beds")
+  const [inpatientTab, setInpatientTab] = useState<UnifiedWorkspaceTab>("beds")
   const [soundEnabled, setSoundEnabled] = useState(true)
   const [clinicalDirty, setClinicalDirty] = useState(false)
   const [prescriptionDirty, setPrescriptionDirty] = useState(false)
@@ -94,7 +83,7 @@ export default function PhysicianDashboardPage() {
   const applyNavigation = (intent: NavigationIntent) => {
     setWorkspace(intent.workspace)
     if (typeof intent.examOpen === "boolean") setExamOpen(intent.examOpen)
-    if (intent.wardView) setWardView(intent.wardView)
+    if (intent.inpatientTab) setInpatientTab(intent.inpatientTab)
   }
 
   const requestNavigation = (intent: NavigationIntent) => {
@@ -114,11 +103,13 @@ export default function PhysicianDashboardPage() {
     applyNavigation(intent)
   }
 
-  const openWorkspace = (next: Workspace) => {
+  const openWorkspace = (
+    next: Workspace,
+    nextInpatientTab?: UnifiedWorkspaceTab,
+  ) => {
     requestNavigation({
       workspace: next,
-      wardView:
-        next === "beds" || next === "alerts" ? next : undefined,
+      inpatientTab: nextInpatientTab,
     })
   }
 
@@ -139,14 +130,7 @@ export default function PhysicianDashboardPage() {
   const navigation = (
     <nav className="space-y-1" aria-label="Chức năng Bác sĩ">
       {NAV_ITEMS.map((item) => {
-        const active =
-          workspace === item.id ||
-          (item.id === "beds" &&
-            (workspace === "beds" || workspace === "alerts") &&
-            wardView === "beds") ||
-          (item.id === "alerts" &&
-            (workspace === "beds" || workspace === "alerts") &&
-            wardView === "alerts")
+        const active = workspace === item.id
         return (
           <Button
             key={item.id}
@@ -159,7 +143,7 @@ export default function PhysicianDashboardPage() {
           >
             <item.icon aria-hidden="true" className="h-5 w-5 shrink-0" />
             <span className="min-w-0 flex-1">{item.label}</span>
-            {item.id === "alerts" && wardStatus.unread > 0 && (
+            {item.id === "inpatient" && wardStatus.unread > 0 && (
               <span className="rounded-full bg-critical px-2 py-0.5 text-xs text-surface">
                 {wardStatus.unread}
               </span>
@@ -208,9 +192,13 @@ export default function PhysicianDashboardPage() {
               </span>
               Âm báo: {soundEnabled ? "Bật" : "Tắt"}
             </Button>
-            <span className="rounded-full border border-border-subtle bg-subsurface px-3 py-1.5 text-xs font-semibold text-text-secondary">
+            <button
+              type="button"
+              onClick={() => openWorkspace("inpatient", "alerts")}
+              className="cursor-pointer rounded-full border border-border-subtle bg-subsurface px-3 py-1.5 text-xs font-semibold text-text-secondary transition-colors hover:border-brand-primary hover:bg-brand-surface hover:text-brand-deep"
+            >
               Cảnh báo chưa xác nhận: {wardStatus.unread}
-            </span>
+            </button>
           </div>
         }
       />
@@ -234,7 +222,7 @@ export default function PhysicianDashboardPage() {
 
         <div className="min-w-0 flex-1">
           <div className="border-b border-border-subtle bg-surface p-3 lg:hidden">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div className="grid grid-cols-3 gap-2">
               {NAV_ITEMS.map((item) => {
                 const active = workspace === item.id
                 return (
@@ -246,9 +234,9 @@ export default function PhysicianDashboardPage() {
                     }`}
                     onClick={() => openWorkspace(item.id)}
                   >
-                    <item.icon aria-hidden="true" className="h-4 w-4" />
-                    {item.label}
-                    {item.id === "alerts" && wardStatus.unread > 0 && (
+                    <item.icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                    {item.id === "inpatient" && wardStatus.unread > 0 && (
                       <span className="rounded-full bg-critical px-1.5 py-0.5 text-xs text-surface">
                         {wardStatus.unread}
                       </span>
@@ -320,26 +308,11 @@ export default function PhysicianDashboardPage() {
             />
           </div>
 
-          {workspace === "inpatient" && (
-            <InpatientWorkspace user={user} />
-          )}
-
-          <div
-            className={
-              workspace === "beds" || workspace === "alerts"
-                ? "block"
-                : "hidden"
-            }
-          >
-            <WardVitalWorkspace
+          <div className={workspace === "inpatient" ? "block" : "hidden"}>
+            <UnifiedInpatientWorkspace
               user={user}
-              onLogout={onLogout}
-              embedded
-              requestedView={wardView}
-              onRequestedViewChange={(nextView) => {
-                setWardView(nextView)
-                setWorkspace(nextView)
-              }}
+              activeTab={inpatientTab}
+              onTabChange={setInpatientTab}
               soundEnabled={soundEnabled}
               onStatusChange={updateWardStatus}
             />
