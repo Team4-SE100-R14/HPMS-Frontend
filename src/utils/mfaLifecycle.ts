@@ -1,4 +1,15 @@
+import type { AuthUser } from "@/types/account";
+import { AUDIT_EVENT, AUDIT_KEY, readSecurityAudit } from "@/utils/inpatient";
+
 export const MFA_STORAGE_KEY = "hpms-mfa-lifecycle";
+export const MFA_CHANGED_EVENT = "hpms-mfa-changed";
+
+export interface StaffAccount {
+  user: AuthUser;
+  username: string;
+  employeeId: string;
+  department: string;
+}
 
 export interface MfaState {
   codes: string[];
@@ -49,10 +60,14 @@ function saveMfaState(id: string, state: MfaState) {
     MFA_STORAGE_KEY,
     JSON.stringify({ ...readMfaRegistry(), [id]: state }),
   );
+  window.dispatchEvent(new Event(MFA_CHANGED_EVENT));
 }
 
 export const normalizeRecoveryCode = (code: string) =>
   code.replace(/-/g, "").trim().toUpperCase();
+
+export const availableCodes = (state: MfaState) =>
+  state.codes.filter((code) => !state.used.includes(code)).length;
 
 async function hashRecoveryCode(value: string): Promise<string> {
   const bytes = await crypto.subtle.digest(
@@ -102,6 +117,50 @@ export async function consumeRecoveryCode(
   if (!code || state.used.includes(code)) return false;
   saveMfaState(id, { ...state, used: [...state.used, code] });
   return true;
+}
+
+export function resetMfa(
+  actor: AuthUser,
+  target: StaffAccount,
+  reason: string,
+) {
+  if (actor.role !== "admin" || actor.id === target.user.id)
+    throw new Error("Không được phép đặt lại MFA cho tài khoản này.");
+  if (reason.trim().length < 10 || reason.length > 250)
+    throw new Error("Lý do phải có từ 10 đến 250 ký tự.");
+  const previous = readMfaState(target.user.id);
+  saveMfaState(target.user.id, {
+    ...previous,
+    codes: [],
+    used: [],
+    needsSetup: true,
+    sessionEpoch: previous.sessionEpoch + 1,
+  });
+  // Never include recovery codes or TOTP secrets in the prototype audit log.
+  try {
+    const entries = readSecurityAudit();
+    localStorage.setItem(
+      AUDIT_KEY,
+      JSON.stringify(
+        [
+          {
+            id: `MFA-${crypto.randomUUID()}`,
+            time: new Date().toLocaleString("vi-VN"),
+            actor: actor.name,
+            workstation: "Máy trạm minh họa",
+            action: "Đặt lại MFA",
+            actionTone: "amber",
+            object: `${target.username} · REQ-AUTH-05 · ${reason.trim()}`,
+            result: "Thành công",
+          },
+          ...entries,
+        ].slice(0, 200),
+      ),
+    );
+    window.dispatchEvent(new Event(AUDIT_EVENT));
+  } catch {
+    /* Reset enforcement must not depend on optional audit storage. */
+  }
 }
 
 export function completeMfaSetup(id: string) {
