@@ -16,7 +16,7 @@ const FALLBACK_NURSE: AuthUser = {
   id: "NV-26-012",
   name: "ĐD. Phạm Thị Lan",
   role: "nurse",
-  department: "Khoa Nội tổng quát",
+  department: "Khoa Nội trú",
 }
 
 const NURSE_NAV_ITEMS: {
@@ -109,7 +109,7 @@ export default function NurseDashboardPage() {
               KHOA PHỤ TRÁCH
             </div>
             <div className="mt-1 text-sm font-semibold text-text-primary">
-              {user.department || "Khoa Nội tổng hợp"}
+              {user.department || "Khoa Nội trú"}
             </div>
           </div>
 

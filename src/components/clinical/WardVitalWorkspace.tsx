@@ -569,7 +569,7 @@ export default function WardVitalWorkspace({
         {!embedded && <aside className="hidden w-60 shrink-0 border-r border-border-subtle bg-surface p-4 lg:block">
           <div className="mb-5 rounded-lg bg-brand-surface p-3">
             <p className="text-xs font-semibold text-brand-deep">KHOA ĐƯỢC PHÂN CÔNG</p>
-            <p className="mt-1 text-sm font-semibold text-text-primary">Khoa Nội tổng quát</p>
+            <p className="mt-1 text-sm font-semibold text-text-primary">Khoa Nội trú</p>
           </div>
           <nav className="space-y-1">
             <Button variant="ghost" onClick={() => changeView("beds")} className={`flex w-full items-center justify-start gap-3 ${view === "beds" || view === "record" ? "bg-brand-surface text-brand-deep" : ""}`}>
@@ -581,7 +581,7 @@ export default function WardVitalWorkspace({
             </Button>
           </nav>
           <div className="mt-8 border-t border-border-subtle pt-4 text-xs leading-relaxed text-text-muted">
-            Chỉ hiển thị cảnh báo của các khoa bạn được phân công: <strong className="text-text-secondary">Khoa Nội tổng quát</strong>
+            Chỉ hiển thị cảnh báo của các khoa bạn được phân công: <strong className="text-text-secondary">Khoa Nội trú</strong>
           </div>
         </aside>}
 
@@ -691,8 +691,8 @@ function DashboardView({ beds, unread, flashingBed, isNurse, onOpen, onAlerts }:
     <div className="mb-5 flex flex-col justify-between gap-3 xl:flex-row xl:items-end">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-brand-deep">Theo dõi nội trú · Cập nhật trực tiếp</p>
-        <h1 className="mt-1 font-display text-2xl font-bold text-text-primary">Bảng giường bệnh - Khoa Nội tổng quát</h1>
-        <p className="mt-1 text-sm text-text-muted">Chỉ hiển thị cảnh báo của các khoa bạn được phân công: Khoa Nội tổng quát</p>
+        <h1 className="mt-1 font-display text-2xl font-bold text-text-primary">Bảng giường bệnh - Khoa Nội trú</h1>
+        <p className="mt-1 text-sm text-text-muted">Chỉ hiển thị cảnh báo của các khoa bạn được phân công: Khoa Nội trú</p>
       </div>
       <Button variant="ghost" onClick={onAlerts} className="flex items-center gap-2 border border-border-subtle bg-surface">
         <SmallIcon name="bell" /> Danh sách cảnh báo <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs text-white">{unread}</span>

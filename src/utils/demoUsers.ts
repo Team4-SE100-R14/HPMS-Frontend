@@ -23,7 +23,7 @@ export const DEMO_USERS: Record<string, DemoUserEntry> = {
       id: "NV-26-004",
       name: "BS. Trần Minh Khoa",
       role: "physician",
-      department: "Khoa Nội tổng quát",
+      department: "Phòng khám Ngoại trú",
     },
   },
   "mai.le": {
@@ -32,7 +32,7 @@ export const DEMO_USERS: Record<string, DemoUserEntry> = {
       id: "NV-26-012",
       name: "ĐD. Phạm Thị Lan",
       role: "nurse",
-      department: "Khoa Nội tổng quát",
+      department: "Khoa Nội trú",
     },
   },
   "tuan.cls": {
@@ -41,7 +41,7 @@ export const DEMO_USERS: Record<string, DemoUserEntry> = {
       id: "NV-26-025",
       name: "KTV. Lê Quang Minh",
       role: "paraclinical_tech",
-      department: "Xét nghiệm & CĐHA",
+      department: "Khoa Xét nghiệm",
     },
   },
   "lan.tiepdon": {
@@ -50,7 +50,7 @@ export const DEMO_USERS: Record<string, DemoUserEntry> = {
       id: "NV-26-030",
       name: "Phạm Thị Lan Anh",
       role: "receptionist",
-      department: "Khoa Khám ngoại trú",
+      department: "Phòng khám Ngoại trú",
     },
   },
   "bn-26-0001": {
@@ -107,7 +107,7 @@ export const PARACLINICAL_DEMO_USER: AuthUser = {
   id: "NV-26-025",
   name: "KTV. Lê Quang Minh",
   role: "paraclinical_tech",
-  department: "Xét nghiệm & CĐHA",
+  department: "Khoa Xét nghiệm",
 };
 
 export function resolveDemoAccount(

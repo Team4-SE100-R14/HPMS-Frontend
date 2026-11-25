@@ -48,7 +48,7 @@ export default function PhysicianDashboardPage() {
     id: "BS001",
     name: "BS. Trần Minh Khoa",
     role: "physician",
-    department: "Khoa Nội tổng quát",
+    department: "Phòng khám Ngoại trú",
   }
 
   const onLogout = () => {
@@ -210,7 +210,7 @@ export default function PhysicianDashboardPage() {
               KHOA ĐƯỢC PHÂN CÔNG
             </div>
             <div className="mt-1 text-sm font-semibold text-text-primary">
-              Khoa Nội tổng quát
+              {user.department || "Phòng khám Ngoại trú"}
             </div>
           </div>
           {navigation}

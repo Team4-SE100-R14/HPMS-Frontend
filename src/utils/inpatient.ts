@@ -1,7 +1,11 @@
 import type { AuthUser, UserRole } from "@/types/account"
+import {
+  INPATIENT_BED_DEPARTMENTS,
+  type InpatientBedDepartmentName,
+} from "@/utils/departments"
 
 export const INPATIENT_EVENT = "hpms-inpatient-changed"
-export const INPATIENT_STORAGE_KEY = "hpms-inpatient-v1"
+export const INPATIENT_STORAGE_KEY = "hpms-inpatient-v2"
 export const AUDIT_KEY = "NhatKyHeThong"
 export const AUDIT_EVENT = "hpms-security-audit"
 
@@ -33,21 +37,16 @@ export function readSecurityAudit(): SecurityAuditEntry[] {
   }
 }
 
-export type Department = "Khoa Nội tổng hợp" | "Khoa Ngoại" | "Khoa Nhi"
-export const DEPARTMENTS: Department[] = [
-  "Khoa Nội tổng hợp",
-  "Khoa Ngoại",
-  "Khoa Nhi",
-]
+export type Department = InpatientBedDepartmentName
+export const DEPARTMENTS: Department[] = [...INPATIENT_BED_DEPARTMENTS]
 
 export const DOCTORS: Record<Department, string[]> = {
-  "Khoa Nội tổng hợp": [
+  "Khoa Nội trú": [
     "BS. Trần Minh Khoa",
     "BS. Lê Minh Tuấn",
     "BS. Nguyễn Hoàng",
   ],
-  "Khoa Ngoại": ["BS. Phạm Quốc Anh"],
-  "Khoa Nhi": ["BS. Trần Mai Linh"],
+  "Khoa Cấp cứu": ["BS. Phạm Quốc Anh", "BS. Trần Mai Linh"],
 }
 
 export const ICD_OPTIONS: Array<[string, string]> = [
@@ -131,11 +130,11 @@ export type OpResult =
   | { ok: false; error: string }
 
 export const ROOMS: Room[] = [
-  { name: "Phòng 201", area: "Khu A · Nội tổng hợp", department: "Khoa Nội tổng hợp" },
-  { name: "Phòng 202", area: "Khu A · Nội tổng hợp", department: "Khoa Nội tổng hợp" },
-  { name: "Phòng 203", area: "Khu A · Nội tổng hợp", department: "Khoa Nội tổng hợp" },
-  { name: "Phòng 301", area: "Khu B · Ngoại", department: "Khoa Ngoại" },
-  { name: "Phòng 401", area: "Khu C · Nhi", department: "Khoa Nhi" },
+  { name: "Phòng 201", area: "Khu Nội trú · Tầng 2", department: "Khoa Nội trú" },
+  { name: "Phòng 202", area: "Khu Nội trú · Tầng 2", department: "Khoa Nội trú" },
+  { name: "Phòng 203", area: "Khu Nội trú · Tầng 2", department: "Khoa Nội trú" },
+  { name: "Phòng 301", area: "Khu Nội trú · Tầng 3", department: "Khoa Nội trú" },
+  { name: "Phòng CC-01", area: "Khu Cấp cứu · Tầng 1", department: "Khoa Cấp cứu" },
 ]
 
 const MAINTENANCE_LABEL = "Đang vệ sinh / bảo trì"
@@ -207,38 +206,37 @@ function bed(
   return { code, room, department, status: "empty", ...extra }
 }
 
-const NOI: Department = "Khoa Nội tổng hợp"
-const NGOAI: Department = "Khoa Ngoại"
-const NHI: Department = "Khoa Nhi"
+const NOI_TRU: Department = "Khoa Nội trú"
+const CAP_CUU: Department = "Khoa Cấp cứu"
 
 function seedState(): InpatientState {
   const maintenance = { status: "maintenance" as const, maintenance: MAINTENANCE_LABEL }
   const beds: Bed[] = [
-    bed("Phòng 201", NOI, "G-KNOI-201A"),
-    bed("Phòng 201", NOI, "G-KNOI-201B", {
+    bed("Phòng 201", NOI_TRU, "G-KNOI-201A"),
+    bed("Phòng 201", NOI_TRU, "G-KNOI-201B", {
       status: "occupied",
       recordId: "BA-26-0057",
       alert: "warning",
       alertText: "SpO2 92% - 10:42",
     }),
-    bed("Phòng 201", NOI, "G-KNOI-201C", { status: "occupied", recordId: "BA-26-0050" }),
-    bed("Phòng 201", NOI, "G-KNOI-201D", maintenance),
-    bed("Phòng 202", NOI, "G-KNOI-202A", {
+    bed("Phòng 201", NOI_TRU, "G-KNOI-201C", { status: "occupied", recordId: "BA-26-0050" }),
+    bed("Phòng 201", NOI_TRU, "G-KNOI-201D", maintenance),
+    bed("Phòng 202", NOI_TRU, "G-KNOI-202A", {
       status: "occupied",
       recordId: "BA-26-0053",
       alert: "critical",
       alertText: "SpO2 88% - 10:45",
     }),
-    bed("Phòng 202", NOI, "G-KNOI-202B"),
-    bed("Phòng 202", NOI, "G-KNOI-202C", maintenance),
-    bed("Phòng 202", NOI, "G-KNOI-202D", { status: "occupied", recordId: "BA-26-0046" }),
-    bed("Phòng 203", NOI, "G-KNOI-203A"),
-    bed("Phòng 203", NOI, "G-KNOI-203B"),
-    bed("Phòng 301", NGOAI, "G-KNGOAI-301A"),
-    bed("Phòng 301", NGOAI, "G-KNGOAI-301B"),
-    bed("Phòng 301", NGOAI, "G-KNGOAI-301C", maintenance),
-    bed("Phòng 401", NHI, "G-KNHI-401A"),
-    bed("Phòng 401", NHI, "G-KNHI-401B"),
+    bed("Phòng 202", NOI_TRU, "G-KNOI-202B"),
+    bed("Phòng 202", NOI_TRU, "G-KNOI-202C", maintenance),
+    bed("Phòng 202", NOI_TRU, "G-KNOI-202D", { status: "occupied", recordId: "BA-26-0046" }),
+    bed("Phòng 203", NOI_TRU, "G-KNOI-203A"),
+    bed("Phòng 203", NOI_TRU, "G-KNOI-203B"),
+    bed("Phòng 301", NOI_TRU, "G-KNOI-301A"),
+    bed("Phòng 301", NOI_TRU, "G-KNOI-301B"),
+    bed("Phòng 301", NOI_TRU, "G-KNOI-301C", maintenance),
+    bed("Phòng CC-01", CAP_CUU, "G-KCC-101A"),
+    bed("Phòng CC-01", CAP_CUU, "G-KCC-101B"),
   ]
 
   const treating = (
@@ -259,7 +257,7 @@ function seedState(): InpatientState {
     patientName,
     age,
     gender,
-    department: NOI,
+    department: NOI_TRU,
     doctor,
     bedCode,
     admittedAt,
@@ -267,7 +265,7 @@ function seedState(): InpatientState {
     diagnosis,
     status: "treating",
     notes,
-    bedHistory: [{ bedCode, department: NOI, from: admittedAt, to: null, reason: null }],
+    bedHistory: [{ bedCode, department: NOI_TRU, from: admittedAt, to: null, reason: null }],
   })
 
   const waiting = (
@@ -357,19 +355,19 @@ function seedState(): InpatientState {
           id: "N-0057-1",
           time: "03/10/2026 14:20",
           author: "BS. Lê Minh Tuấn",
-          text: "Nhập khoa từ phòng khám Nội. Chẩn đoán ban đầu: Viêm phổi, không đặc hiệu. Chỉ định xét nghiệm công thức máu, CRP và chụp X-quang ngực.",
+          text: "Nhập khoa từ Phòng khám Ngoại trú. Chẩn đoán ban đầu: Viêm phổi, không đặc hiệu. Chỉ định xét nghiệm công thức máu, CRP và chụp X-quang ngực.",
         },
       ],
     ),
     treating("BA-26-0050", "BN-26-0098", "Nguyễn Văn Minh", 62, "Nam", "BS. Nguyễn Hoàng", "G-KNOI-201C", "02/10/2026 08:05", "I10", "Tăng huyết áp vô căn"),
     treating("BA-26-0053", "BN-26-0129", "Phạm Quốc Bảo", 47, "Nam", "BS. Lê Minh Tuấn", "G-KNOI-202A", "03/10/2026 09:10", "J18.9", "Viêm phổi, không đặc hiệu"),
     treating("BA-26-0046", "BN-26-0113", "Lê Thị Thanh Nga", 71, "Nữ", "BS. Nguyễn Hoàng", "G-KNOI-202D", "01/10/2026 16:35", "E11.9", "Đái tháo đường típ 2"),
-    waiting("BA-26-0054", "BN-26-0171", "Đỗ Mạnh Hùng", 58, "Nam", NOI, "BS. Lê Minh Tuấn", "04/10/2026 10:32", "Đau ngực, theo dõi hội chứng vành cấp"),
-    waiting("BA-26-0051", "BN-26-0165", "Vũ Thị Thu Hà", 44, "Nữ", NOI, "BS. Nguyễn Hoàng", "04/10/2026 09:18", "Tăng huyết áp vô căn"),
-    waiting("BA-26-0049", "BN-26-0158", "Hoàng Đức Long", 36, "Nam", NGOAI, "BS. Phạm Quốc Anh", "04/10/2026 08:45", "Viêm ruột thừa cấp"),
-    discharged("BA-26-0038", "BN-26-0087", "Ngô Thị Lan", 52, "Nữ", NGOAI, "BS. Phạm Quốc Anh", "G-KNGOAI-301A", "28/09/2026 08:10", "02/10/2026 09:30", "Sỏi túi mật", "Khỏi"),
-    discharged("BA-26-0041", "BN-26-0092", "Đinh Văn Hải", 66, "Nam", NOI, "BS. Lê Minh Tuấn", "G-KNOI-203A", "29/09/2026 11:00", "03/10/2026 10:15", "Viêm phổi, không đặc hiệu", "Đỡ / Giảm"),
-    discharged("BA-26-0044", "BN-26-0101", "Bé Nguyễn Gia Bảo", 6, "Nam", NHI, "BS. Trần Mai Linh", "G-KNHI-401A", "30/09/2026 15:40", "03/10/2026 08:50", "Viêm phổi, không đặc hiệu", "Khỏi"),
+    waiting("BA-26-0054", "BN-26-0171", "Đỗ Mạnh Hùng", 58, "Nam", NOI_TRU, "BS. Lê Minh Tuấn", "04/10/2026 10:32", "Đau ngực, theo dõi hội chứng vành cấp"),
+    waiting("BA-26-0051", "BN-26-0165", "Vũ Thị Thu Hà", 44, "Nữ", NOI_TRU, "BS. Nguyễn Hoàng", "04/10/2026 09:18", "Tăng huyết áp vô căn"),
+    waiting("BA-26-0049", "BN-26-0158", "Hoàng Đức Long", 36, "Nam", CAP_CUU, "BS. Phạm Quốc Anh", "04/10/2026 08:45", "Viêm ruột thừa cấp"),
+    discharged("BA-26-0038", "BN-26-0087", "Ngô Thị Lan", 52, "Nữ", NOI_TRU, "BS. Trần Minh Khoa", "G-KNOI-301A", "28/09/2026 08:10", "02/10/2026 09:30", "Sỏi túi mật", "Khỏi"),
+    discharged("BA-26-0041", "BN-26-0092", "Đinh Văn Hải", 66, "Nam", NOI_TRU, "BS. Lê Minh Tuấn", "G-KNOI-203A", "29/09/2026 11:00", "03/10/2026 10:15", "Viêm phổi, không đặc hiệu", "Đỡ / Giảm"),
+    discharged("BA-26-0044", "BN-26-0101", "Bé Nguyễn Gia Bảo", 6, "Nam", CAP_CUU, "BS. Trần Mai Linh", "G-KCC-101A", "30/09/2026 15:40", "03/10/2026 08:50", "Viêm phổi, không đặc hiệu", "Khỏi"),
   ]
 
   return { beds, records }

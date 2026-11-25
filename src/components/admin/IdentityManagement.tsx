@@ -36,6 +36,22 @@ import type {
   HospitalRole,
   AuthUser,
 } from "@/types/account";
+import {
+  DEPARTMENT_NAMES,
+  DOCTOR_DEPARTMENTS,
+  INPATIENT_BED_DEPARTMENTS,
+  PARACLINICAL_DEPARTMENTS,
+} from "@/utils/departments";
+
+const ADMIN_SCOPE_LABEL = "Quản trị hệ thống";
+
+function clinicsForRole(role: HospitalRole): readonly string[] {
+  if (role === "physician") return DOCTOR_DEPARTMENTS;
+  if (role === "nurse") return INPATIENT_BED_DEPARTMENTS;
+  if (role === "paraclinical_tech") return PARACLINICAL_DEPARTMENTS;
+  if (role === "receptionist") return ["Phòng khám Ngoại trú", "Khoa Cấp cứu"];
+  return [ADMIN_SCOPE_LABEL, ...DEPARTMENT_NAMES];
+}
 
 const DEFAULT_ACCOUNTS: HospitalAccount[] = [
   {
@@ -46,7 +62,7 @@ const DEFAULT_ACCOUNTS: HospitalAccount[] = [
     phone: "0903 111 222",
     role: "admin",
     roleTitle: "Giám đốc Điều hành & KHTH",
-    clinic: "Ban Giám đốc & Điều hành viện",
+    clinic: ADMIN_SCOPE_LABEL,
     facility: "Bệnh viện Đa khoa Trung tâm",
     permissions: [
       "Toàn quyền quản trị hệ thống",
@@ -67,8 +83,8 @@ const DEFAULT_ACCOUNTS: HospitalAccount[] = [
     email: "khoa.tran@hpms.med.vn",
     phone: "0912 345 678",
     role: "physician",
-    roleTitle: "Bác sĩ CK1 Nội tổng quát",
-    clinic: "Phòng Nội Tổng hợp 1",
+    roleTitle: "Bác sĩ Khám ngoại trú",
+    clinic: "Phòng khám Ngoại trú",
     facility: "Bệnh viện Đa khoa Trung tâm",
     permissions: [
       "Kê đơn thuốc điện tử",
@@ -88,18 +104,18 @@ const DEFAULT_ACCOUNTS: HospitalAccount[] = [
     email: "thanh.vu@hpms.med.vn",
     phone: "0913 888 999",
     role: "physician",
-    roleTitle: "Bác sĩ Ngoại khoa",
-    clinic: "Phòng Ngoại Tổng quát",
+    roleTitle: "Bác sĩ Điều trị Nội trú",
+    clinic: "Khoa Nội trú",
     facility: "Bệnh viện Đa khoa Trung tâm",
     permissions: [
       "Kê đơn thuốc điện tử",
-      "Chỉ định CLS & Phẫu thuật",
-      "Ký số bệnh án ngoại trú",
+      "Chỉ định CLS & Nhập viện",
+      "Ký số bệnh án nội trú",
     ],
     status: "Đang hoạt động",
     mfaEnabled: true,
     lastLogin: "Hôm nay 07:45",
-    workstation: "WS-EXAM-02",
+    workstation: "WS-WARD-02",
   },
   {
     id: "NV-26-009",
@@ -108,18 +124,18 @@ const DEFAULT_ACCOUNTS: HospitalAccount[] = [
     email: "huong.le@hpms.med.vn",
     phone: "0988 222 333",
     role: "physician",
-    roleTitle: "Bác sĩ Nhi khoa",
-    clinic: "Phòng khám Nhi 01",
-    facility: "Phòng khám Vệ tinh Cơ sở 2",
+    roleTitle: "Bác sĩ Khám ngoại trú",
+    clinic: "Phòng khám Ngoại trú",
+    facility: "Bệnh viện Đa khoa Trung tâm",
     permissions: [
       "Kê đơn thuốc điện tử",
-      "Chỉ định CLS nhi khoa",
+      "Chỉ định xét nghiệm & CĐHA",
       "Ký số bệnh án",
     ],
     status: "Đang hoạt động",
     mfaEnabled: true,
     lastLogin: "Hôm qua 16:20",
-    workstation: "WS-CLINIC-01",
+    workstation: "WS-EXAM-02",
   },
   {
     id: "NV-26-011",
@@ -128,18 +144,18 @@ const DEFAULT_ACCOUNTS: HospitalAccount[] = [
     email: "anh.pham@hpms.med.vn",
     phone: "0977 444 555",
     role: "physician",
-    roleTitle: "Bác sĩ Tim mạch",
-    clinic: "Phòng Tim mạch 1",
+    roleTitle: "Bác sĩ Cấp cứu",
+    clinic: "Khoa Cấp cứu",
     facility: "Bệnh viện Đa khoa Trung tâm",
     permissions: [
       "Kê đơn thuốc điện tử",
       "Chỉ định xét nghiệm & CĐHA",
-      "Đọc kết quả điện tâm đồ & siêu âm",
+      "Xử trí cấp cứu & Hội chẩn",
     ],
     status: "Đang hoạt động",
     mfaEnabled: true,
     lastLogin: "29/10/2026 14:10",
-    workstation: "WS-EXAM-03",
+    workstation: "WS-ER-02",
   },
   {
     id: "NV-26-012",
@@ -149,7 +165,7 @@ const DEFAULT_ACCOUNTS: HospitalAccount[] = [
     phone: "0908 654 321",
     role: "nurse",
     roleTitle: "Điều dưỡng trưởng khoa",
-    clinic: "Khoa Nội tổng quát",
+    clinic: "Khoa Nội trú",
     facility: "Bệnh viện Đa khoa Trung tâm",
     permissions: [
       "Ghi nhận chỉ số sinh hiệu",
@@ -169,11 +185,11 @@ const DEFAULT_ACCOUNTS: HospitalAccount[] = [
     phone: "0909 555 666",
     role: "nurse",
     roleTitle: "Điều dưỡng Cấp cứu",
-    clinic: "Khoa Cấp cứu & Triage",
+    clinic: "Khoa Cấp cứu",
     facility: "Bệnh viện Đa khoa Trung tâm",
     permissions: [
       "Ghi nhận chỉ số sinh hiệu khẩn",
-      "Phân loại cấp cứu 5 mức độ",
+      "Phân loại cấp cứu",
       "Kích hoạt báo động đỏ Code Red",
     ],
     status: "Đang hoạt động",
@@ -189,7 +205,7 @@ const DEFAULT_ACCOUNTS: HospitalAccount[] = [
     phone: "0933 777 888",
     role: "paraclinical_tech",
     roleTitle: "Kỹ thuật viên trưởng Xét nghiệm",
-    clinic: "Phòng Xét nghiệm Máu 01",
+    clinic: "Khoa Xét nghiệm",
     facility: "Bệnh viện Đa khoa Trung tâm",
     permissions: [
       "Tiếp nhận mẫu bệnh phẩm",
@@ -209,7 +225,7 @@ const DEFAULT_ACCOUNTS: HospitalAccount[] = [
     phone: "0934 999 111",
     role: "paraclinical_tech",
     roleTitle: "Kỹ thuật viên Chẩn đoán hình ảnh",
-    clinic: "Phòng Chẩn đoán hình ảnh 01",
+    clinic: "Khoa Chẩn đoán hình ảnh",
     facility: "Bệnh viện Đa khoa Trung tâm",
     permissions: [
       "Chụp X-quang, CT Scanner",
@@ -228,8 +244,8 @@ const DEFAULT_ACCOUNTS: HospitalAccount[] = [
     email: "lananh.pham@hpms.med.vn",
     phone: "0945 123 789",
     role: "receptionist",
-    roleTitle: "Nhân viên Tiếp đón & BHYT",
-    clinic: "Quầy Tiếp đón Ngoại trú 01",
+    roleTitle: "Nhân viên Tiếp đón Ngoại trú",
+    clinic: "Phòng khám Ngoại trú",
     facility: "Bệnh viện Đa khoa Trung tâm",
     permissions: [
       "Tiếp đón và phân luồng phòng khám",
@@ -250,7 +266,7 @@ const DEFAULT_ACCOUNTS: HospitalAccount[] = [
     phone: "0946 234 890",
     role: "receptionist",
     roleTitle: "Nhân viên Tiếp đón Cấp cứu",
-    clinic: "Quầy Tiếp đón Cấp cứu",
+    clinic: "Khoa Cấp cứu",
     facility: "Bệnh viện Đa khoa Trung tâm",
     permissions: [
       "Tiếp nhận bệnh nhân cấp cứu",
@@ -270,7 +286,7 @@ const DEFAULT_ACCOUNTS: HospitalAccount[] = [
     phone: "0901 888 777",
     role: "admin",
     roleTitle: "Quản trị viên An ninh & Cơ sở",
-    clinic: "Ban Giám đốc & Điều hành viện",
+    clinic: ADMIN_SCOPE_LABEL,
     facility: "Bệnh viện Đa khoa Trung tâm",
     permissions: [
       "Khóa và mở khóa tài khoản nhân sự",
@@ -289,18 +305,18 @@ const DEFAULT_ACCOUNTS: HospitalAccount[] = [
     email: "anh.le@hpms.med.vn",
     phone: "0902 333 444",
     role: "admin",
-    roleTitle: "Quản trị viên Cơ sở vệ tinh",
-    clinic: "Phòng khám Vệ tinh Cơ sở 2",
-    facility: "Phòng khám Vệ tinh Cơ sở 2",
+    roleTitle: "Quản trị viên Vận hành",
+    clinic: ADMIN_SCOPE_LABEL,
+    facility: "Bệnh viện Đa khoa Trung tâm",
     permissions: [
-      "Quản trị tài khoản phòng khám cơ sở 2",
+      "Quản trị tài khoản bệnh viện & phòng khám",
       "Điều phối lịch trực bác sĩ phòng khám",
-      "Xem báo cáo thống kê phòng khám",
+      "Xem báo cáo thống kê bệnh viện",
     ],
     status: "Đang hoạt động",
     mfaEnabled: true,
     lastLogin: "28/10/2026 15:40",
-    workstation: "WS-CLINIC-ADM",
+    workstation: "WS-ADMIN-04",
   },
   {
     id: "ADM-004",
@@ -310,7 +326,7 @@ const DEFAULT_ACCOUNTS: HospitalAccount[] = [
     phone: "0903 666 555",
     role: "admin",
     roleTitle: "Quản trị viên Kỹ thuật (Đã nghỉ)",
-    clinic: "Phòng Quản trị CNTT",
+    clinic: ADMIN_SCOPE_LABEL,
     facility: "Bệnh viện Đa khoa Trung tâm",
     permissions: ["Quyền hạn đã bị thu hồi"],
     status: "Đã khóa",
@@ -336,7 +352,7 @@ const ROLE_CONFIG: Record<
     color: "blue",
     badgeClass: "border-blue-200 bg-blue-50 text-blue-700",
     icon: Stethoscope,
-    defaultClinic: "Phòng Nội Tổng hợp 1",
+    defaultClinic: "Phòng khám Ngoại trú",
     defaultPermissions: [
       "Kê đơn thuốc điện tử",
       "Chỉ định xét nghiệm & CĐHA",
@@ -348,7 +364,7 @@ const ROLE_CONFIG: Record<
     color: "emerald",
     badgeClass: "border-emerald-200 bg-emerald-50 text-emerald-700",
     icon: HeartPulse,
-    defaultClinic: "Khoa Nội tổng quát",
+    defaultClinic: "Khoa Nội trú",
     defaultPermissions: [
       "Ghi nhận chỉ số sinh hiệu",
       "Ghi diễn biến bệnh án nội trú",
@@ -360,7 +376,7 @@ const ROLE_CONFIG: Record<
     color: "purple",
     badgeClass: "border-purple-200 bg-purple-50 text-purple-700",
     icon: FlaskConical,
-    defaultClinic: "Phòng Xét nghiệm Máu 01",
+    defaultClinic: "Khoa Xét nghiệm",
     defaultPermissions: [
       "Tiếp nhận mẫu bệnh phẩm",
       "Nhập trị số định lượng thiết bị labo",
@@ -372,7 +388,7 @@ const ROLE_CONFIG: Record<
     color: "amber",
     badgeClass: "border-amber-200 bg-amber-50 text-amber-700",
     icon: ClipboardList,
-    defaultClinic: "Quầy Tiếp đón Ngoại trú 01",
+    defaultClinic: "Phòng khám Ngoại trú",
     defaultPermissions: [
       "Tiếp đón và phân luồng phòng khám",
       "Đăng ký thông tin bệnh nhân mới",
@@ -384,7 +400,7 @@ const ROLE_CONFIG: Record<
     color: "slate",
     badgeClass: "border-slate-300 bg-slate-100 text-slate-700",
     icon: Shield,
-    defaultClinic: "Ban Giám đốc & Điều hành viện",
+    defaultClinic: ADMIN_SCOPE_LABEL,
     defaultPermissions: [
       "Toàn quyền quản trị hệ thống",
       "Quản lý tài khoản bệnh viện & phòng khám",
@@ -393,26 +409,9 @@ const ROLE_CONFIG: Record<
   },
 };
 
-const CLINICS_LIST = [
-  "Phòng Nội Tổng hợp 1",
-  "Phòng Nội Tổng hợp 2",
-  "Phòng Ngoại Tổng quát",
-  "Phòng Tim mạch 1",
-  "Phòng khám Nhi 01",
-  "Khoa Cấp cứu & Triage",
-  "Khoa Nội tổng quát",
-  "Phòng Xét nghiệm Máu 01",
-  "Phòng Chẩn đoán hình ảnh 01",
-  "Quầy Tiếp đón Ngoại trú 01",
-  "Quầy Tiếp đón Cấp cứu",
-  "Phòng khám Vệ tinh Cơ sở 2",
-  "Ban Giám đốc & Điều hành viện",
-];
+const CLINICS_LIST = [...DEPARTMENT_NAMES, ADMIN_SCOPE_LABEL];
 
-const FACILITIES_LIST = [
-  "Bệnh viện Đa khoa Trung tâm",
-  "Phòng khám Vệ tinh Cơ sở 2",
-];
+const FACILITIES_LIST = ["Bệnh viện Đa khoa Trung tâm"];
 
 function FieldLabel({
   children,
@@ -619,7 +618,7 @@ function CreateAccountModal({
               onChange={(e) => setClinic(e.target.value)}
               className="w-full rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs font-medium text-text-primary focus:border-brand-primary focus:outline-none"
             >
-              {CLINICS_LIST.map((cl) => (
+              {clinicsForRole(role).map((cl) => (
                 <option key={cl} value={cl}>
                   {cl}
                 </option>
@@ -730,13 +729,13 @@ function PermissionsModal({
 
       <div className="max-h-[65vh] space-y-4 overflow-y-auto p-6">
         <div>
-          <FieldLabel required>Phòng khám / Khoa được phân công</FieldLabel>
+          <FieldLabel required>Khoa được phân công</FieldLabel>
           <select
             value={clinic}
             onChange={(e) => setClinic(e.target.value)}
             className="w-full rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs font-semibold text-text-primary focus:border-brand-primary focus:outline-none"
           >
-            {CLINICS_LIST.map((cl) => (
+            {clinicsForRole(account.role).map((cl) => (
               <option key={cl} value={cl}>
                 {cl}
               </option>

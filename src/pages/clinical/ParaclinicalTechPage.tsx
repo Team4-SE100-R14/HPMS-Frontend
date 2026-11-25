@@ -57,7 +57,7 @@ export function ParaclinicalTechPage({
     });
 
   const [page, setPage] = useState<"queue" | "result">("queue");
-  const [room, setRoom] = useState("Phòng Xét Nghiệm Máu 01");
+  const [room, setRoom] = useState("Khoa Xét nghiệm");
   const [status, setStatus] = useState<"all" | ClinicalOrderStatus>("pending");
   const [allOrders, setAllOrders] =
     useState<ClinicalOrder[]>(readClinicalOrders);
@@ -615,16 +615,15 @@ export function ParaclinicalTechPage({
           <div className="grid gap-4 border-b border-border-subtle bg-subsurface/60 p-5 md:grid-cols-2">
             <label className="block">
               <span className="label-ui mb-2 block text-text-secondary">
-                Phòng làm việc
+                Khoa cận lâm sàng
               </span>
               <select
                 value={room}
                 onChange={(event) => setRoom(event.target.value)}
                 className="body-clinical w-full rounded-lg border border-border-strong bg-surface px-3.5 py-2.5 text-text-primary focus:border-brand-primary focus:outline-none focus:ring-3 focus:ring-brand-primary/20"
               >
-                <option>Phòng Xét Nghiệm Máu 01</option>
-                <option>Phòng Xét Nghiệm Máu 02</option>
-                <option>Phòng Chẩn đoán hình ảnh 01</option>
+                <option>Khoa Xét nghiệm</option>
+                <option>Khoa Chẩn đoán hình ảnh</option>
               </select>
             </label>
             <label className="block">
