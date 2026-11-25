@@ -25,9 +25,8 @@ import {
 } from "./ReportParts"
 
 const DEPT_COLOR: Record<Department, string> = {
-  "Khoa Nội tổng hợp": "bg-blue-500",
-  "Khoa Ngoại": "bg-emerald-500",
-  "Khoa Nhi": "bg-amber-400",
+  "Khoa Nội trú": "bg-blue-500",
+  "Khoa Cấp cứu": "bg-amber-400",
 }
 
 const percent = (part: number, total: number) =>
@@ -150,7 +149,13 @@ export default function BedCapacityReport({
                 ))}
               </select>
             </div>
-            <Button variant="report" onClick={() => setApplied(department)}>
+            <Button
+              variant="report"
+              onClick={() => {
+                setApplied(department)
+                setStayPage(1)
+              }}
+            >
               Tạo báo cáo
             </Button>
           </div>
@@ -248,7 +253,10 @@ export default function BedCapacityReport({
               totalItems={data.stays.length}
               pageSize={stayPageSize}
               onPageChange={setStayPage}
-              onPageSizeChange={setStayPageSize}
+              onPageSizeChange={(size) => {
+                setStayPageSize(size)
+                setStayPage(1)
+              }}
               pageSizeOptions={[5, 10, 20]}
               itemLabel="lượt sử dụng"
             />
