@@ -76,6 +76,7 @@ export interface UnifiedInpatientWorkspaceProps {
   initialTab?: UnifiedWorkspaceTab
   activeTab?: UnifiedWorkspaceTab
   onTabChange?: (tab: UnifiedWorkspaceTab) => void
+  resetDetailNonce?: number
   soundEnabled?: boolean
   onStatusChange?: (status: WardWorkspaceStatus) => void
 }
@@ -112,6 +113,7 @@ export default function UnifiedInpatientWorkspace({
   initialTab = "beds",
   activeTab: controlledTab,
   onTabChange,
+  resetDetailNonce = 0,
   soundEnabled = true,
   onStatusChange,
 }: UnifiedInpatientWorkspaceProps) {
@@ -135,6 +137,19 @@ export default function UnifiedInpatientWorkspace({
   const [detailRecordId, setDetailRecordId] = useState<string | null>(null)
   const [detailTab, setDetailTab] =
     useState<RecordDetailTab>("Diễn biến bệnh")
+  const [lastControlledTab, setLastControlledTab] = useState<
+    UnifiedWorkspaceTab | undefined
+  >(controlledTab)
+  const [lastResetDetailNonce, setLastResetDetailNonce] =
+    useState(resetDetailNonce)
+  if (
+    lastControlledTab !== controlledTab ||
+    lastResetDetailNonce !== resetDetailNonce
+  ) {
+    setLastControlledTab(controlledTab)
+    setLastResetDetailNonce(resetDetailNonce)
+    setDetailRecordId(null)
+  }
 
   // Dialog state
   const [dialog, setDialog] = useState<Dialog | null>(null)
