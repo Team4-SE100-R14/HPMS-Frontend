@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import TopNav, { type AuthUser } from "@/components/layout/TopNav";
 import { Button } from "@/components/ui/Button";
-import { Check, FileText, FlaskConical, Upload } from "@/components/ui/Icon";
+import { Check, FileText, FlaskConical, Upload, Zap } from "@/components/ui/Icon";
 import { Pagination } from "@/components/ui/Pagination";
 import { TextArea } from "@/components/ui/TextArea";
 import { TextInput } from "@/components/ui/TextInput";
@@ -14,9 +14,14 @@ import {
   completeClinicalSubService,
   readClinicalOrders,
   saveClinicalSubServiceDraft,
+  type ClinicalLabMetric,
   type ClinicalOrder,
   type ClinicalOrderStatus,
 } from "@/utils/clinicalWorkflow";
+import {
+  evaluateMetricFlag,
+  getMetricTemplatesForService,
+} from "@/utils/paraclinicalCatalog";
 import { PARACLINICAL_DEMO_USER } from "@/utils/demoUsers";
 import { clearDemoSession, readDemoSession } from "@/utils/session";
 
@@ -24,34 +29,6 @@ export interface ParaclinicalTechPageProps {
   user?: AuthUser;
   onLogout?: () => void;
 }
-
-const RESULT_ROWS = [
-  {
-    key: "rbc",
-    label: "Hồng cầu (RBC)",
-    value: "4.5",
-    unit: "T/L",
-    range: "4.0 - 5.8",
-  },
-  {
-    key: "wbc",
-    label: "Bạch cầu (WBC)",
-    value: "8.2",
-    unit: "G/L",
-    range: "4.0 - 10.0",
-  },
-  {
-    key: "hgb",
-    label: "Huyết sắc tố (HGB)",
-    value: "145",
-    unit: "g/L",
-    range: "130 - 170",
-  },
-];
-
-const DEFAULT_METRICS = Object.fromEntries(
-  RESULT_ROWS.map((row) => [row.key, row.value]),
-);
 
 const DEFAULT_ATTACHMENT = "KetQua_Mau_NguyenVanA.pdf";
 
@@ -132,9 +109,32 @@ export function ParaclinicalTechPage({
     (order) => order.status !== "completed",
   ).length;
 
+  const metricTemplates = useMemo(
+    () =>
+      getMetricTemplatesForService(
+        selectedService?.serviceCode,
+        selectedService?.name,
+      ),
+    [selectedService],
+  );
+
+  const defaultMetricsForService = useMemo(() => {
+    const savedMap = selectedService?.metrics
+      ? Object.fromEntries(
+          selectedService.metrics.map((metric) => [metric.key, metric.value]),
+        )
+      : {};
+    return Object.fromEntries(
+      metricTemplates.map((row) => [
+        row.key,
+        savedMap[row.key] ?? row.defaultValue,
+      ]),
+    );
+  }, [metricTemplates, selectedService]);
+
   const activeMetrics =
     (selectedService && resultsByService[selectedService.id]) ||
-    DEFAULT_METRICS;
+    defaultMetricsForService;
 
   const displayedAttachmentName =
     (selectedOrder && attachmentByOrder[selectedOrder.id]) ||
@@ -249,6 +249,22 @@ export function ParaclinicalTechPage({
                   value={selectedOrder.preliminaryDiagnosis}
                 />
               </div>
+              {(selectedOrder.priority === "urgent" ||
+                selectedOrder.clinicalNote) && (
+                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-warning/30 bg-warning-bg px-4 py-3 text-xs text-warning">
+                  {selectedOrder.priority === "urgent" && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-critical px-2.5 py-0.5 font-bold text-surface">
+                      <Zap aria-hidden="true" strokeWidth={2} className="h-3 w-3" />
+                      Ưu tiên Khẩn (STAT)
+                    </span>
+                  )}
+                  {selectedOrder.clinicalNote && (
+                    <span className="font-medium text-text-primary">
+                      Chỉ dẫn từ bác sĩ: {selectedOrder.clinicalNote}
+                    </span>
+                  )}
+                </div>
+              )}
               <div className="overflow-hidden rounded-xl border border-border-subtle">
                 <div className="heading-card border-b border-border-subtle bg-subsurface px-4 py-3 text-text-primary">
                   Dịch vụ trong phiếu cha
@@ -268,7 +284,10 @@ export function ParaclinicalTechPage({
                             {service.name}
                           </div>
                           <div className="mono-xs mt-0.5 text-text-muted">
-                            {service.id}
+                            {service.serviceCode
+                              ? `${service.serviceCode} · ${service.id}`
+                              : service.id}
+                            {service.subGroup ? ` · ${service.subGroup}` : ""}
                           </div>
                         </div>
                       </div>
@@ -305,64 +324,92 @@ export function ParaclinicalTechPage({
               title="Kết quả chi tiết"
               description="Nhập trị số định lượng theo kết quả từ thiết bị xét nghiệm."
             >
-              {selectedService.category === "laboratory" && (
-                <div className="overflow-hidden rounded-xl border border-border-subtle">
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[640px] text-left text-sm">
-                      <thead className="caption-meta border-b border-border-strong bg-subsurface font-semibold uppercase tracking-wide text-text-secondary">
-                        <tr>
-                          {[
-                            "Chỉ số",
-                            "Kết quả",
-                            "Đơn vị",
-                            "Khoảng tham chiếu",
-                          ].map((heading) => (
-                            <th key={heading} className="px-4 py-3">
-                              {heading}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {RESULT_ROWS.map((row) => (
-                          <tr
-                            key={row.key}
-                            className="border-t border-border-subtle"
-                          >
-                            <td className="px-4 py-4 font-semibold text-text-primary">
-                              {row.label}
-                            </td>
-                            <td className="px-4 py-4">
-                              <TextInput
-                                className="w-32 font-mono"
-                                disabled={serviceCompleted}
-                                value={activeMetrics[row.key] ?? row.value}
-                                aria-label={`Kết quả ${row.label}`}
-                                onChange={(event) =>
-                                  setResultsByService((current) => ({
-                                    ...current,
-                                    [selectedService.id]: {
-                                      ...(current[selectedService.id] ||
-                                        DEFAULT_METRICS),
-                                      [row.key]: event.target.value,
-                                    },
-                                  }))
-                                }
-                              />
-                            </td>
-                            <td className="mono-data px-4 py-4 text-text-secondary">
-                              {row.unit}
-                            </td>
-                            <td className="mono-data px-4 py-4 text-text-secondary">
-                              {row.range}
-                            </td>
+              {selectedService.category === "laboratory" &&
+                metricTemplates.length > 0 && (
+                  <div className="overflow-hidden rounded-xl border border-border-subtle">
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[680px] text-left text-sm">
+                        <thead className="caption-meta border-b border-border-strong bg-subsurface font-semibold uppercase tracking-wide text-text-secondary">
+                          <tr>
+                            {[
+                              "Chỉ số",
+                              "Kết quả",
+                              "Đơn vị",
+                              "Khoảng tham chiếu",
+                              "Đánh giá tự động",
+                            ].map((heading) => (
+                              <th key={heading} className="px-4 py-3">
+                                {heading}
+                              </th>
+                            ))}
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {metricTemplates.map((row) => {
+                            const currentVal =
+                              activeMetrics[row.key] ?? row.defaultValue;
+                            const flag = evaluateMetricFlag(
+                              currentVal,
+                              row.min,
+                              row.max,
+                            );
+                            return (
+                              <tr
+                                key={row.key}
+                                className="border-t border-border-subtle"
+                              >
+                                <td className="px-4 py-4 font-semibold text-text-primary">
+                                  {row.label}
+                                </td>
+                                <td className="px-4 py-4">
+                                  <TextInput
+                                    className="w-32 font-mono"
+                                    disabled={serviceCompleted}
+                                    value={currentVal}
+                                    aria-label={`Kết quả ${row.label}`}
+                                    onChange={(event) =>
+                                      setResultsByService((current) => ({
+                                        ...current,
+                                        [selectedService.id]: {
+                                          ...(current[selectedService.id] ||
+                                            defaultMetricsForService),
+                                          [row.key]: event.target.value,
+                                        },
+                                      }))
+                                    }
+                                  />
+                                </td>
+                                <td className="mono-data px-4 py-4 text-text-secondary">
+                                  {row.unit || "—"}
+                                </td>
+                                <td className="mono-data px-4 py-4 text-text-secondary">
+                                  {row.range}
+                                </td>
+                                <td className="px-4 py-4">
+                                  <span
+                                    className={`caption-meta inline-flex rounded-full px-2.5 py-0.5 font-semibold ${
+                                      flag === "high"
+                                        ? "bg-critical-bg text-critical"
+                                        : flag === "low"
+                                          ? "bg-warning-bg text-warning"
+                                          : "bg-normal-bg text-normal"
+                                    }`}
+                                  >
+                                    {flag === "high"
+                                      ? "Cao ↑"
+                                      : flag === "low"
+                                        ? "Thấp ↓"
+                                        : "Bình thường"}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
               <TextArea
                 label={
@@ -468,11 +515,28 @@ export function ParaclinicalTechPage({
               variant="success"
               disabled={serviceCompleted}
               onClick={() => {
+                const computedMetrics: ClinicalLabMetric[] | undefined =
+                  selectedService.category === "laboratory" &&
+                  metricTemplates.length > 0
+                    ? metricTemplates.map((row) => {
+                        const val = activeMetrics[row.key] ?? row.defaultValue;
+                        return {
+                          key: row.key,
+                          label: row.label,
+                          value: val,
+                          unit: row.unit,
+                          range: row.range,
+                          flag: evaluateMetricFlag(val, row.min, row.max),
+                        };
+                      })
+                    : undefined;
                 const updated = completeClinicalSubService({
                   orderId: selectedOrder.id,
                   serviceId: selectedService.id,
                   resultSummary: conclusion,
                   attachment: displayedAttachmentName,
+                  metrics: computedMetrics,
+                  technicianName: effectiveUser.name,
                 });
                 setAllOrders(readClinicalOrders());
                 const nextService = updated?.services.find(
@@ -617,7 +681,15 @@ export function ParaclinicalTechPage({
                       className="border-t border-border-subtle transition-colors hover:bg-canvas"
                     >
                       <td className="mono-data whitespace-nowrap px-4 py-4 font-semibold text-brand-deep">
-                        {order.id}
+                        <div className="flex items-center gap-2">
+                          <span>{order.id}</span>
+                          {order.priority === "urgent" && (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-critical-bg px-2 py-0.5 text-[11px] font-bold text-critical">
+                              <Zap aria-hidden="true" strokeWidth={2} className="h-3 w-3" />
+                              STAT
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="whitespace-nowrap px-4 py-4 font-semibold text-text-primary">
                         {order.patient}

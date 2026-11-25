@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { AuthUser } from "@/components/layout/TopNav"
 import {
+  acknowledgeClinicalOrder,
   addEncounterAddendum,
+  addHistoricalEncounterAddendum,
   CLINICAL_WORKFLOW_EVENT,
   createClinicalOrders,
   getClinicalPatient,
@@ -10,17 +12,21 @@ import {
   readEncounter,
   saveEncounterDraft,
   type ClinicalOrder,
+  type HistoricalEncounter,
 } from "@/utils/clinicalWorkflow"
 import useInpatient from "@/hooks/useInpatient"
 import { activeRecordFor, canAdmit } from "@/utils/inpatient"
 import AdmissionModal from "../inpatient/AdmissionModal"
 import Button from "@/components/ui/Button"
 import Tooltip from "@/components/ui/Tooltip"
-import { AlertTriangle, Check, Lock, Plus, Search } from "@/components/ui/Icon"
+import { Check, Clock, FileCheck, Lock, Plus, Search, Zap } from "@/components/ui/Icon"
 import { TextArea, TextInput } from "@/components/ui/TextInput"
 import ClinicalOrderModal from "./ClinicalOrderModal"
+import ClinicalOrderResultModal from "./ClinicalOrderResultModal"
 import DoctorEncounterHeader from "./DoctorEncounterHeader"
+import HistoricalEncounterDrawer from "./HistoricalEncounterDrawer"
 import MedicalRecordAddendumModal from "./MedicalRecordAddendumModal"
+import PatientHealthRecordPanel from "./PatientHealthRecordPanel"
 
 export default function ClinicalExamPage({
   user,
@@ -53,7 +59,15 @@ export default function ClinicalExamPage({
   const [addenda, setAddenda] = useState(initialEncounter.addenda)
   const [orders, setOrders] = useState<ClinicalOrder[]>(readClinicalOrders)
   const [orderOpen, setOrderOpen] = useState(false)
-  const [addendumOpen, setAddendumOpen] = useState(false)
+  const [viewingResultOrderId, setViewingResultOrderId] = useState<string | null>(null)
+  const [viewingHistoryEncounter, setViewingHistoryEncounter] =
+    useState<HistoricalEncounter | null>(null)
+  const [addendumTarget, setAddendumTarget] = useState<
+    | { type: "current" }
+    | { type: "historical"; encounter: HistoricalEncounter }
+    | null
+  >(null)
+  const [historicalAddendaVersion, setHistoricalAddendaVersion] = useState(0)
   const [admissionOpen, setAdmissionOpen] = useState(false)
   const inpatient = useInpatient()
   const activeAdmission = activeRecordFor(inpatient, patient.id)
@@ -80,6 +94,25 @@ export default function ClinicalExamPage({
   )
   const hasCompletedResult = patientOrders.some(
     (order) => order.status === "completed",
+  )
+  const unacknowledgedCompleted = patientOrders.some(
+    (order) => order.status === "completed" && !order.acknowledgedAt,
+  )
+  const existingPendingCodes = useMemo(
+    () =>
+      patientOrders
+        .filter((order) => order.status !== "completed")
+        .flatMap((order) =>
+          order.services
+            .map((service) => service.serviceCode || service.name)
+            .filter(Boolean),
+        ),
+    [patientOrders],
+  )
+  const viewingResultOrder = useMemo(
+    () =>
+      patientOrders.find((order) => order.id === viewingResultOrderId) ?? null,
+    [patientOrders, viewingResultOrderId],
   )
 
   useEffect(() => {
@@ -146,6 +179,12 @@ export default function ClinicalExamPage({
     if (awaitingResults || !hasCompletedResult) {
       setNotice(
         "Chưa thể ký duyệt: cần nhận đầy đủ kết quả cận lâm sàng trước khi hoàn tất khám.",
+      )
+      return
+    }
+    if (unacknowledgedCompleted) {
+      setNotice(
+        "Chưa thể ký duyệt: vui lòng mở xem chi tiết và xác nhận đã xem toàn bộ kết quả cận lâm sàng đã hoàn tất.",
       )
       return
     }
@@ -239,7 +278,7 @@ export default function ClinicalExamPage({
           <ClinicalSection
             number="02"
             title="Hồ sơ sức khỏe"
-            description="Tự động truy vấn khi gọi bệnh nhân · Chỉ đọc"
+            description="Tự động truy vấn khi gọi bệnh nhân (REQ-EXAM-02) · Chỉ đọc"
             action={
               <Tooltip content="Dữ liệu từ hồ sơ bệnh nhân. Không chỉnh sửa trực tiếp.">
                 <span className="cursor-help inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3 py-1 text-xs font-semibold text-text-secondary">
@@ -249,61 +288,13 @@ export default function ClinicalExamPage({
               </Tooltip>
             }
           >
-            <div>
-              <div className="mb-2 text-xs font-bold uppercase tracking-wide text-text-muted">
-                Tiền sử dị ứng thuốc
-              </div>
-              {patient.allergyAlert ? (
-                <Tooltip
-                  content="Tiền sử dị ứng: Hệ thống sẽ chặn nếu kê thuốc chứa hoạt chất này."
-                  className="w-full"
-                >
-                  <div
-                    role="alert"
-                    className="w-full cursor-help flex items-start gap-3 rounded-xl border border-critical-border bg-critical-bg p-4 text-critical interactive-peek"
-                  >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-critical text-surface">
-                      <AlertTriangle aria-hidden="true" strokeWidth={1.75} className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <div className="font-bold">Cảnh báo dị ứng:</div>
-                      <div className="mt-1 text-sm font-medium">
-                        {patient.allergyAlert}
-                      </div>
-                    </div>
-                  </div>
-                </Tooltip>
-              ) : (
-                <div className="flex items-center gap-3 rounded-xl border border-normal/20 bg-normal-bg p-4 text-normal">
-                  <Check aria-hidden="true" strokeWidth={1.75} className="h-5 w-5" />
-                  <span className="text-sm font-semibold">
-                    Chưa ghi nhận tiền sử dị ứng.
-                  </span>
-                </div>
-              )}
-            </div>
-            <div>
-              <div className="mb-2 text-xs font-bold uppercase tracking-wide text-text-muted">
-                Tiền sử bệnh
-              </div>
-              <ul className="divide-y divide-border-subtle rounded-xl border border-border-subtle">
-                {patient.medicalHistory.map((item) => (
-                  <li key={item.condition} className="flex gap-4 p-4">
-                    <span className="w-20 shrink-0 font-mono text-xs font-semibold text-text-muted">
-                      {item.period}
-                    </span>
-                    <div>
-                      <div className="text-sm font-semibold text-text-primary">
-                        {item.condition}
-                      </div>
-                      <div className="mt-0.5 text-xs text-text-muted">
-                        {item.note}
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <PatientHealthRecordPanel
+              patient={patient}
+              historicalAddendaVersion={historicalAddendaVersion}
+              onOpenEncounter={(encounter) =>
+                setViewingHistoryEncounter(encounter)
+              }
+            />
           </ClinicalSection>
 
           <ClinicalSection
@@ -370,52 +361,90 @@ export default function ClinicalExamPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {patientOrders.map((order) => (
-                      <tr
-                        key={order.id}
-                        className="border-t border-border-subtle"
-                      >
-                        <td className="px-4 py-4">
-                          <div className="font-semibold text-text-primary">
-                            {order.id} · {order.services.length} dịch vụ
-                          </div>
-                          <div className="mt-2 space-y-1.5">
-                            {order.services.map((service) => (
-                              <div
-                                key={service.id}
-                                className="flex flex-wrap items-center gap-2 text-xs text-text-secondary"
+                    {patientOrders.map((order) => {
+                      const completedServicesCount = order.services.filter(
+                        (service) => service.status === "completed",
+                      ).length
+                      const hasAnyResult = completedServicesCount > 0
+                      return (
+                        <tr
+                          key={order.id}
+                          className="border-t border-border-subtle"
+                        >
+                          <td className="px-4 py-4">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono font-semibold text-brand-deep">
+                                {order.id}
+                              </span>
+                              <span className="text-xs font-semibold text-text-secondary">
+                                · {completedServicesCount}/{order.services.length} dịch vụ xong
+                              </span>
+                              {order.priority === "urgent" && (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-critical-bg px-2 py-0.5 text-[11px] font-bold text-critical">
+                                  <Zap aria-hidden="true" strokeWidth={2} className="h-3 w-3" />
+                                  STAT
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-1 text-xs text-text-muted">
+                              CĐ sơ bộ: {order.preliminaryDiagnosis}
+                            </div>
+                            <div className="mt-2.5 space-y-1.5">
+                              {order.services.map((service) => (
+                                <div
+                                  key={service.id}
+                                  className="flex flex-wrap items-center gap-2 text-xs text-text-secondary"
+                                >
+                                  {service.serviceCode && (
+                                    <span className="rounded bg-subsurface px-1.5 py-0.5 font-mono text-[11px] font-semibold text-brand-deep">
+                                      {service.serviceCode}
+                                    </span>
+                                  )}
+                                  <span>{service.name}</span>
+                                  <OrderStatusBadge status={service.status} />
+                                </div>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="px-4 py-4 align-top">
+                            <div className="flex flex-col items-start gap-2">
+                              <OrderStatusBadge status={order.status} />
+                              {order.status === "completed" &&
+                                (order.acknowledgedAt ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-normal-bg px-2.5 py-0.5 text-[11px] font-semibold text-normal">
+                                    <FileCheck aria-hidden="true" strokeWidth={2} className="h-3 w-3" />
+                                    Đã xác nhận xem
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-warning-bg px-2.5 py-0.5 text-[11px] font-semibold text-warning">
+                                    <Clock aria-hidden="true" strokeWidth={2} className="h-3 w-3" />
+                                    Chờ BS xác nhận
+                                  </span>
+                                ))}
+                            </div>
+                          </td>
+                          <td className="px-4 py-4 align-top">
+                            {hasAnyResult ? (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() => setViewingResultOrderId(order.id)}
                               >
-                                <span>{service.name}</span>
-                                <OrderStatusBadge status={service.status} />
-                              </div>
-                            ))}
-                          </div>
-                        </td>
-                        <td className="px-4 py-4">
-                          <OrderStatusBadge status={order.status} />
-                        </td>
-                        <td className="px-4 py-4">
-                          {order.status === "completed" ? (
-                            <Button
-                              variant="ghost"
-                              className="px-0 text-brand-deep underline"
-                              onClick={() =>
-                                setNotice(
-                                  order.resultSummary ||
-                                    "Kết quả đã được trả về từ phòng kỹ thuật.",
-                                )
-                              }
-                            >
-                              Xem chi tiết
-                            </Button>
-                          ) : (
-                            <span className="text-text-muted">
-                              Chưa có kết quả
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                                {order.status === "completed"
+                                  ? order.acknowledgedAt
+                                    ? "Xem chi tiết KQ"
+                                    : "Xem & Xác nhận KQ"
+                                  : "Xem KQ từng phần"}
+                              </Button>
+                            ) : (
+                              <span className="text-text-muted">
+                                Đang chờ kết quả
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
                 {!patientOrders.length && (
@@ -483,7 +512,7 @@ export default function ClinicalExamPage({
                       lục.
                     </div>
                   </div>
-                  <Button onClick={() => setAddendumOpen(true)}>
+                  <Button onClick={() => setAddendumTarget({ type: "current" })}>
                     Thêm phụ lục bệnh án
                   </Button>
                 </div>
@@ -495,11 +524,17 @@ export default function ClinicalExamPage({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="text-sm font-semibold text-text-primary">
                         Phụ lục {index + 1}
+                        {addendum.author ? ` · ${addendum.author}` : ""}
                       </div>
-                      <div className="text-xs text-text-muted">
+                      <div className="font-mono text-xs text-text-muted">
                         {addendum.createdAt}
                       </div>
                     </div>
+                    {addendum.reason && (
+                      <div className="mt-1 text-xs font-semibold text-brand-deep">
+                        Lý do: {addendum.reason}
+                      </div>
+                    )}
                     <div className="mt-2 text-sm leading-relaxed text-text-secondary">
                       {addendum.content}
                     </div>
@@ -578,13 +613,24 @@ export default function ClinicalExamPage({
       {orderOpen && (
         <ClinicalOrderModal
           patient={patient}
+          defaultDiagnosis={diagnosis}
+          existingPendingCodes={existingPendingCodes}
           onClose={() => setOrderOpen(false)}
-          onSubmitted={({ diagnosis: preliminaryDiagnosis, services }) => {
+          onSubmitted={({
+            diagnosis: preliminaryDiagnosis,
+            serviceCodes,
+            services,
+            priority,
+            clinicalNote,
+          }) => {
             const created = createClinicalOrders({
               patient,
               doctor: user.name,
               diagnosis: preliminaryDiagnosis,
+              serviceCodes,
               services,
+              priority,
+              clinicalNote,
             })
             setOrders(readClinicalOrders())
             setOrderOpen(false)
@@ -592,6 +638,32 @@ export default function ClinicalExamPage({
               `Đã tạo phiếu cha ${created.id} gồm ${created.services.length} dịch vụ và chuyển ngay sang hàng đợi KTV.`,
             )
           }}
+        />
+      )}
+
+      {viewingResultOrder && (
+        <ClinicalOrderResultModal
+          order={viewingResultOrder}
+          onClose={() => setViewingResultOrderId(null)}
+          onAcknowledge={(orderId) => {
+            acknowledgeClinicalOrder(orderId, user.name)
+            setOrders(readClinicalOrders())
+            setNotice(
+              `Đã xác nhận xem đầy đủ kết quả phiếu ${orderId}.`,
+            )
+          }}
+        />
+      )}
+
+      {viewingHistoryEncounter && (
+        <HistoricalEncounterDrawer
+          patientName={patient.name}
+          patientId={patient.id}
+          encounter={viewingHistoryEncounter}
+          onClose={() => setViewingHistoryEncounter(null)}
+          onRequestAddendum={(encounter) =>
+            setAddendumTarget({ type: "historical", encounter })
+          }
         />
       )}
 
@@ -619,15 +691,35 @@ export default function ClinicalExamPage({
         />
       )}
 
-      {addendumOpen && (
+      {addendumTarget && (
         <MedicalRecordAddendumModal
           patientName={patient.name}
-          encounterId={patient.encounterId}
-          onClose={() => setAddendumOpen(false)}
-          onSave={(content) => {
-            addEncounterAddendum(patient.id, content)
-            setAddenda(readEncounter(patient).addenda)
-            setAddendumOpen(false)
+          encounterId={
+            addendumTarget.type === "current"
+              ? patient.encounterId
+              : addendumTarget.encounter.encounterId
+          }
+          onClose={() => setAddendumTarget(null)}
+          onSave={({ reason, content }) => {
+            if (addendumTarget.type === "current") {
+              addEncounterAddendum(patient.id, {
+                reason,
+                content,
+                author: user.name,
+              })
+              setAddenda(readEncounter(patient).addenda)
+            } else {
+              addHistoricalEncounterAddendum(
+                addendumTarget.encounter.encounterId,
+                {
+                  reason,
+                  content,
+                  author: user.name,
+                },
+              )
+              setHistoricalAddendaVersion((value) => value + 1)
+            }
+            setAddendumTarget(null)
             setNotice(
               "Đã lưu phụ lục bệnh án. Nội dung gốc vẫn được giữ nguyên.",
             )
