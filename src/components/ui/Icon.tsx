@@ -117,6 +117,16 @@ export const Download = createIcon([
   ["path", { d: "m7 10 5 5 5-5" }],
 ]);
 
+export const Edit3 = createIcon([
+  ["path", { d: "M13 21h8" }],
+  [
+    "path",
+    {
+      d: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
+    },
+  ],
+]);
+
 export const Eye = createIcon([
   [
     "path",
@@ -277,6 +287,16 @@ export const Mail = createIcon([
   ["rect", { x: "2", y: "4", width: "20", height: "16", rx: "2" }],
 ]);
 
+export const MapPin = createIcon([
+  [
+    "path",
+    {
+      d: "M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0",
+    },
+  ],
+  ["circle", { cx: "12", cy: "10", r: "3" }],
+]);
+
 export const MessageSquareText = createIcon([
   [
     "path",
@@ -309,6 +329,13 @@ export const Plus = createIcon([
   ["path", { d: "M12 5v14" }],
 ]);
 
+export const RefreshCw = createIcon([
+  ["path", { d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" }],
+  ["path", { d: "M21 3v5h-5" }],
+  ["path", { d: "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" }],
+  ["path", { d: "M8 16H3v5" }],
+]);
+
 export const RotateCcw = createIcon([
   ["path", { d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" }],
   ["path", { d: "M3 3v5h5" }],
@@ -326,6 +353,17 @@ export const Shield = createIcon([
       d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
     },
   ],
+]);
+
+export const ShieldAlert = createIcon([
+  [
+    "path",
+    {
+      d: "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
+    },
+  ],
+  ["path", { d: "M12 8v4" }],
+  ["path", { d: "M12 16h.01" }],
 ]);
 
 export const ShieldCheck = createIcon([
@@ -347,6 +385,22 @@ export const ShieldPlus = createIcon([
   ],
   ["path", { d: "M9 12h6" }],
   ["path", { d: "M12 9v6" }],
+]);
+
+export const Siren = createIcon([
+  ["path", { d: "M7 18v-6a5 5 0 1 1 10 0v6" }],
+  [
+    "path",
+    {
+      d: "M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z",
+    },
+  ],
+  ["path", { d: "M21 12h1" }],
+  ["path", { d: "M18.5 4.5 18 5" }],
+  ["path", { d: "M2 12h1" }],
+  ["path", { d: "M12 2v1" }],
+  ["path", { d: "m4.929 4.929.707.707" }],
+  ["path", { d: "M12 12v6" }],
 ]);
 
 export const Stethoscope = createIcon([
@@ -466,6 +520,8 @@ const ICON_REGISTRY: Record<string, ReturnType<typeof createIcon>> = {
   document: FileText,
   download: Download,
   Download,
+  edit3: Edit3,
+  Edit3,
   eye: Eye,
   Eye,
   eyeOff: EyeOff,
@@ -504,6 +560,8 @@ const ICON_REGISTRY: Record<string, ReturnType<typeof createIcon>> = {
   LogOut,
   mail: Mail,
   Mail,
+  mapPin: MapPin,
+  MapPin,
   messageSquareText: MessageSquareText,
   MessageSquareText,
   "more-vertical": MoreVertical,
@@ -514,17 +572,23 @@ const ICON_REGISTRY: Record<string, ReturnType<typeof createIcon>> = {
   plus: Plus,
   Plus,
   refresh: RotateCcw,
+  refreshCw: RefreshCw,
+  RefreshCw,
   rotateCcw: RotateCcw,
   RotateCcw,
   search: Search,
   Search,
   shield: Shield,
   Shield,
+  shieldAlert: ShieldAlert,
+  ShieldAlert,
   shieldCheck: ShieldCheck,
   ShieldCheck,
   "shield-check": ShieldCheck,
   shieldPlus: ShieldPlus,
   ShieldPlus,
+  siren: Siren,
+  Siren,
   sparkles: Sparkles,
   Sparkles,
   stethoscope: Stethoscope,
