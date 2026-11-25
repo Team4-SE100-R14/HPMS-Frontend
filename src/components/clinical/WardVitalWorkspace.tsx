@@ -272,6 +272,7 @@ export default function WardVitalWorkspace({
   const [thresholdOpen, setThresholdOpen] = useState(false)
   const [form, setForm] = useState<Record<MetricKey, string>>({ rr: "", spo2: "", pulse: "", sys: "", dia: "", temp: "" })
   const [measuredAt, setMeasuredAt] = useState(nowInput(0))
+  const [currentTime, setCurrentTime] = useState(() => Date.now())
   const [note, setNote] = useState("")
   const [touched, setTouched] = useState<Record<string, boolean>>({})
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null)
@@ -283,9 +284,16 @@ export default function WardVitalWorkspace({
   const selectedBed = beds.find(bed => bed.code === selectedBedCode) || beds[0]
   const effectiveSound = soundEnabled ?? sound
 
-  useEffect(() => {
+  const [lastRequestedView, setLastRequestedView] = useState(requestedView)
+  if (lastRequestedView !== requestedView) {
+    setLastRequestedView(requestedView)
     if (requestedView) setView(requestedView)
-  }, [requestedView])
+  }
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setCurrentTime(Date.now()), 30_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   const changeView = (nextView: "beds" | "alerts") => {
     setView(nextView)
@@ -389,11 +397,9 @@ export default function WardVitalWorkspace({
     }, 1400)
   }
 
-  const formValues = (): VitalValues => Object.fromEntries(METRICS.map(item => [item.key, form[item.key] === "" ? null : Number(form[item.key])])) as unknown as VitalValues
-
   const errors = useMemo(() => {
     const result: Partial<Record<MetricKey | "time", string>> = {}
-    const values = formValues()
+    const values = formValuesFromStrings(form)
     const bounds: Record<MetricKey, [number, number]> = { rr: [8, 60], spo2: [50, 100], pulse: [30, 250], sys: [50, 260], dia: [30, 160], temp: [30, 45] }
     METRICS.forEach(({ key }) => {
       const value = values[key]
@@ -406,9 +412,9 @@ export default function WardVitalWorkspace({
       result.dia = "Giá trị nằm ngoài giới hạn sinh lý cho phép."
     }
     if (!measuredAt) result.time = "Vui lòng nhập thời gian đo."
-    else if (new Date(measuredAt).getTime() > Date.now() + simulatedMinutes * 60_000 + 30_000) result.time = "Thời gian đo không được lớn hơn thời điểm hiện tại."
+    else if (new Date(measuredAt).getTime() > currentTime + simulatedMinutes * 60_000 + 30_000) result.time = "Thời gian đo không được lớn hơn thời điểm hiện tại."
     return result
-  }, [form, measuredAt, simulatedMinutes])
+  }, [currentTime, form, measuredAt, simulatedMinutes])
 
   const createAlertFromEvaluation = (values: VitalValues, result: ReturnType<typeof assessment>) => {
     const patient = selectedBed.patient!
@@ -446,7 +452,7 @@ export default function WardVitalWorkspace({
   const saveVitals = () => {
     setTouched(Object.fromEntries([...METRICS.map(item => item.key), "time"].map(key => [key, true])))
     if (Object.keys(errors).length || discharged) return
-    const values = formValues()
+    const values = formValuesFromStrings(form)
     const result = assessment(values)
     let outcome = "Không tạo cảnh báo."
     if (result.result === "normal") patientState.current[selectedBed.patient!.id] = "normal"
@@ -569,7 +575,7 @@ export default function WardVitalWorkspace({
         {!embedded && <aside className="hidden w-60 shrink-0 border-r border-border-subtle bg-surface p-4 lg:block">
           <div className="mb-5 rounded-lg bg-brand-surface p-3">
             <p className="text-xs font-semibold text-brand-deep">KHOA ĐƯỢC PHÂN CÔNG</p>
-            <p className="mt-1 text-sm font-semibold text-text-primary">Khoa Nội tổng quát</p>
+            <p className="mt-1 text-sm font-semibold text-text-primary">Khoa Nội trú</p>
           </div>
           <nav className="space-y-1">
             <Button variant="ghost" onClick={() => changeView("beds")} className={`flex w-full items-center justify-start gap-3 ${view === "beds" || view === "record" ? "bg-brand-surface text-brand-deep" : ""}`}>
@@ -581,7 +587,7 @@ export default function WardVitalWorkspace({
             </Button>
           </nav>
           <div className="mt-8 border-t border-border-subtle pt-4 text-xs leading-relaxed text-text-muted">
-            Chỉ hiển thị cảnh báo của các khoa bạn được phân công: <strong className="text-text-secondary">Khoa Nội tổng quát</strong>
+            Chỉ hiển thị cảnh báo của các khoa bạn được phân công: <strong className="text-text-secondary">Khoa Nội trú</strong>
           </div>
         </aside>}
 
@@ -660,6 +666,7 @@ export default function WardVitalWorkspace({
         open={demoOpen}
         setOpen={setDemoOpen}
         simulatedMinutes={simulatedMinutes}
+        clockLabel={new Date(currentTime + simulatedMinutes * 60_000).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}
         addMinutes={minutes => { setSimulatedMinutes(value => value + minutes); setMeasuredAt(nowInput(simulatedMinutes + minutes)) }}
         fillScenario={fillScenario}
         connection={connection}
@@ -691,8 +698,8 @@ function DashboardView({ beds, unread, flashingBed, isNurse, onOpen, onAlerts }:
     <div className="mb-5 flex flex-col justify-between gap-3 xl:flex-row xl:items-end">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-brand-deep">Theo dõi nội trú · Cập nhật trực tiếp</p>
-        <h1 className="mt-1 font-display text-2xl font-bold text-text-primary">Bảng giường bệnh - Khoa Nội tổng quát</h1>
-        <p className="mt-1 text-sm text-text-muted">Chỉ hiển thị cảnh báo của các khoa bạn được phân công: Khoa Nội tổng quát</p>
+        <h1 className="mt-1 font-display text-2xl font-bold text-text-primary">Bảng giường bệnh - Khoa Nội trú</h1>
+        <p className="mt-1 text-sm text-text-muted">Chỉ hiển thị cảnh báo của các khoa bạn được phân công: Khoa Nội trú</p>
       </div>
       <Button variant="ghost" onClick={onAlerts} className="flex items-center gap-2 border border-border-subtle bg-surface">
         <SmallIcon name="bell" /> Danh sách cảnh báo <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs text-white">{unread}</span>
@@ -817,7 +824,11 @@ function AlertsView({ alerts, filter, onFilter, onOpen, onAcknowledge, onBack }:
 }) {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(5)
-  useEffect(() => { setPage(1) }, [filter])
+  const [lastFilter, setLastFilter] = useState(filter)
+  if (lastFilter !== filter) {
+    setLastFilter(filter)
+    setPage(1)
+  }
   const totalPages = Math.max(1, Math.ceil(alerts.length / pageSize))
   const paginatedAlerts = alerts.slice((page - 1) * pageSize, page * pageSize)
   const filters = [{ id: "all", label: "Tất cả" }, { id: "unread", label: "Chưa xác nhận" }, { id: "red", label: "Đỏ" }, { id: "yellow", label: "Vàng" }] as const
@@ -997,16 +1008,15 @@ function ThresholdReference({ open, setOpen }: { open: boolean; setOpen: (value:
 }
 
 function DemoPanel(props: {
-  open: boolean; setOpen: (value: boolean) => void; simulatedMinutes: number; addMinutes: (value: number) => void; fillScenario: (value: string) => void
+  open: boolean; setOpen: (value: boolean) => void; simulatedMinutes: number; clockLabel: string; addMinutes: (value: number) => void; fillScenario: (value: string) => void
   connection: Connection; onRed: () => void; onYellow: () => void; onDisconnect: () => void; onReconnect: () => void; onRefresh: () => void
   discharged: boolean; setDischarged: (value: boolean) => void; onReset: () => void
 }) {
-  const { open, setOpen, simulatedMinutes, addMinutes, fillScenario, connection, onRed, onYellow, onDisconnect, onReconnect, onRefresh, discharged, setDischarged, onReset } = props
-  const clock = new Date(Date.now() + simulatedMinutes * 60_000).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
+  const { open, setOpen, simulatedMinutes, clockLabel, addMinutes, fillScenario, connection, onRed, onYellow, onDisconnect, onReconnect, onRefresh, discharged, setDischarged, onReset } = props
   const demoButton = "border border-border-subtle bg-surface !px-2.5 !py-1.5 text-left text-xs"
   return <div className="fixed bottom-4 left-4 z-50 w-[27rem] max-w-[calc(100vw-2rem)]">
     {open && <Card className="mb-2 max-h-[70vh] overflow-auto p-4 shadow-xl">
-      <div className="mb-3 flex items-center justify-between"><div><p className="font-display text-sm font-bold">Điều khiển demo</p><p className="text-[10px] text-text-muted">Chỉ dùng cho prototype</p></div><Chip level="normal"><SmallIcon name="clock" className="mr-1 h-3.5 w-3.5" /> Đồng hồ mô phỏng: {clock}</Chip></div>
+      <div className="mb-3 flex items-center justify-between"><div><p className="font-display text-sm font-bold">Điều khiển demo</p><p className="text-[10px] text-text-muted">Chỉ dùng cho prototype</p></div><Chip level="normal"><SmallIcon name="clock" className="mr-1 h-3.5 w-3.5" /> Đồng hồ mô phỏng: {clockLabel}</Chip></div>
       <p className="mb-2 text-xs font-bold text-text-secondary">Điền nhanh kịch bản</p>
       <div className="grid grid-cols-2 gap-2">
         {[["stable", "Ổn định"], ["yellow", "Cảnh báo vàng"], ["red", "Cảnh báo đỏ"], ["missing", "Thiếu chỉ số"], ["invalid", "Ngoài miền sinh lý"], ["oscillate", "Dao động trong khoảng vàng"], ["escalate", "Vàng → Đỏ"], ["retrigger", "Về bình thường rồi vi phạm lại"]].map(item => <Button key={item[0]} variant="ghost" className={demoButton} onClick={() => fillScenario(item[0])}>{item[1]}</Button>)}

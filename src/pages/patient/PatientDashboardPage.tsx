@@ -116,7 +116,7 @@ const ATTACHMENTS: readonly AttachmentDetail[] = [
     title: "Điện tâm đồ ECG thường quy",
     type: "Đã có kết quả",
     date: "28/09/2026",
-    source: "Khoa Khám ngoại trú",
+    source: "Phòng khám Ngoại trú",
     conclusion:
       "Nhịp xoang đều, tần số 72 lần/phút. Trục tim bình thường. Chưa ghi nhận biến đổi thiếu máu cơ tim cấp.",
   },
@@ -125,7 +125,7 @@ const ATTACHMENTS: readonly AttachmentDetail[] = [
     title: "Công thức máu toàn phần",
     type: "Xét nghiệm huyết học",
     date: "27/09/2026",
-    source: "Khoa Xét nghiệm huyết học",
+    source: "Khoa Xét nghiệm",
     conclusion:
       "Các dòng tế bào máu ngoại vi trong giới hạn tham chiếu bình thường. Chưa ghi nhận thiếu máu hay tăng bạch cầu.",
     labRows: [
@@ -823,7 +823,7 @@ export default function PatientDashboardPage({
                 }
               >
                 <p className="font-semibold text-text-primary">
-                  BS. CKI Phan Huỳnh Hùng - Khoa Tim mạch
+                  BS. CKI Phan Huỳnh Hùng - Phòng khám Ngoại trú
                 </p>
               </Section>
               <Section
@@ -979,7 +979,7 @@ export default function PatientDashboardPage({
                   ĐỢT ĐIỀU TRỊ #NT-26-0041
                 </p>
                 <p className="mt-2 font-semibold text-text-primary">
-                  Khoa Nội trú chung · 12/08/2026 - 18/08/2026
+                  Khoa Nội trú · 12/08/2026 - 18/08/2026
                 </p>
                 <p className="body-clinical mt-2 text-text-muted">
                   Chẩn đoán ra viện: Viêm phổi cộng đồng. Tình trạng ra viện: Ổn

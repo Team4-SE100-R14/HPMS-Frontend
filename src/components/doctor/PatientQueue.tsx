@@ -5,6 +5,7 @@ import Button from "@/components/ui/Button"
 import Pagination from "@/components/ui/Pagination"
 import { UserPlus } from "@/components/ui/Icon"
 import { CLINICAL_PATIENTS } from "@/utils/clinicalWorkflow"
+import { DOCTOR_DEPARTMENTS } from "@/utils/departments"
 
 export default function PatientQueue({
   user,
@@ -19,7 +20,7 @@ export default function PatientQueue({
   onOpenPrescription: () => void
   embedded?: boolean
 }) {
-  const [room, setRoom] = useState("Phòng Nội Tổng Hợp 1")
+  const [room, setRoom] = useState<string>("all")
   const [priority, setPriority] = useState<
     "all" | "emergency" | "normal"
   >("all")
@@ -30,9 +31,11 @@ export default function PatientQueue({
   const patients = useMemo(
     () =>
       CLINICAL_PATIENTS.filter(
-        (patient) => priority === "all" || patient.priority === priority,
+        (patient) =>
+          (room === "all" || patient.room === room) &&
+          (priority === "all" || patient.priority === priority),
       ),
-    [priority],
+    [priority, room],
   )
 
   const totalPages = Math.max(1, Math.ceil(patients.length / pageSize))
@@ -91,7 +94,7 @@ export default function PatientQueue({
           <div className="grid gap-4 border-b border-border-subtle bg-subsurface/60 p-5 md:grid-cols-2">
             <label className="block">
               <span className="mb-2 block text-sm font-semibold text-text-secondary">
-                Phòng khám
+                Khoa tiếp nhận / khám
               </span>
               <select
                 value={room}
@@ -101,9 +104,12 @@ export default function PatientQueue({
                 }}
                 className="w-full rounded-lg border border-border-subtle bg-surface px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary"
               >
-                <option>Phòng Nội Tổng Hợp 1</option>
-                <option>Phòng Nội Tổng Hợp 2</option>
-                <option>Phòng Tim mạch 1</option>
+                <option value="all">Tất cả khoa khám</option>
+                {DOCTOR_DEPARTMENTS.map((dept) => (
+                  <option key={dept} value={dept}>
+                    {dept}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="block">

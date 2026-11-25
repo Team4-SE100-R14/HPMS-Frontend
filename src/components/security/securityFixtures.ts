@@ -4,7 +4,7 @@ import type { SecurityProfile } from "@/types/security";
 export const securityProfile: SecurityProfile = {
   displayName: "Bác sĩ Minh An (mẫu)",
   username: "doctor.demo",
-  department: "Khoa Nội tổng quát",
+  department: "Phòng khám Ngoại trú",
   initials: "MA",
 };
 

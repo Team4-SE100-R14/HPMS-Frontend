@@ -1020,7 +1020,11 @@ export function VitalDemoPanel(props: {
             Mô phỏng SSE
           </p>
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="danger" className={demoButton} onClick={onRed}>
+            <Button
+              variant="danger"
+              className="!px-2.5 !py-1.5 text-left text-xs"
+              onClick={onRed}
+            >
               Đẩy cảnh báo đỏ (202A)
             </Button>
             <Button

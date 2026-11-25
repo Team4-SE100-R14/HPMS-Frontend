@@ -104,13 +104,34 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute allowedRoles={["BacSi"]} enabled />,
     children: [
       { path: PATHS.DASHBOARD.PHYSICIAN, element: <PhysicianDashboardPage /> },
-      { path: PATHS.CLINICAL.CONSULTATION, element: <PhysicianDashboardPage /> },
+      {
+        path: PATHS.CLINICAL.CONSULTATION,
+        element: <PhysicianDashboardPage />,
+      },
     ],
   },
   {
     element: <ProtectedRoute allowedRoles={["DieuDuong"]} enabled />,
     children: [
       { path: PATHS.DASHBOARD.NURSE, element: <NurseDashboardPage /> },
+      {
+        path: PATHS.CLINICAL.VITALS,
+        element: (
+          <NurseDashboardPage
+            initialWorkspace="inpatient"
+            initialInpatientTab="beds"
+          />
+        ),
+      },
+      {
+        path: PATHS.CLINICAL.EMERGENCY_ALERTS,
+        element: (
+          <NurseDashboardPage
+            initialWorkspace="inpatient"
+            initialInpatientTab="alerts"
+          />
+        ),
+      },
     ],
   },
   {

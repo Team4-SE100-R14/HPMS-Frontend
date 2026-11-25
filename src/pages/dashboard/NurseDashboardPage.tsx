@@ -1,63 +1,118 @@
-import { useCallback, useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { useCallback, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import UnifiedInpatientWorkspace, {
   type UnifiedWorkspaceTab,
-} from "@/components/inpatient/UnifiedInpatientWorkspace"
-import type { WardWorkspaceStatus } from "@/components/inpatient/inpatientVitals"
-import { TopNav } from "@/components/layout/TopNav"
-import Button from "@/components/ui/Button"
-import { Bed, Bell, ClipboardList, List, Volume2 } from "@/components/ui/Icon"
-import { PATHS } from "@/router/paths"
-import type { AuthUser } from "@/types/account"
-import { clearAuthSession, readAuthSession } from "@/utils/authSession"
-import { getLoginPathForRole } from "@/utils/session"
+} from "@/components/inpatient/UnifiedInpatientWorkspace";
+import type { WardWorkspaceStatus } from "@/components/inpatient/inpatientVitals";
+import EmergencyArrivalBanner from "@/components/intake/EmergencyArrivalBanner";
+import IntakeQueueBoard from "@/components/intake/IntakeQueueBoard";
+import { TopNav } from "@/components/layout/TopNav";
+import Button from "@/components/ui/Button";
+import { Bed, Bell, ClipboardList, Volume2 } from "@/components/ui/Icon";
+import type { AuthUser } from "@/types/account";
+import { readAuthSession } from "@/utils/authSession";
+import { getDemoUser } from "@/utils/demoUsers";
+import {
+  clearDemoSession,
+  getLoginPathForRole,
+  readDemoSession,
+} from "@/utils/session";
+
+export type NurseWorkspace = "inpatient" | "intake";
+
+export interface NurseDashboardPageProps {
+  user?: AuthUser;
+  onLogout?: () => void;
+  initialWorkspace?: NurseWorkspace;
+  initialInpatientTab?: UnifiedWorkspaceTab;
+}
 
 const FALLBACK_NURSE: AuthUser = {
   id: "NV-26-012",
   name: "ĐD. Phạm Thị Lan",
   role: "nurse",
-  department: "Khoa Nội tổng quát",
-}
+  department: "Khoa Nội trú",
+};
 
 const NURSE_NAV_ITEMS: {
-  tab: UnifiedWorkspaceTab
-  label: string
-  icon: typeof Bed
+  id: NurseWorkspace;
+  label: string;
+  icon: typeof Bed;
 }[] = [
-  { tab: "beds", label: "Bảng giường bệnh", icon: Bed },
-  { tab: "waiting", label: "Nội trú & xếp giường", icon: ClipboardList },
-  { tab: "alerts", label: "Cảnh báo sinh hiệu", icon: List },
-]
+  { id: "inpatient", label: "Nội trú & giường bệnh", icon: Bed },
+  { id: "intake", label: "Hàng đợi tiếp nhận", icon: ClipboardList },
+];
 
-export default function NurseDashboardPage() {
-  const navigate = useNavigate()
-  const sessionUser = readAuthSession()
-  const user: AuthUser =
-    sessionUser && sessionUser.role === "nurse" ? sessionUser : FALLBACK_NURSE
+export default function NurseDashboardPage({
+  user,
+  onLogout,
+  initialWorkspace = "inpatient",
+  initialInpatientTab = "beds",
+}: NurseDashboardPageProps) {
+  const navigate = useNavigate();
+  const sessionUser = readDemoSession() ?? readAuthSession();
+  const effectiveUser: AuthUser =
+    user ??
+    (sessionUser && sessionUser.role === "nurse" ? sessionUser : undefined) ??
+    getDemoUser("mai.le") ??
+    FALLBACK_NURSE;
 
-  const [activeTab, setActiveTab] = useState<UnifiedWorkspaceTab>("beds")
-  const [soundEnabled, setSoundEnabled] = useState(true)
+  const [workspace, setWorkspace] = useState<NurseWorkspace>(initialWorkspace);
+  const [inpatientTab, setInpatientTab] =
+    useState<UnifiedWorkspaceTab>(initialInpatientTab);
+  const [prevInitialWorkspace, setPrevInitialWorkspace] =
+    useState<NurseWorkspace>(initialWorkspace);
+  const [prevInitialInpatientTab, setPrevInitialInpatientTab] =
+    useState<UnifiedWorkspaceTab>(initialInpatientTab);
+  const [detailResetNonce, setDetailResetNonce] = useState(0);
+  const [soundEnabled, setSoundEnabled] = useState(true);
   const [wardStatus, setWardStatus] = useState<WardWorkspaceStatus>({
     connectionLabel: "Đang kết nối trực tiếp",
     connectionProblem: false,
     unread: 2,
     bellShake: false,
-  })
+  });
+
+  if (
+    prevInitialWorkspace !== initialWorkspace ||
+    prevInitialInpatientTab !== initialInpatientTab
+  ) {
+    setPrevInitialWorkspace(initialWorkspace);
+    setPrevInitialInpatientTab(initialInpatientTab);
+    setWorkspace(initialWorkspace);
+    setInpatientTab(initialInpatientTab);
+    setDetailResetNonce((n) => n + 1);
+  }
 
   const updateWardStatus = useCallback((status: WardWorkspaceStatus) => {
-    setWardStatus(status)
-  }, [])
+    setWardStatus(status);
+  }, []);
 
-  const onLogout = () => {
-    clearAuthSession()
-    navigate(getLoginPathForRole(user.role), { replace: true })
-  }
+  const openInpatientTab = (tab: UnifiedWorkspaceTab) => {
+    setWorkspace("inpatient");
+    setInpatientTab(tab);
+    setDetailResetNonce((n) => n + 1);
+  };
+
+  const handleSelectNav = (id: NurseWorkspace) => {
+    if (id === "inpatient" && workspace === "inpatient") {
+      setDetailResetNonce((n) => n + 1);
+    }
+    setWorkspace(id);
+  };
+
+  const handleLogout =
+    onLogout ??
+    (() => {
+      clearDemoSession();
+      navigate(getLoginPathForRole(effectiveUser.role), { replace: true });
+    });
 
   return (
     <div className="min-h-screen bg-canvas text-text-primary">
       <TopNav
-        user={user}
-        onLogout={onLogout}
+        user={effectiveUser}
+        onLogout={handleLogout}
         title="Không gian Điều dưỡng"
         actions={
           <div className="ml-auto hidden items-center gap-2 xl:flex">
@@ -93,7 +148,7 @@ export default function NurseDashboardPage() {
             </Button>
             <button
               type="button"
-              onClick={() => setActiveTab("alerts")}
+              onClick={() => openInpatientTab("alerts")}
               className="cursor-pointer rounded-full border border-border-subtle bg-subsurface px-3 py-1.5 text-xs font-semibold text-text-secondary transition-colors hover:border-brand-primary hover:bg-brand-surface hover:text-brand-deep"
             >
               Cảnh báo chưa xác nhận: {wardStatus.unread}
@@ -102,6 +157,8 @@ export default function NurseDashboardPage() {
         }
       />
 
+      <EmergencyArrivalBanner user={effectiveUser} />
+
       <div className="flex min-h-[calc(100vh-3.5rem)]">
         <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 self-start overflow-y-auto border-r border-border-subtle bg-surface p-4 lg:block">
           <div className="mb-5 rounded-lg bg-brand-surface p-3">
@@ -109,18 +166,18 @@ export default function NurseDashboardPage() {
               KHOA PHỤ TRÁCH
             </div>
             <div className="mt-1 text-sm font-semibold text-text-primary">
-              {user.department || "Khoa Nội tổng hợp"}
+              {effectiveUser.department || "Khoa Nội trú"}
             </div>
           </div>
 
           <nav className="space-y-1" aria-label="Điều hướng Điều dưỡng">
             {NURSE_NAV_ITEMS.map((item) => {
-              const active = activeTab === item.tab
+              const active = workspace === item.id;
               return (
                 <Button
-                  key={item.tab}
+                  key={item.id}
                   variant="ghost"
-                  onClick={() => setActiveTab(item.tab)}
+                  onClick={() => handleSelectNav(item.id)}
                   aria-current={active ? "page" : undefined}
                   className={`flex w-full items-center justify-start gap-3 text-left ${
                     active ? "bg-brand-surface text-brand-deep" : ""
@@ -128,71 +185,65 @@ export default function NurseDashboardPage() {
                 >
                   <item.icon aria-hidden="true" className="h-5 w-5 shrink-0" />
                   <span className="min-w-0 flex-1">{item.label}</span>
-                  {item.tab === "alerts" && wardStatus.unread > 0 && (
+                  {item.id === "inpatient" && wardStatus.unread > 0 && (
                     <span className="rounded-full bg-critical px-2 py-0.5 text-xs text-surface">
                       {wardStatus.unread}
                     </span>
                   )}
                 </Button>
-              )
+              );
             })}
           </nav>
-
-          <div className="mt-8 border-t border-border-subtle pt-4">
-            <p className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-text-muted">
-              Bảo mật
-            </p>
-            <Link
-              to={PATHS.ACCOUNT.SECURITY}
-              className="block rounded-lg px-3 py-2 text-sm font-semibold text-text-secondary hover:bg-subsurface"
-            >
-              MFA &amp; mã khôi phục
-            </Link>
-            <Link
-              to={PATHS.AUTH.AUTHENTICATOR_SETUP}
-              className="block rounded-lg px-3 py-2 text-sm font-semibold text-text-secondary hover:bg-subsurface"
-            >
-              Thiết lập Authenticator
-            </Link>
-          </div>
         </aside>
 
         <div className="min-w-0 flex-1">
           <div className="border-b border-border-subtle bg-surface p-3 lg:hidden">
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {NURSE_NAV_ITEMS.map((item) => {
-                const active = activeTab === item.tab
+                const active = workspace === item.id;
                 return (
                   <Button
-                    key={item.tab}
+                    key={item.id}
                     variant="ghost"
                     className={`flex items-center justify-center gap-2 px-2 text-xs ${
                       active ? "bg-brand-surface text-brand-deep" : ""
                     }`}
-                    onClick={() => setActiveTab(item.tab)}
+                    onClick={() => handleSelectNav(item.id)}
                   >
-                    <item.icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                    <item.icon
+                      aria-hidden="true"
+                      className="h-4 w-4 shrink-0"
+                    />
                     <span className="truncate">{item.label}</span>
-                    {item.tab === "alerts" && wardStatus.unread > 0 && (
+                    {item.id === "inpatient" && wardStatus.unread > 0 && (
                       <span className="rounded-full bg-critical px-1.5 py-0.5 text-xs text-surface">
                         {wardStatus.unread}
                       </span>
                     )}
                   </Button>
-                )
+                );
               })}
             </div>
           </div>
 
-          <UnifiedInpatientWorkspace
-            user={user}
-            activeTab={activeTab}
-            onTabChange={setActiveTab}
-            soundEnabled={soundEnabled}
-            onStatusChange={updateWardStatus}
-          />
+          <div className={workspace === "inpatient" ? "block" : "hidden"}>
+            <UnifiedInpatientWorkspace
+              user={effectiveUser}
+              activeTab={inpatientTab}
+              onTabChange={setInpatientTab}
+              resetDetailNonce={detailResetNonce}
+              soundEnabled={soundEnabled}
+              onStatusChange={updateWardStatus}
+            />
+          </div>
+
+          {workspace === "intake" && (
+            <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
+              <IntakeQueueBoard user={effectiveUser} />
+            </main>
+          )}
         </div>
       </div>
     </div>
-  )
+  );
 }
