@@ -119,3 +119,12 @@ export interface CreateAddendumPayload {
   reasonForAddendum: string;
 }
 
+// Re-export clinical workflow types for use across examination UI
+export type {
+  ClinicalPatient,
+  ClinicalOrder,
+  ClinicalOrderStatus,
+  ClinicalSubService,
+  EncounterSnapshot,
+} from "@/utils/clinicalWorkflow";
+
