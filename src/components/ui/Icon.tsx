@@ -341,12 +341,7 @@ export const RotateCcw = createIcon([
   ["path", { d: "M3 3v5h5" }],
 ]);
 
-export const RefreshCw = createIcon([
-  ['path', { d: 'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8' }],
-  ['path', { d: 'M21 3v5h-5' }],
-  ['path', { d: 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16' }],
-  ['path', { d: 'M8 16H3v5' }],
-]);
+
 
 export const Search = createIcon([
   ["path", { d: "m21 21-4.34-4.34" }],
@@ -576,16 +571,12 @@ const ICON_REGISTRY: Record<string, ReturnType<typeof createIcon>> = {
   refresh: RotateCcw,
   refreshCw: RefreshCw,
   RefreshCw,
-  refreshCw: RefreshCw,
-  RefreshCw,
   rotateCcw: RotateCcw,
   RotateCcw,
   search: Search,
   Search,
   shield: Shield,
   Shield,
-  shieldAlert: ShieldAlert,
-  ShieldAlert,
   shieldAlert: ShieldAlert,
   ShieldAlert,
   shieldCheck: ShieldCheck,
