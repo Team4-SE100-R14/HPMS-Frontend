@@ -8,12 +8,15 @@ import { exportReportCsv } from "@/utils/reportExport"
 import {
   BarList,
   EmptyReport,
+  FILTER_CONTROL,
+  FILTER_CONTROL_ERROR,
   ReportFilterBar,
   ReportHeading,
   ReportKpi,
   ReportPanel,
   TD,
   TH,
+  TR_HOVER,
   type ReportState,
 } from "./ReportParts"
 
@@ -31,7 +34,14 @@ const ICD_ROWS: Array<[string, string, string, number]> = [
   ["A09", "Tiêu chảy và viêm dạ dày ruột", "Tiêu hóa", 43],
 ]
 
-const COLORS = ["bg-blue-500", "bg-emerald-500", "bg-amber-400", "bg-violet-500", "bg-rose-400", "bg-cyan-500"]
+const COLORS = [
+  "bg-brand-primary",
+  "bg-cta",
+  "bg-sptt-yellow-border",
+  "bg-bed-occupied-border",
+  "bg-cpoe-moderate-border",
+  "bg-brand-secondary",
+]
 const MONTH_RE = /^\d{4}-\d{2}$/
 
 export default function IcdPatternReport({
@@ -88,11 +98,7 @@ export default function IcdPatternReport({
     )
   }
 
-  const inputClass = `h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none ${
-    state === "error"
-      ? "border-red-400 ring-2 ring-red-100"
-      : "border-slate-300 focus:border-emerald-600"
-  }`
+  const inputClass = state === "error" ? FILTER_CONTROL_ERROR : FILTER_CONTROL
 
   return (
     <div>
@@ -120,7 +126,7 @@ export default function IcdPatternReport({
         </div>
         <p
           className={`mt-3 flex items-center gap-2 text-xs ${
-            state === "error" ? "font-semibold text-red-600" : "text-slate-500"
+            state === "error" ? "font-semibold text-critical" : "text-text-muted"
           }`}
         >
           {state === "error" && <NamedIcon name="alert" className="size-4" />}
@@ -152,7 +158,7 @@ export default function IcdPatternReport({
           <ReportPanel title="10 chẩn đoán phổ biến nhất" subtitle="Sắp xếp theo số ca giảm dần">
             <table className="w-full min-w-[720px]">
               <thead>
-                <tr className="bg-slate-50">
+                <tr className="bg-subsurface">
                   <th className={TH}>Mã ICD-10</th>
                   <th className={TH}>Tên bệnh</th>
                   <th className={TH}>Nhóm bệnh</th>
@@ -162,11 +168,11 @@ export default function IcdPatternReport({
               </thead>
               <tbody>
                 {paginatedRows.map((row) => (
-                  <tr className="border-t border-slate-100 text-sm text-slate-600" key={row[0]}>
-                    <td className={TD}><strong className="text-blue-700">{row[0]}</strong></td>
-                    <td className={`${TD} font-semibold text-slate-800`}>{row[1]}</td>
+                  <tr className={TR_HOVER} key={row[0]}>
+                    <td className={TD}><strong className="text-brand-deep">{row[0]}</strong></td>
+                    <td className={`${TD} font-semibold text-text-primary`}>{row[1]}</td>
                     <td className={TD}>{row[2]}</td>
-                    <td className={`${TD} text-right font-bold text-slate-900`}>{row[3]}</td>
+                    <td className={`${TD} text-right font-bold text-text-primary`}>{row[3]}</td>
                     <td className={`${TD} text-right`}>{share(row[3])}</td>
                   </tr>
                 ))}
@@ -178,7 +184,10 @@ export default function IcdPatternReport({
               totalItems={ICD_ROWS.length}
               pageSize={icdPageSize}
               onPageChange={setIcdPage}
-              onPageSizeChange={setIcdPageSize}
+              onPageSizeChange={(size) => {
+                setIcdPageSize(size)
+                setIcdPage(1)
+              }}
               pageSizeOptions={[5, 10, 20]}
               itemLabel="chẩn đoán"
             />

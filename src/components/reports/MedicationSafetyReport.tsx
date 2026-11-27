@@ -8,12 +8,15 @@ import { exportReportCsv } from "@/utils/reportExport"
 import {
   BarList,
   EmptyReport,
+  FILTER_CONTROL,
+  FILTER_CONTROL_ERROR,
   ReportFilterBar,
   ReportHeading,
   ReportKpi,
   ReportPanel,
   TD,
   TH,
+  TR_HOVER,
   type ReportState,
 } from "./ReportParts"
 
@@ -27,9 +30,9 @@ const ALERT_ROWS: Array<[string, string, number, string]> = [
 ]
 
 const SOURCE_ROWS: Array<[string, number, string]> = [
-  ["rxcheck.dev (dịch vụ ngoài)", 1486, "bg-emerald-500"],
-  ["Bộ nhớ đệm", 612, "bg-blue-500"],
-  ["Bảng tương tác nội bộ (dự phòng)", 93, "bg-amber-400"],
+  ["rxcheck.dev (dịch vụ ngoài)", 1486, "bg-cta"],
+  ["Bộ nhớ đệm", 612, "bg-brand-primary"],
+  ["Bảng tương tác nội bộ (dự phòng)", 93, "bg-sptt-yellow-border"],
 ]
 
 const MONTH_RE = /^\d{4}-\d{2}$/
@@ -85,11 +88,7 @@ export default function MedicationSafetyReport({
     )
   }
 
-  const inputClass = `h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none ${
-    state === "error"
-      ? "border-red-400 ring-2 ring-red-100"
-      : "border-slate-300 focus:border-emerald-600"
-  }`
+  const inputClass = state === "error" ? FILTER_CONTROL_ERROR : FILTER_CONTROL
 
   return (
     <div>
@@ -117,7 +116,7 @@ export default function MedicationSafetyReport({
         </div>
         <p
           className={`mt-3 flex items-center gap-2 text-xs ${
-            state === "error" ? "font-semibold text-red-600" : "text-slate-500"
+            state === "error" ? "font-semibold text-critical" : "text-text-muted"
           }`}
         >
           {state === "error" && <NamedIcon name="alert" className="size-4" />}
@@ -150,7 +149,7 @@ export default function MedicationSafetyReport({
           <ReportPanel title="Cảnh báo theo loại" subtitle="Số lượt cảnh báo và cách hệ thống xử lý">
             <table className="w-full min-w-[760px]">
               <thead>
-                <tr className="bg-slate-50">
+                <tr className="bg-subsurface">
                   <th className={TH}>Loại cảnh báo</th>
                   <th className={TH}>Ví dụ phổ biến</th>
                   <th className={`${TH} text-right`}>Số lượt</th>
@@ -159,10 +158,10 @@ export default function MedicationSafetyReport({
               </thead>
               <tbody>
                 {paginatedAlerts.map((row) => (
-                  <tr className="border-t border-slate-100 text-sm text-slate-600" key={row[0]}>
-                    <td className={`${TD} font-semibold text-slate-800`}>{row[0]}</td>
+                  <tr className={TR_HOVER} key={row[0]}>
+                    <td className={`${TD} font-semibold text-text-primary`}>{row[0]}</td>
                     <td className={TD}>{row[1]}</td>
-                    <td className={`${TD} text-right font-bold text-slate-900`}>{row[2]}</td>
+                    <td className={`${TD} text-right font-bold text-text-primary`}>{row[2]}</td>
                     <td className={TD}>{row[3]}</td>
                   </tr>
                 ))}
@@ -174,7 +173,10 @@ export default function MedicationSafetyReport({
               totalItems={ALERT_ROWS.length}
               pageSize={alertPageSize}
               onPageChange={setAlertPage}
-              onPageSizeChange={setAlertPageSize}
+              onPageSizeChange={(size) => {
+                setAlertPageSize(size)
+                setAlertPage(1)
+              }}
               pageSizeOptions={[2, 4, 8]}
               itemLabel="loại cảnh báo"
             />

@@ -22,11 +22,12 @@ import {
   ReportPanel,
   TD,
   TH,
+  TR_HOVER,
 } from "./ReportParts"
 
 const DEPT_COLOR: Record<Department, string> = {
-  "Khoa Nội trú": "bg-blue-500",
-  "Khoa Cấp cứu": "bg-amber-400",
+  "Khoa Nội trú": "bg-brand-primary",
+  "Khoa Cấp cứu": "bg-sptt-yellow-border",
 }
 
 const percent = (part: number, total: number) =>
@@ -159,8 +160,8 @@ export default function BedCapacityReport({
               Tạo báo cáo
             </Button>
           </div>
-          <div className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600">
-            <NamedIcon name="calendar" className="size-4 text-slate-400" />
+          <div className="flex items-center gap-2 rounded-lg bg-subsurface px-3 py-2 text-xs font-semibold text-text-secondary">
+            <NamedIcon name="calendar" className="size-4 text-text-muted" />
             Thời điểm thống kê: {generatedAt}
           </div>
         </div>
@@ -206,7 +207,7 @@ export default function BedCapacityReport({
           >
             <table className="w-full min-w-[980px]">
               <thead>
-                <tr className="bg-slate-50">
+                <tr className="bg-subsurface">
                   {["Mã giường", "Mã bệnh án", "Mã bệnh nhân", "Khoa", "Thời gian nhận giường", "Thời gian trả giường", "Lý do kết thúc"].map(
                     (label) => (
                       <th className={TH} key={label}>
@@ -219,25 +220,25 @@ export default function BedCapacityReport({
               <tbody>
                 {data.stays.length === 0 && (
                   <tr>
-                    <td className="px-5 py-8 text-center text-sm text-slate-500" colSpan={7}>
+                    <td className="px-5 py-8 text-center text-sm text-text-muted" colSpan={7}>
                       Chưa có lượt sử dụng giường nào.
                     </td>
                   </tr>
                 )}
                 {paginatedStays.map(({ record, stay }, index) => (
                   <tr
-                    className="border-t border-slate-100 text-sm text-slate-600"
+                    className={TR_HOVER}
                     key={`${record.id}-${stay.bedCode}-${index}`}
                   >
-                    <td className={TD}><strong className="text-slate-900">{stay.bedCode}</strong></td>
+                    <td className={TD}><strong className="text-text-primary">{stay.bedCode}</strong></td>
                     <td className={TD}>{record.id}</td>
-                    <td className={TD}><strong className="text-blue-700">{record.patientCode}</strong></td>
+                    <td className={TD}><strong className="text-brand-deep">{record.patientCode}</strong></td>
                     <td className={TD}>{stay.department}</td>
                     <td className={TD}>{stay.from}</td>
                     <td className={TD}>
                       {stay.to ?? (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2 py-1 text-xs font-bold text-blue-700">
-                          <span className="size-1.5 rounded-full bg-blue-500" />
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-info/25 bg-info-bg px-2.5 py-0.5 text-xs font-bold text-info">
+                          <span className="size-1.5 rounded-full bg-info" />
                           Đang sử dụng
                         </span>
                       )}

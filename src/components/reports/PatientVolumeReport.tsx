@@ -7,6 +7,8 @@ import type { AuthUser } from "@/types/account"
 import { exportReportCsv } from "@/utils/reportExport"
 import {
   EmptyReport,
+  FILTER_CONTROL,
+  FILTER_CONTROL_ERROR,
   OutcomeChart,
   PatientPyramid,
   ReportFilterBar,
@@ -15,6 +17,7 @@ import {
   ReportPanel,
   TD,
   TH,
+  TR_HOVER,
   type ReportState,
 } from "./ReportParts"
 
@@ -75,11 +78,7 @@ export default function PatientVolumeReport({
     )
   }
 
-  const inputClass = `h-10 w-full rounded-lg border bg-white px-3 text-sm outline-none ${
-    state === "error"
-      ? "border-red-400 ring-2 ring-red-100"
-      : "border-slate-300 focus:border-emerald-600"
-  }`
+  const inputClass = state === "error" ? FILTER_CONTROL_ERROR : FILTER_CONTROL
 
   return (
     <div>
@@ -93,16 +92,16 @@ export default function PatientVolumeReport({
         <div className="flex flex-col gap-5 xl:flex-row xl:items-end">
           <div>
             <FieldLabel>Chu kỳ báo cáo</FieldLabel>
-            <div className="inline-flex rounded-lg bg-slate-100 p-1">
+            <div className="inline-flex rounded-lg bg-subsurface p-1">
               {(["month", "year"] as const).map((item) => (
                 <button
                   key={item}
                   type="button"
                   onClick={() => setPeriod(item)}
-                  className={`rounded-md px-4 py-2 text-xs font-bold transition ${
+                  className={`cursor-pointer rounded-md px-4 py-2 text-xs font-bold transition ${
                     period === item
-                      ? "bg-white text-emerald-700 shadow-sm"
-                      : "text-slate-500"
+                      ? "bg-surface text-brand-deep shadow-clinical-xs"
+                      : "text-text-muted hover:text-text-primary"
                   }`}
                 >
                   {item === "month" ? "Theo tháng" : "Theo năm"}
@@ -154,7 +153,7 @@ export default function PatientVolumeReport({
         </div>
         <p
           className={`mt-3 flex items-center gap-2 text-xs ${
-            state === "error" ? "font-semibold text-red-600" : "text-slate-500"
+            state === "error" ? "font-semibold text-critical" : "text-text-muted"
           }`}
         >
           {state === "error" && <NamedIcon name="alert" className="size-4" />}
@@ -187,7 +186,7 @@ export default function PatientVolumeReport({
           >
             <table className="w-full min-w-[640px]">
               <thead>
-                <tr className="bg-slate-50">
+                <tr className="bg-subsurface">
                   <th className={TH}>Nhóm tuổi</th>
                   <th className={`${TH} text-right`}>Nam</th>
                   <th className={`${TH} text-right`}>Nữ</th>
@@ -197,12 +196,12 @@ export default function PatientVolumeReport({
               </thead>
               <tbody>
                 {paginatedRows.map((row) => (
-                  <tr className="border-t border-slate-100 text-sm text-slate-600" key={row[0]}>
-                    <td className={`${TD} font-semibold text-slate-800`}>{row[0]}</td>
+                  <tr className={TR_HOVER} key={row[0]}>
+                    <td className={`${TD} font-semibold text-text-primary`}>{row[0]}</td>
                     <td className={`${TD} text-right`}>{row[1]}</td>
                     <td className={`${TD} text-right`}>{row[2]}</td>
                     <td className={`${TD} text-right`}>{row[3]}</td>
-                    <td className={`${TD} text-right font-bold text-slate-900`}>{row[4]}</td>
+                    <td className={`${TD} text-right font-bold text-text-primary`}>{row[4]}</td>
                   </tr>
                 ))}
               </tbody>
@@ -213,7 +212,10 @@ export default function PatientVolumeReport({
               totalItems={AGE_ROWS.length}
               pageSize={agePageSize}
               onPageChange={setAgePage}
-              onPageSizeChange={setAgePageSize}
+              onPageSizeChange={(size) => {
+                setAgePageSize(size)
+                setAgePage(1)
+              }}
               pageSizeOptions={[5, 10, 20]}
               itemLabel="nhóm tuổi"
             />
