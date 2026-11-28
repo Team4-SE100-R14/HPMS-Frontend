@@ -203,7 +203,7 @@ export default function LongitudinalVitalsPanel({
                 Chưa đủ dữ liệu để dựng biểu đồ diễn tiến ({filteredPoints.length}/2 lần đo)
               </div>
               <p className="mt-1 text-xs leading-relaxed text-text-secondary">
-                Theo quy chuẩn RPT-04, cần tối thiểu 2 phiếu sinh hiệu trong cửa sổ thời gian đã chọn cho {patientName}. Hãy thử mở rộng sang &ldquo;Năm&rdquo; hoặc &ldquo;Tất cả&rdquo;.
+                Cần tối thiểu 2 phiếu sinh hiệu trong cửa sổ thời gian đã chọn cho {patientName}. Hãy thử mở rộng sang &ldquo;Năm&rdquo; hoặc &ldquo;Tất cả&rdquo;.
               </p>
             </div>
           </div>

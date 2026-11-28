@@ -7,10 +7,10 @@ import MedicationSafetyReport from "./MedicationSafetyReport"
 import PatientVolumeReport from "./PatientVolumeReport"
 
 const REPORT_ITEMS = [
-  { id: "rpt01", code: "RPT-01", label: "Tiếp nhận & Lượng bệnh nhân" },
-  { id: "rpt02", code: "RPT-02", label: "Giường bệnh & Công suất" },
-  { id: "rpt03", code: "RPT-03", label: "Mô hình bệnh tật ICD-10" },
-  { id: "rpt06", code: "RPT-06", label: "An toàn dùng thuốc" },
+  { id: "rpt01", label: "Tiếp nhận & Lượng bệnh nhân" },
+  { id: "rpt02", label: "Giường bệnh & Công suất" },
+  { id: "rpt03", label: "Mô hình bệnh tật ICD-10" },
+  { id: "rpt06", label: "An toàn dùng thuốc" },
 ] as const
 
 export type ReportId = (typeof REPORT_ITEMS)[number]["id"]
@@ -59,13 +59,10 @@ export default function ReportsPage({
               <span className="block font-heading text-xs font-bold">
                 {report.label}
               </span>
-              <span className="mt-0.5 block font-mono text-[11px] font-semibold text-text-muted">
-                {report.code}
-              </span>
             </button>
           ))}
           <div className="ml-auto hidden shrink-0 self-center text-xs text-text-muted lg:block">
-            Nhật ký kiểm toán (RPT-05) nằm trong nhóm Nhân sự &amp; Bảo mật
+            Nhật ký kiểm toán nằm trong nhóm Nhân sự &amp; Bảo mật
           </div>
         </div>
       )}

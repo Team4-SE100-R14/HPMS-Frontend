@@ -84,7 +84,7 @@ export default function IcdPatternReport({
     if (state !== "data") return
     onExported(
       exportReportCsv(
-        "RPT-03",
+        "mo-hinh-benh-tat-icd10",
         "Báo cáo Mô hình bệnh tật ICD-10",
         [
           ["Kỳ báo cáo", `${from} đến ${to}`],
@@ -103,7 +103,6 @@ export default function IcdPatternReport({
   return (
     <div>
       <ReportHeading
-        code="RPT-03"
         title="Báo cáo Mô hình bệnh tật ICD-10"
         description="Phân tích cơ cấu chẩn đoán xác định theo mã và nhóm bệnh ICD-10 trong kỳ báo cáo."
         onExport={exportCsv}

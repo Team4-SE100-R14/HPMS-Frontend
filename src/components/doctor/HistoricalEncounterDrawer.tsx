@@ -170,7 +170,7 @@ export default function HistoricalEncounterDrawer({
                 Phụ lục bệnh án ({allAddenda.length})
               </div>
               <div className="text-xs text-text-muted">
-                Theo REQ-EXAM-07, bác sĩ đang điều trị có thể thêm phụ lục mà không sửa nội dung gốc.
+                Bác sĩ đang điều trị có thể thêm phụ lục mà không sửa nội dung gốc.
               </div>
             </div>
             {encounter.locked && (

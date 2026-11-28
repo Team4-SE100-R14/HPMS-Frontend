@@ -9,20 +9,15 @@ export type ReportKpiTone = "default" | "green" | "blue" | "gray" | "red" | "amb
 export function ReportHeading({
   title,
   description,
-  code,
   onExport,
 }: {
   title: string
   description: string
-  code: string
   onExport: () => void
 }) {
   return (
     <div className="mb-6 flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
       <div>
-        <div className="mb-2 inline-flex items-center rounded-xs border border-brand-primary/30 bg-brand-surface px-2 py-0.5 font-mono text-[11px] font-bold tracking-wide text-brand-deep">
-          {code}
-        </div>
         <h1 className="font-heading text-xl font-bold tracking-tight text-text-primary sm:text-2xl">
           {title}
         </h1>

@@ -70,7 +70,7 @@ export default function MedicationSafetyReport({
     if (state !== "data") return
     onExported(
       exportReportCsv(
-        "RPT-06",
+        "an-toan-dung-thuoc",
         "Báo cáo An toàn dùng thuốc",
         [
           ["Kỳ báo cáo", `${from} đến ${to}`],
@@ -93,7 +93,6 @@ export default function MedicationSafetyReport({
   return (
     <div>
       <ReportHeading
-        code="RPT-06"
         title="Báo cáo An toàn dùng thuốc"
         description="Theo dõi cảnh báo dị ứng, tương tác thuốc và nguồn kiểm tra trong quá trình kê đơn điện tử."
         onExport={exportCsv}

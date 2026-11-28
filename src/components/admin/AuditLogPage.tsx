@@ -173,11 +173,10 @@ function AuditDrawer({ entry, onClose }: { entry: AuditEntry; onClose: () => voi
       </div>
 
       <div className="flex-1 overflow-y-auto p-6">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-3">
           {[
             ['Mã phiên', 'SESS-8812'],
             ['Phân hệ', 'CPOE'],
-            ['Quy tắc', 'BR-RX-02'],
             ['Băm', 'SHA256-VALID'],
           ].map(([label, value]) => (
             <div className="admin-card-interactive rounded-xl border border-border-subtle bg-subsurface p-3" key={label}>
@@ -325,7 +324,7 @@ function AuditTable() {
           Báo cáo tuân thủ và truy vết
         </div>
         <h1 className="heading-page mt-1 text-2xl font-bold text-text-primary">
-          Nhật ký kiểm toán hệ thống (RPT-05)
+          Nhật ký kiểm toán hệ thống
         </h1>
         <p className="mt-1 text-sm text-text-muted">
           Tra cứu toàn bộ hoạt động nghiệp vụ và sự kiện truy cập có lưu vết.

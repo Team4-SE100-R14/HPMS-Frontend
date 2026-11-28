@@ -61,7 +61,7 @@ export default function PatientVolumeReport({
     if (state !== "data") return
     onExported(
       exportReportCsv(
-        "RPT-01",
+        "tiep-nhan-luong-benh-nhan",
         "Báo cáo Tiếp nhận & Lượng bệnh nhân",
         [
           ["Kỳ báo cáo", `${from} đến ${to}`],
@@ -83,7 +83,6 @@ export default function PatientVolumeReport({
   return (
     <div>
       <ReportHeading
-        code="RPT-01"
         title="Báo cáo Tiếp nhận & Lượng bệnh nhân"
         description="Theo dõi cơ cấu người bệnh, kết luận điều trị và xu hướng tiếp nhận theo kỳ báo cáo."
         onExport={exportCsv}

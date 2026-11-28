@@ -89,7 +89,7 @@ export default function BedCapacityReport({
   const exportCsv = () => {
     onExported(
       exportReportCsv(
-        "RPT-02",
+        "giuong-benh-cong-suat",
         "Báo cáo Giường bệnh & Công suất",
         [
           ["Khoa", applied || "Tất cả"],
@@ -126,7 +126,6 @@ export default function BedCapacityReport({
   return (
     <div>
       <ReportHeading
-        code="RPT-02"
         title="Báo cáo Giường bệnh & Công suất"
         description="Đánh giá tình trạng sử dụng, hiệu suất luân chuyển và công suất giường theo khoa điều trị. Số liệu lấy trực tiếp từ module Nội trú."
         onExport={exportCsv}

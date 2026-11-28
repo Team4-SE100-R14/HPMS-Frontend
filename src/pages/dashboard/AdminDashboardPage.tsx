@@ -86,7 +86,7 @@ interface NavGroupConfig {
   label: string
   description: string
   icon: typeof Hospital
-  items: ReadonlyArray<{ id: AdminTabId; label: string; code?: string }>
+  items: ReadonlyArray<{ id: AdminTabId; label: string }>
 }
 
 const ADMIN_GROUPS: readonly NavGroupConfig[] = [
@@ -109,7 +109,7 @@ const ADMIN_GROUPS: readonly NavGroupConfig[] = [
     icon: ShieldCheck,
     items: [
       { id: "accounts", label: "Tài khoản bệnh viện" },
-      { id: "audit", label: "Nhật ký kiểm toán", code: "RPT-05" },
+      { id: "audit", label: "Nhật ký kiểm toán" },
     ],
   },
   {
@@ -118,10 +118,10 @@ const ADMIN_GROUPS: readonly NavGroupConfig[] = [
     description: "Thống kê tiếp nhận, công suất giường, ICD-10 và an toàn thuốc",
     icon: FileText,
     items: [
-      { id: "rpt01", label: "Tiếp nhận & Lượng BN", code: "RPT-01" },
-      { id: "rpt02", label: "Giường bệnh & Công suất", code: "RPT-02" },
-      { id: "rpt03", label: "Mô hình bệnh tật", code: "RPT-03" },
-      { id: "rpt06", label: "An toàn dùng thuốc", code: "RPT-06" },
+      { id: "rpt01", label: "Tiếp nhận & Lượng BN" },
+      { id: "rpt02", label: "Giường bệnh & Công suất" },
+      { id: "rpt03", label: "Mô hình bệnh tật" },
+      { id: "rpt06", label: "An toàn dùng thuốc" },
     ],
   },
 ]
@@ -341,17 +341,6 @@ export default function AdminDashboardPage() {
                   }`}
                 >
                   <span>{item.label}</span>
-                  {item.code && (
-                    <span
-                      className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
-                        isSelected
-                          ? "bg-brand-surface text-brand-deep"
-                          : "bg-subsurface text-text-muted"
-                      }`}
-                    >
-                      {item.code}
-                    </span>
-                  )}
                 </button>
               )
             })}

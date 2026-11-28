@@ -150,7 +150,7 @@ export function resetMfa(
             workstation: "Máy trạm minh họa",
             action: "Đặt lại MFA",
             actionTone: "amber",
-            object: `${target.username} · REQ-AUTH-05 · ${reason.trim()}`,
+            object: `${target.username} · ${reason.trim()}`,
             result: "Thành công",
           },
           ...entries,

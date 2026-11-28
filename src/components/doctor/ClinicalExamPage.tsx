@@ -278,7 +278,7 @@ export default function ClinicalExamPage({
           <ClinicalSection
             number="02"
             title="Hồ sơ sức khỏe"
-            description="Tự động truy vấn khi gọi bệnh nhân (REQ-EXAM-02) · Chỉ đọc"
+            description="Tự động truy vấn khi gọi bệnh nhân · Chỉ đọc"
             action={
               <Tooltip content="Dữ liệu từ hồ sơ bệnh nhân. Không chỉnh sửa trực tiếp.">
                 <span className="cursor-help inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3 py-1 text-xs font-semibold text-text-secondary">

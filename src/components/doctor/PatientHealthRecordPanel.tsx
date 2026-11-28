@@ -101,7 +101,7 @@ export default function PatientHealthRecordPanel({
     },
     {
       key: "vitals",
-      label: "Diễn tiến sinh hiệu (RPT-04)",
+      label: "Diễn tiến sinh hiệu",
       count: patient.vitalHistory.length,
     },
   ];
