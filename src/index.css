@@ -211,6 +211,30 @@ body {
   color: var(--text-primary);
 }
 
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select:not(:disabled),
+  input[type="date"]:not(:disabled),
+  input[type="month"]:not(:disabled),
+  input[type="datetime-local"]:not(:disabled),
+  input[type="time"]:not(:disabled),
+  input[type="week"]:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="month"]::-webkit-calendar-picker-indicator,
+  input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator,
+  input[type="week"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+  }
+}
+
 h1,
 h2,
 h3,
@@ -416,7 +440,7 @@ code,
     background-color 120ms ease-out;
 }
 .interactive-peek:hover {
-  border-color: rgba(8, 145, 178, 0.45);
+  border-color: color-mix(in srgb, var(--color-brand-primary) 45%, transparent);
   box-shadow: var(--shadow-clinical-sm);
 }
 
@@ -428,6 +452,62 @@ code,
 }
 .interactive-tactile:active {
   transform: scale(0.98);
+}
+
+/* Admin cards, charts & table micro-interactions */
+.admin-card-interactive {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease-out;
+}
+.admin-card-interactive:hover {
+  transform: translateY(-3px) scale(1.025);
+  box-shadow: var(--shadow-clinical-lg);
+  border-color: color-mix(in srgb, var(--color-brand-primary) 45%, transparent);
+}
+
+.admin-panel-elevate {
+  transition:
+    box-shadow 220ms ease-out,
+    border-color 180ms ease-out;
+}
+.admin-panel-elevate:hover {
+  box-shadow: var(--shadow-clinical-md);
+  border-color: color-mix(in srgb, var(--color-brand-primary) 28%, transparent);
+}
+
+.admin-table-row {
+  transition:
+    background-color 160ms ease-out,
+    box-shadow 180ms ease-out;
+}
+.admin-table-row:hover {
+  background-color: color-mix(in srgb, var(--color-brand-surface) 60%, transparent);
+  box-shadow: inset 4px 0 0 0 var(--color-brand-primary);
+}
+
+.admin-cell-pop {
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms ease-out;
+}
+.admin-cell-pop:hover {
+  transform: scale(1.045);
+  background-color: var(--color-brand-surface);
+  position: relative;
+  z-index: 5;
+  border-radius: var(--radius-sm);
+}
+
+.admin-bar-fill {
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 180ms ease-out,
+    box-shadow 220ms ease-out;
+  transform-origin: left center;
 }
 
 /* Scrollbar */

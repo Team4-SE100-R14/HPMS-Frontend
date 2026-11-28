@@ -94,7 +94,7 @@ export default function MedicalRecordAddendumModal({
           />
           <div>
             <span className="font-bold">Lưu ý:</span> Phiếu khám gốc đã bị khóa
-            bất biến. Mọi thông tin bổ sung (REQ-EXAM-07) sẽ được lưu thành phụ
+            bất biến. Mọi thông tin bổ sung sẽ được lưu thành phụ
             lục độc lập kèm lý do và dấu thời gian.
           </div>
         </div>

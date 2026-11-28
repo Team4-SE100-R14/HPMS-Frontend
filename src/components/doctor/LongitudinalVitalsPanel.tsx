@@ -203,7 +203,7 @@ export default function LongitudinalVitalsPanel({
                 Chưa đủ dữ liệu để dựng biểu đồ diễn tiến ({filteredPoints.length}/2 lần đo)
               </div>
               <p className="mt-1 text-xs leading-relaxed text-text-secondary">
-                Theo quy chuẩn RPT-04, cần tối thiểu 2 phiếu sinh hiệu trong cửa sổ thời gian đã chọn cho {patientName}. Hãy thử mở rộng sang &ldquo;Năm&rdquo; hoặc &ldquo;Tất cả&rdquo;.
+                Cần tối thiểu 2 phiếu sinh hiệu trong cửa sổ thời gian đã chọn cho {patientName}. Hãy thử mở rộng sang &ldquo;Năm&rdquo; hoặc &ldquo;Tất cả&rdquo;.
               </p>
             </div>
           </div>
@@ -297,7 +297,7 @@ export default function LongitudinalVitalsPanel({
               <path
                 d={diastolicPath}
                 fill="none"
-                stroke="#0ea5e9"
+                stroke="var(--color-brand-secondary)"
                 strokeWidth={2}
                 strokeDasharray="5 4"
               />
@@ -305,7 +305,7 @@ export default function LongitudinalVitalsPanel({
             <path
               d={primaryPath}
               fill="none"
-              stroke="#0f766e"
+              stroke="var(--color-brand-deep)"
               strokeWidth={2.5}
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -331,8 +331,8 @@ export default function LongitudinalVitalsPanel({
                       cx={cx}
                       cy={yFor(point.diastolic)}
                       r={3.5}
-                      fill="#0ea5e9"
-                      stroke="#ffffff"
+                      fill="var(--color-brand-secondary)"
+                      stroke="var(--color-surface)"
                       strokeWidth={1.5}
                     />
                   )}
@@ -340,8 +340,8 @@ export default function LongitudinalVitalsPanel({
                     cx={cx}
                     cy={cy}
                     r={hasAlert ? 5.5 : 4}
-                    fill={hasAlert ? "#dc2626" : "#0f766e"}
-                    stroke="#ffffff"
+                    fill={hasAlert ? "var(--color-critical)" : "var(--color-brand-deep)"}
+                    stroke="var(--color-surface)"
                     strokeWidth={1.75}
                   />
                   <text
@@ -372,15 +372,15 @@ export default function LongitudinalVitalsPanel({
           {metric === "bp" && (
             <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-text-muted">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-4 rounded bg-[#0f766e]" />
+                <span className="h-2 w-4 rounded bg-brand-deep" />
                 Tâm thu
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-4 rounded bg-[#0ea5e9]" />
+                <span className="h-2 w-4 rounded bg-brand-secondary" />
                 Tâm trương
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-[#dc2626]" />
+                <span className="h-2.5 w-2.5 rounded-full bg-critical" />
                 Điểm có cảnh báo y tế
               </span>
             </div>

@@ -8,6 +8,7 @@ import AuthenticatorSetupPage from "@/pages/auth/AuthenticatorSetupPage";
 import { PATHS } from "./paths";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { AccountsPage } from "@/pages/admin/AccountsPage";
+import { StaffMfaPage } from "@/pages/admin/StaffMfaPage";
 import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
 import { InternalLoginPage } from "@/pages/auth/InternalLoginPage";
 import { LoginPage } from "@/pages/auth/LoginPage";
@@ -63,6 +64,7 @@ const patientRoutes: RouteObject[] = [
 const adminRoutes: RouteObject[] = [
   { path: PATHS.DASHBOARD.ADMIN, element: <AdminDashboardPage /> },
   { path: PATHS.ADMIN.ACCOUNTS, element: <AccountsPage /> },
+  { path: PATHS.ADMIN.STAFF_MFA, element: <StaffMfaPage /> },
 ];
 
 export const router = createBrowserRouter([
