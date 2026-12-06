@@ -1,0 +1,219 @@
+import type { BaseResponse } from "@/types/common";
+
+/**
+ * Fallback Vietnamese messages aligned with Backend `AuthErrorCode` and `SystemErrorCode`.
+ */
+export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
+  // AuthErrorCode
+  AUTH_001: "Thông tin đăng nhập không hợp lệ.",
+  AUTH_002:
+    "Tài khoản đang bị khóa tạm thời do nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút hoặc liên hệ Quản trị viên.",
+  AUTH_003: "Tài khoản đã bị vô hiệu hóa.",
+  AUTH_004:
+    "Phiên xác thực không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.",
+  AUTH_005: "Mã xác thực không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.",
+  AUTH_006:
+    "Nhập sai mã xác thực quá 3 lần. Vui lòng đăng nhập lại từ đầu.",
+  AUTH_007: "Tài khoản đã thiết lập xác thực 2 bước.",
+  AUTH_008: "Tài khoản chưa thiết lập xác thực 2 bước.",
+  AUTH_009:
+    "Chưa khởi tạo thiết lập xác thực 2 bước hoặc phiên thiết lập đã hết hạn.",
+  AUTH_010:
+    "Mã khôi phục không hợp lệ hoặc đã dùng hết. Vui lòng liên hệ Quản trị viên để xác minh danh tính và đặt lại MFA.",
+  AUTH_011:
+    "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.",
+  AUTH_012: "Mật khẩu hiện tại không đúng.",
+  AUTH_013: "Mật khẩu mới phải khác mật khẩu hiện tại.",
+
+  // SystemErrorCode
+  SYS_001: "Đã xảy ra lỗi hệ thống không mong muốn. Vui lòng thử lại sau.",
+  SYS_002: "Dữ liệu không hợp lệ.",
+  SYS_003: "Không tìm thấy tài nguyên.",
+  SYS_004: "Phương thức HTTP không được hỗ trợ.",
+  SYS_005: "Thao tác với cơ sở dữ liệu thất bại.",
+  SYS_006: "Tham số không hợp lệ.",
+  SYS_007: "Dữ liệu xung đột hoặc đã tồn tại.",
+  SYS_008: "Cần đăng nhập hoặc phiên làm việc đã hết hạn.",
+  SYS_009: "Bạn không có quyền thực hiện thao tác này.",
+  SYS_010: "Bạn gửi quá nhiều yêu cầu. Vui lòng thử lại sau.",
+  SYS_011: "Nội dung yêu cầu sai định dạng hoặc không đọc được.",
+  SYS_012: "Định dạng nội dung không được hỗ trợ.",
+  SYS_013:
+    "Dịch vụ lưu trữ tệp tạm thời không khả dụng. Vui lòng thử lại sau.",
+};
+
+const HTTP_STATUS_MESSAGES: Readonly<Record<number, string>> = {
+  400: "Yêu cầu không hợp lệ. Vui lòng kiểm tra lại thông tin đã nhập.",
+  401: "Phiên đăng nhập đã hết hạn hoặc thông tin xác thực không hợp lệ.",
+  403: "Bạn không có quyền thực hiện thao tác này.",
+  404: "Không tìm thấy tài nguyên yêu cầu.",
+  408: "Yêu cầu quá thời gian chờ. Vui lòng thử lại.",
+  409: "Dữ liệu xung đột hoặc đã tồn tại.",
+  423: "Tài khoản đang bị tạm khóa. Vui lòng thử lại sau hoặc liên hệ Quản trị viên.",
+  429: "Bạn gửi quá nhiều yêu cầu. Vui lòng thử lại sau ít phút.",
+  500: "Hệ thống đang gặp sự cố. Vui lòng thử lại sau.",
+  502: "Không thể kết nối đến máy chủ dịch vụ. Vui lòng thử lại sau.",
+  503: "Hệ thống đang bảo trì hoặc quá tải. Vui lòng thử lại sau.",
+  504: "Máy chủ phản hồi quá chậm. Vui lòng thử lại sau.",
+};
+
+export interface ApiErrorOptions {
+  status: number;
+  errorCode?: string | null;
+  message: string;
+  fieldErrors?: Record<string, string>;
+  isNetworkError?: boolean;
+  isTimeout?: boolean;
+  isAborted?: boolean;
+  cause?: unknown;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly errorCode: string | null;
+  readonly fieldErrors?: Record<string, string>;
+  readonly isNetworkError: boolean;
+  readonly isTimeout: boolean;
+  readonly isAborted: boolean;
+
+  constructor(options: ApiErrorOptions) {
+    super(options.message);
+    this.name = "ApiError";
+    this.status = options.status;
+    this.errorCode = options.errorCode ?? null;
+    this.fieldErrors = options.fieldErrors;
+    this.isNetworkError = Boolean(options.isNetworkError);
+    this.isTimeout = Boolean(options.isTimeout);
+    this.isAborted = Boolean(options.isAborted);
+    if (options.cause !== undefined) {
+      Object.defineProperty(this, "cause", {
+        value: options.cause,
+        enumerable: false,
+        configurable: true,
+      });
+    }
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function extractFieldErrors(data: unknown): Record<string, string> | undefined {
+  if (!isRecord(data)) return undefined;
+  const entries = Object.entries(data).filter(
+    (entry): entry is [string, string] => typeof entry[1] === "string",
+  );
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
+/**
+ * Map a failed HTTP response + parsed JSON body (`BaseResponse`) to `ApiError`.
+ */
+export function parseBaseResponseError(
+  httpStatus: number,
+  body: unknown,
+): ApiError {
+  if (isRecord(body)) {
+    const response = body as Partial<BaseResponse<unknown>>;
+    const status =
+      typeof response.status === "number" && response.status > 0
+        ? response.status
+        : httpStatus;
+    const errorCode =
+      typeof response.errorCode === "string" && response.errorCode.trim()
+        ? response.errorCode.trim()
+        : null;
+    const backendMessage =
+      typeof response.message === "string" && response.message.trim()
+        ? response.message.trim()
+        : null;
+
+    const fieldErrors = extractFieldErrors(response.data);
+    const mappedByCode = errorCode ? ERROR_CODE_MESSAGES[errorCode] : undefined;
+    const mappedByStatus =
+      HTTP_STATUS_MESSAGES[status] ?? HTTP_STATUS_MESSAGES[httpStatus];
+
+    const message =
+      backendMessage ||
+      mappedByCode ||
+      mappedByStatus ||
+      "Đã xảy ra lỗi không xác định. Vui lòng thử lại.";
+
+    return new ApiError({
+      status,
+      errorCode,
+      message,
+      fieldErrors,
+    });
+  }
+
+  return new ApiError({
+    status: httpStatus,
+    errorCode: null,
+    message:
+      HTTP_STATUS_MESSAGES[httpStatus] ||
+      `Yêu cầu thất bại (mã HTTP ${httpStatus}). Vui lòng thử lại.`,
+  });
+}
+
+/**
+ * Normalize any thrown fetch/client error into an `ApiError` with a Vietnamese UI message.
+ */
+export function toApiError(error: unknown, isTimeoutSignal = false): ApiError {
+  if (error instanceof ApiError) {
+    return error;
+  }
+
+  if (
+    error instanceof DOMException ||
+    (error instanceof Error && error.name === "AbortError")
+  ) {
+    if (isTimeoutSignal) {
+      return new ApiError({
+        status: 408,
+        errorCode: null,
+        message: "Yêu cầu quá thời gian chờ. Vui lòng thử lại.",
+        isTimeout: true,
+        cause: error,
+      });
+    }
+    return new ApiError({
+      status: 0,
+      errorCode: null,
+      message: "Yêu cầu đã bị hủy.",
+      isAborted: true,
+      cause: error,
+    });
+  }
+
+  if (error instanceof TypeError) {
+    return new ApiError({
+      status: 0,
+      errorCode: null,
+      message:
+        "Không thể kết nối tới máy chủ. Vui lòng kiểm tra kết nối mạng và thử lại.",
+      isNetworkError: true,
+      cause: error,
+    });
+  }
+
+  return new ApiError({
+    status: 0,
+    errorCode: null,
+    message: "Đã xảy ra lỗi không mong muốn. Vui lòng thử lại.",
+    cause: error,
+  });
+}
+
+export function getErrorMessage(
+  error: unknown,
+  fallback = "Đã xảy ra lỗi. Vui lòng thử lại.",
+): string {
+  if (error instanceof ApiError) {
+    return error.message || fallback;
+  }
+  const normalized = toApiError(error);
+  return normalized.message || fallback;
+}
+

@@ -1,11 +1,11 @@
 import { Link } from "react-router-dom";
 import Favicon from "@/components/ui/Favicon";
+import { useAuth } from "@/hooks/useAuth";
 import type { SecurityProfile } from "@/types/security";
-import { readAuthSession } from "@/utils/authSession";
 import { getDashboardPathForRole } from "@/utils/session";
 
 export function SecurityHeader({ profile }: { profile: SecurityProfile }) {
-  const session = readAuthSession();
+  const { user: session } = useAuth();
   const dashboardPath = getDashboardPathForRole(session?.role);
 
   return (
