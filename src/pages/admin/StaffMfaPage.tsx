@@ -73,8 +73,12 @@ export function StaffMfaPage() {
   if (user.role !== "admin") return null
 
   const onLogout = async () => {
-    await logout()
-    navigate(getLoginPathForRole(user.role), { replace: true })
+    try {
+      await logout()
+      navigate(getLoginPathForRole(user.role), { replace: true })
+    } catch {
+      // AuthProvider displays the error toast when server logout confirmation fails.
+    }
   }
 
   const onHome = () => {

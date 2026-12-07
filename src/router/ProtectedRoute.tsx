@@ -7,6 +7,7 @@ import { useAuth } from "@/hooks/useAuth";
 import type { Role } from "@/types";
 import { getErrorMessage } from "@/services/apiError";
 import { authService } from "@/services/authService";
+import { clearSession } from "@/services/tokenStore";
 import { backendRoleToUserRole, normalizeAllowedRole } from "@/utils/jwt";
 import { getDashboardPathForRole, getLoginPathForRole } from "@/utils/session";
 import { PATHS } from "./paths";
@@ -55,7 +56,7 @@ function ForcePasswordChangeView({ loginPath }: { loginPath: string }) {
     setSubmitting(true);
     try {
       await authService.changePassword({ currentPassword, newPassword });
-      await logout();
+      clearSession({ broadcast: true });
       navigate(loginPath, {
         replace: true,
         state: {
@@ -71,8 +72,16 @@ function ForcePasswordChangeView({ loginPath }: { loginPath: string }) {
   };
 
   const handleLogout = async () => {
-    await logout();
-    navigate(loginPath, { replace: true });
+    setError("");
+    setSubmitting(true);
+    try {
+      await logout();
+      navigate(loginPath, { replace: true });
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (

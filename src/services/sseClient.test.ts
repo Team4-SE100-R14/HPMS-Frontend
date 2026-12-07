@@ -141,4 +141,107 @@ describe("sseClient", () => {
     expect(states[states.length - 1]).toBe("closed");
     expect(errors[0]).toContain("Không có quyền");
   });
+
+  it("invokes onId and onRetry callbacks immediately for control-only blocks without dispatching events", () => {
+    const events: SseEvent[] = [];
+    const seenIds: string[] = [];
+    const seenRetries: number[] = [];
+    const parser = createSseParser((evt) => events.push(evt), {
+      onId: (id) => seenIds.push(id),
+      onRetry: (retry) => seenRetries.push(retry),
+    });
+
+    parser.feed("id: ctrl-1\nretry: 3000\n\n");
+
+    expect(events).toEqual([]);
+    expect(seenIds).toEqual(["ctrl-1"]);
+    expect(seenRetries).toEqual([3000]);
+  });
+
+  it("persists Last-Event-ID and retry delay from control-only SSE blocks across reconnects", async () => {
+    let callCount = 0;
+    const seenHeaders: Array<Record<string, string>> = [];
+    const receivedEvents: SseEvent[] = [];
+
+    const fetchMock = vi.fn().mockImplementation(async (_url, init) => {
+      callCount += 1;
+      seenHeaders.push(init?.headers as Record<string, string>);
+
+      if (callCount === 1) {
+        return new Response(
+          streamFromChunks(["id: ctrl-99\nretry: 10\n\n"]),
+          { status: 200, headers: { "Content-Type": "text/event-stream" } },
+        );
+      }
+
+      return new Response(
+        streamFromChunks(["id: evt-100\nevent: alert\ndata: {\"ok\":true}\n\n"]),
+        { status: 200, headers: { "Content-Type": "text/event-stream" } },
+      );
+    });
+
+    let subscription!: ReturnType<typeof connectSse>;
+    await new Promise<void>((resolve) => {
+      subscription = connectSse({
+        path: "/v1/monitoring/alerts/stream",
+        baseReconnectDelayMs: 500,
+        maxReconnectDelayMs: 1000,
+        fetchImpl: fetchMock as unknown as typeof fetch,
+        getAccessToken: () => "valid-non-jwt-test-token",
+        onEvent(event) {
+          receivedEvents.push(event);
+          subscription.close();
+          resolve();
+        },
+      });
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(seenHeaders[0]["Last-Event-ID"]).toBeUndefined();
+    expect(seenHeaders[1]["Last-Event-ID"]).toBe("ctrl-99");
+    expect(subscription.getLastEventId()).toBe("evt-100");
+    expect(receivedEvents).toHaveLength(1);
+  });
+
+  it("clears Last-Event-ID when server sends an empty id field", async () => {
+    let callCount = 0;
+    const seenHeaders: Array<Record<string, string>> = [];
+
+    const fetchMock = vi.fn().mockImplementation(async (_url, init) => {
+      callCount += 1;
+      seenHeaders.push(init?.headers as Record<string, string>);
+
+      if (callCount === 1) {
+        return new Response(
+          streamFromChunks(["id: evt-1\ndata: one\n\nid:\n\n"]),
+          { status: 200, headers: { "Content-Type": "text/event-stream" } },
+        );
+      }
+
+      return new Response(
+        streamFromChunks(["data: two\n\n"]),
+        { status: 200, headers: { "Content-Type": "text/event-stream" } },
+      );
+    });
+
+    const received: SseEvent[] = [];
+    await new Promise<void>((resolve) => {
+      const sub = connectSse({
+        path: "/v1/monitoring/alerts/stream",
+        baseReconnectDelayMs: 5,
+        maxReconnectDelayMs: 10,
+        fetchImpl: fetchMock as unknown as typeof fetch,
+        getAccessToken: () => "valid-non-jwt-test-token",
+        onEvent(event) {
+          received.push(event);
+          if (received.length === 2) {
+            sub.close();
+            resolve();
+          }
+        },
+      });
+    });
+
+    expect(seenHeaders[1]["Last-Event-ID"]).toBeUndefined();
+  });
 });

@@ -184,6 +184,7 @@ export default function MfaModal({
   };
 
   const handleCancel = () => {
+    if (busy || verifying.current) return;
     clearMfaSetupCache(mfaToken);
     onCancel();
   };
@@ -202,7 +203,12 @@ export default function MfaModal({
   }
 
   return (
-    <Modal titleId={titleId} descriptionId="mfa-description" onClose={handleCancel}>
+    <Modal
+      titleId={titleId}
+      descriptionId="mfa-description"
+      onClose={handleCancel}
+      dismissible={!busy}
+    >
       <div className="flex items-start gap-3 border-b border-border-subtle px-6 py-5">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-surface text-brand-deep">
           <Shield />
@@ -230,8 +236,9 @@ export default function MfaModal({
         <button
           type="button"
           aria-label="Quay lại đăng nhập"
+          disabled={busy}
           onClick={handleCancel}
-          className="cursor-pointer rounded-md p-1.5 text-text-muted hover:bg-subsurface hover:text-text-secondary"
+          className="cursor-pointer rounded-md p-1.5 text-text-muted hover:bg-subsurface hover:text-text-secondary disabled:cursor-not-allowed disabled:opacity-40"
         >
           <X aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
         </button>
@@ -512,13 +519,14 @@ export default function MfaModal({
             <div className="text-center">
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => {
                   setRecovery((value) => !value);
                   setRecoveryCode("");
                   setDigits(Array(6).fill(""));
                   setError("");
                 }}
-                className="cursor-pointer text-sm font-medium text-brand-deep hover:underline"
+                className="cursor-pointer text-sm font-medium text-brand-deep hover:underline disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {recovery
                   ? "Quay lại mã xác thực 6 số"

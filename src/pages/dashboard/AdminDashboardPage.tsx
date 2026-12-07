@@ -139,8 +139,12 @@ export default function AdminDashboardPage() {
       : DEMO_USERS.admin.user
 
   const onLogout = async () => {
-    await logout()
-    navigate(getLoginPathForRole(user.role), { replace: true })
+    try {
+      await logout()
+      navigate(getLoginPathForRole(user.role), { replace: true })
+    } catch {
+      // AuthProvider displays the error toast when server logout confirmation fails.
+    }
   }
 
   const [tab, setTab] = useState<AdminTabId>("clinics")

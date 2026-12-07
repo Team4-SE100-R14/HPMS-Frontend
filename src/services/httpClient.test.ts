@@ -175,5 +175,53 @@ describe("httpClient & single-flight refresh", () => {
 
     expect(refreshSpy).not.toHaveBeenCalled();
   });
+
+  it("aborts with timeout error if response body stalls after headers arrive", async () => {
+    const stalledStream = new ReadableStream<Uint8Array>({
+      start() {
+        // Intentionally never enqueue or close to simulate stalled body transfer.
+      },
+    });
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(stalledStream, {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      httpClient.get("/v1/encounters/mine", { skipAuth: true, timeoutMs: 25 }),
+    ).rejects.toMatchObject({
+      status: 408,
+      isTimeout: true,
+    });
+  });
+
+  it("aborts with isAborted when external signal aborts while reading response body", async () => {
+    const externalController = new AbortController();
+    const stalledStream = new ReadableStream<Uint8Array>({
+      start() {},
+    });
+    const fetchMock = vi.fn().mockImplementation(async () => {
+      setTimeout(() => externalController.abort(), 15);
+      return new Response(stalledStream, {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      httpClient.get("/v1/encounters/mine", {
+        skipAuth: true,
+        signal: externalController.signal,
+        timeoutMs: 5000,
+      }),
+    ).rejects.toMatchObject({
+      status: 0,
+      isAborted: true,
+    });
+  });
 });
 

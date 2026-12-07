@@ -58,11 +58,19 @@ function appendQuery(
   return url.includes("?") ? `${url}&${serialized}` : `${url}?${serialized}`;
 }
 
+export interface SseParserCallbacks {
+  onId?: (id: string) => void;
+  onRetry?: (retryMs: number) => void;
+}
+
 /**
  * Incremental WHATWG Server-Sent Events parser supporting multi-line data,
  * custom event names, `id`, `retry`, CRLF/LF endings, and heartbeat comments.
  */
-export function createSseParser(onDispatch: (event: SseEvent) => void): {
+export function createSseParser(
+  onDispatch: (event: SseEvent) => void,
+  callbacks?: SseParserCallbacks,
+): {
   feed: (chunk: string) => void;
   flush: () => void;
 } {
@@ -120,11 +128,14 @@ export function createSseParser(onDispatch: (event: SseEvent) => void): {
         if (!value.includes("\0")) {
           lastEventId = value;
           hasIdField = true;
+          callbacks?.onId?.(value);
         }
         break;
       case "retry":
         if (/^\d+$/.test(value)) {
-          retryMs = Number.parseInt(value, 10);
+          const parsed = Number.parseInt(value, 10);
+          retryMs = parsed;
+          callbacks?.onRetry?.(parsed);
         }
         break;
       default:
@@ -275,7 +286,7 @@ export function connectSse(options: SseClientOptions): SseSubscription {
       "Cache-Control": "no-cache",
       Authorization: `Bearer ${token}`,
     };
-    if (lastEventId !== null) {
+    if (lastEventId !== null && lastEventId !== "") {
       headers["Last-Event-ID"] = lastEventId;
     }
 
@@ -340,15 +351,25 @@ export function connectSse(options: SseClientOptions): SseSubscription {
 
       const reader = response.body.getReader();
       const decoder = new TextDecoder("utf-8");
-      const parser = createSseParser((event) => {
-        if (event.id !== undefined) {
-          lastEventId = event.id;
-        }
-        if (event.retry !== undefined) {
-          serverRetryMs = event.retry;
-        }
-        options.onEvent(event);
-      });
+      const parser = createSseParser(
+        (event) => {
+          if (event.id !== undefined) {
+            lastEventId = event.id;
+          }
+          if (event.retry !== undefined) {
+            serverRetryMs = event.retry;
+          }
+          options.onEvent(event);
+        },
+        {
+          onId(id) {
+            lastEventId = id;
+          },
+          onRetry(retry) {
+            serverRetryMs = retry;
+          },
+        },
+      );
 
       while (!closed) {
         const { done, value } = await reader.read();

@@ -106,12 +106,54 @@ function combineSignals(
   };
 }
 
-async function parseResponseBody(response: Response): Promise<unknown> {
+function abortErrorFromSignal(signal: AbortSignal): unknown {
+  if (signal.reason instanceof Error || signal.reason instanceof DOMException) {
+    return signal.reason;
+  }
+  return new DOMException("The operation was aborted.", "AbortError");
+}
+
+async function readResponseText(
+  response: Response,
+  signal?: AbortSignal,
+): Promise<string> {
+  if (!signal) {
+    return response.text();
+  }
+  if (signal.aborted) {
+    void response.body?.cancel?.().catch(() => {});
+    throw abortErrorFromSignal(signal);
+  }
+
+  let onAbort: (() => void) | undefined;
+  const textPromise = response.text();
+  const abortPromise = new Promise<never>((_resolve, reject) => {
+    onAbort = () => {
+      void textPromise.catch(() => {});
+      void response.body?.cancel?.().catch(() => {});
+      reject(abortErrorFromSignal(signal));
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+
+  try {
+    return await Promise.race([textPromise, abortPromise]);
+  } finally {
+    if (onAbort) {
+      signal.removeEventListener("abort", onAbort);
+    }
+  }
+}
+
+async function parseResponseBody(
+  response: Response,
+  signal?: AbortSignal,
+): Promise<unknown> {
   if (response.status === 204 || response.status === 205) {
     return null;
   }
 
-  const text = await response.text();
+  const text = await readResponseText(response, signal);
   if (!text.trim()) {
     return null;
   }
@@ -159,6 +201,7 @@ async function executeEnvelope<T>(
   );
 
   let response: Response;
+  let parsed: unknown;
   try {
     response = await globalThis.fetch(url, {
       method: options.method ?? "GET",
@@ -167,33 +210,34 @@ async function executeEnvelope<T>(
       credentials: "include",
       signal,
     });
-  } catch (error) {
-    cleanup();
-    throw toApiError(error, isTimeoutTriggered());
-  }
 
-  cleanup();
+    if (
+      response.status === 401 &&
+      !hasRetried &&
+      !options.skipAuth &&
+      !options.skipRefresh &&
+      !options.token &&
+      !isAuthFlowPath(path)
+    ) {
+      const refreshedToken = await runSingleFlightRefresh(bearer ?? undefined);
+      if (refreshedToken) {
+        void response.body?.cancel?.().catch(() => {});
+        cleanup();
+        return executeEnvelope<T>(path, options, true);
+      }
 
-  if (
-    response.status === 401 &&
-    !hasRetried &&
-    !options.skipAuth &&
-    !options.skipRefresh &&
-    !options.token &&
-    !isAuthFlowPath(path)
-  ) {
-    const refreshedToken = await runSingleFlightRefresh();
-    if (refreshedToken) {
-      return executeEnvelope<T>(path, options, true);
+      parsed = await parseResponseBody(response, signal);
+      clearSession();
+      notifySessionExpired();
+      throw parseBaseResponseError(response.status, parsed);
     }
 
-    const parsed = await parseResponseBody(response);
-    clearSession();
-    notifySessionExpired();
-    throw parseBaseResponseError(response.status, parsed);
+    parsed = await parseResponseBody(response, signal);
+  } catch (error) {
+    throw toApiError(error, isTimeoutTriggered());
+  } finally {
+    cleanup();
   }
-
-  const parsed = await parseResponseBody(response);
 
   if (!response.ok) {
     throw parseBaseResponseError(response.status, parsed);

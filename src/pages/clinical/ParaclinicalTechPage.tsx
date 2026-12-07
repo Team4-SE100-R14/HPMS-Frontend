@@ -52,8 +52,12 @@ export function ParaclinicalTechPage({
   const handleLogout =
     onLogout ??
     (async () => {
-      await logout();
-      navigate(PATHS.AUTH.INTERNAL_LOGIN, { replace: true });
+      try {
+        await logout();
+        navigate(PATHS.AUTH.INTERNAL_LOGIN, { replace: true });
+      } catch {
+        // AuthProvider displays the error toast when server logout confirmation fails.
+      }
     });
 
   const [page, setPage] = useState<"queue" | "result">("queue");

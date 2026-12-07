@@ -449,8 +449,12 @@ export default function ReceptionistDashboardPage({
   const handleLogout =
     onLogout ??
     (async () => {
-      await logout();
-      navigate(getLoginPathForRole(effectiveUser.role), { replace: true });
+      try {
+        await logout();
+        navigate(getLoginPathForRole(effectiveUser.role), { replace: true });
+      } catch {
+        // AuthProvider displays the error toast when server logout confirmation fails.
+      }
     });
 
   // 1. Registry & Active Patient State

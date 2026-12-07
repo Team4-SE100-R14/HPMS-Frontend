@@ -14,6 +14,7 @@ export {
   type SseClientOptions,
   type SseConnectionState,
   type SseEvent,
+  type SseParserCallbacks,
   type SseSubscription,
 } from "./sseClient";
 export {
@@ -23,7 +24,9 @@ export {
   getSessionClaims,
   getSessionUser,
   runSingleFlightRefresh,
+  runSingleFlightRefreshWithResult,
   setSession,
   subscribeSession,
+  type RefreshResult,
 } from "./tokenStore";
 

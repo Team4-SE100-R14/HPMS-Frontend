@@ -174,8 +174,12 @@ export default function RoleDashboardPage({ user }: { user: AuthUser }) {
   const active = data.items[activeIndex];
 
   const logout = async () => {
-    await signOut();
-    navigate(getLoginPathForRole(user.role), { replace: true });
+    try {
+      await signOut();
+      navigate(getLoginPathForRole(user.role), { replace: true });
+    } catch {
+      // AuthProvider displays the error toast when server logout confirmation fails.
+    }
   };
 
   return (

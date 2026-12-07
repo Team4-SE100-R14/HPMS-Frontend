@@ -73,8 +73,12 @@ export default function AccountSecurityPage() {
     activeContext.hasActiveSession && activeContext.role !== "physician";
 
   const handleLogout = async () => {
-    await logout();
-    navigate(loginPath, { replace: true });
+    try {
+      await logout();
+      navigate(loginPath, { replace: true });
+    } catch {
+      // AuthProvider displays the error toast when server logout confirmation fails.
+    }
   };
 
   const openDialog = (next: SecurityDialog) => {

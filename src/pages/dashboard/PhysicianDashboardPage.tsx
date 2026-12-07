@@ -62,8 +62,12 @@ export default function PhysicianDashboardPage() {
       : FALLBACK_PHYSICIAN
 
   const onLogout = async () => {
-    await logout()
-    navigate(PATHS.AUTH.INTERNAL_LOGIN, { replace: true })
+    try {
+      await logout()
+      navigate(PATHS.AUTH.INTERNAL_LOGIN, { replace: true })
+    } catch {
+      // AuthProvider displays the error toast when server logout confirmation fails.
+    }
   }
 
   const [patientId, setPatientId] = useState("BN-2026-0901")

@@ -169,8 +169,12 @@ export default function AuthenticatorSetupPage() {
               <Button
                 variant="secondary"
                 onClick={async () => {
-                  await logout();
-                  navigate(backLoginPath, { replace: true });
+                  try {
+                    await logout();
+                    navigate(backLoginPath, { replace: true });
+                  } catch {
+                    // AuthProvider displays the error toast when server logout confirmation fails.
+                  }
                 }}
               >
                 Quay lại đăng nhập

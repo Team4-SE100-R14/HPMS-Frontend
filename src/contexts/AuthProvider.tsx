@@ -5,7 +5,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { authService } from "@/services/authService";
+import { Toast } from "@/components/ui/Toast";
+import { getErrorMessage } from "@/services/apiError";
+import {
+  confirmServerLogout,
+  performTokenRefresh,
+} from "@/services/authSession";
 import {
   bootstrapSessionOnce,
   clearSession,
@@ -21,22 +26,13 @@ import {
 import type { AuthTokenResponse } from "@/types/auth";
 import { AuthContext, type AuthContextValue, type AuthStatus } from "./authContext";
 
-async function performTokenRefresh(): Promise<string | null> {
-  try {
-    const response = await authService.refreshToken();
-    const decoded = setSession(response.accessToken);
-    return decoded ? response.accessToken : null;
-  } catch {
-    return null;
-  }
-}
-
 registerRefreshHandler(performTokenRefresh);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [bootstrapping, setBootstrapping] = useState<boolean>(
     () => !getAccessToken(),
   );
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const [, setVersion] = useState(0);
 
   const syncFromStore = useCallback(() => {
@@ -91,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const completeAuthSession = useCallback(
     (tokenResponse: AuthTokenResponse, displayHint?: string | null) => {
       setSession(tokenResponse.accessToken, displayHint);
+      setLogoutError(null);
       setBootstrapping(false);
       return getSessionUser();
     },
@@ -100,14 +97,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshSession = useCallback(() => runSingleFlightRefresh(), []);
 
   const logout = useCallback(async (options?: { allDevices?: boolean }) => {
+    setLogoutError(null);
     try {
-      if (getAccessToken()) {
-        await authService.logout({ allDevices: options?.allDevices });
-      }
-    } catch {
-      // Clear local in-memory session even if the token already expired or network failed.
-    } finally {
-      clearSession();
+      await confirmServerLogout(options);
+    } catch (error) {
+      const detail = getErrorMessage(error);
+      setLogoutError(
+        `Không thể xác nhận đăng xuất với máy chủ. Phiên của bạn vẫn có thể còn hiệu lực — vui lòng thử lại. (${detail})`,
+      );
+      throw error;
     }
   }, []);
 
@@ -132,7 +130,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [status, user, claims, completeAuthSession, refreshSession, logout],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      {logoutError && (
+        <Toast
+          tone="error"
+          message={logoutError}
+          onClose={() => setLogoutError(null)}
+        />
+      )}
+    </AuthContext.Provider>
+  );
 }
 
 export default AuthProvider;
