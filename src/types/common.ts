@@ -60,6 +60,7 @@ export const SystemErrorCode = {
   RATE_LIMIT_EXCEEDED: "SYS_010",
   MALFORMED_REQUEST: "SYS_011",
   UNSUPPORTED_MEDIA_TYPE: "SYS_012",
+  STORAGE_UNAVAILABLE: "SYS_013",
 } as const;
 
 export type SystemErrorCodeType = (typeof SystemErrorCode)[keyof typeof SystemErrorCode];
