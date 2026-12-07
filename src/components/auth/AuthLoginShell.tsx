@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import MfaModal from "@/components/auth/MfaModal";
 import Button from "@/components/ui/Button";
 import {
@@ -10,45 +10,17 @@ import {
 } from "@/components/ui/Icon";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { TextInput } from "@/components/ui/TextInput";
-import type { AuthUser } from "@/types/account";
-import {
-  MFA_ROLES,
-  resolveDemoAccount,
-  type DemoUserEntry,
-} from "@/utils/demoUsers";
-import {
-  completeMfaSetup,
-  readMfaState,
-  requireMfaSetup,
-} from "@/utils/mfaLifecycle";
-import { verifyPatientPassword } from "@/utils/patientPassword";
-import { getDashboardPathForRole, writeDemoSession } from "@/utils/session";
+import { useAuth } from "@/hooks/useAuth";
+import { ApiError, getErrorMessage } from "@/services/apiError";
+import { authService } from "@/services/authService";
+import type { AuthTokenResponse, MfaStep } from "@/types/auth";
+import { backendRoleToUserRole } from "@/utils/jwt";
+import { getDashboardPathForRole } from "@/utils/session";
 
-interface Attempt {
-  failures: number;
-  lockedUntil: number;
-}
-
-const ATTEMPTS_KEY = "hpms-login-attempts";
-const MFA_DEMO_SYNC_KEY = "hpms-mfa-demo-sync-v2";
-const MFA_DEMO_ACCOUNTS_TO_SYNC = ["NV-26-004", "BN-26-0001", "BN-26-0089"];
-
-function readAttempts(): Record<string, Attempt> {
-  try {
-    const value = JSON.parse(localStorage.getItem(ATTEMPTS_KEY) || "{}");
-    return Object.fromEntries(
-      Object.entries(value).filter((entry): entry is [string, Attempt] => {
-        const attempt = entry[1] as Attempt | null;
-        return (
-          !!attempt &&
-          Number.isFinite(attempt.failures) &&
-          Number.isFinite(attempt.lockedUntil)
-        );
-      }),
-    );
-  } catch {
-    return {};
-  }
+interface PendingMfaChallenge {
+  identifier: string;
+  mfaToken: string;
+  nextStep: MfaStep;
 }
 
 export interface AuthLoginShellProps {
@@ -71,13 +43,12 @@ export interface AuthLoginShellProps {
   password: string;
   onUsernameChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
-  isAccountAllowed: (entry: DemoUserEntry) => string | null;
-  errorExtras?: ReactNode;
   extraModals?: ReactNode;
   onAttemptClearError?: number;
 }
 
 export function AuthLoginShell({
+  portal,
   brandBadge,
   brandTitle,
   brandSubtitle,
@@ -96,136 +67,80 @@ export function AuthLoginShell({
   password,
   onUsernameChange,
   onPasswordChange,
-  isAccountAllowed,
-  errorExtras,
   extraModals,
   onAttemptClearError,
 }: AuthLoginShellProps) {
   const navigate = useNavigate();
-  const [remember, setRemember] = useState(true);
+  const location = useLocation();
+  const { isAuthenticated, user, completeAuthSession } = useAuth();
+
   const currentClearSignal = onAttemptClearError ?? 0;
   const [errorState, setErrorState] = useState<{
     message: string;
-    wrongPortal: boolean;
+    isLocked: boolean;
     signal: number;
   } | null>(null);
   const activeError =
     errorState && errorState.signal === currentClearSignal ? errorState : null;
   const error = activeError?.message || "";
-  const wrongPortalNotice = activeError?.wrongPortal || false;
-  const [attempts, setAttempts] = useState(readAttempts);
-  const [now, setNow] = useState(Date.now);
-  const [pendingMfa, setPendingMfa] = useState<AuthUser | null>(null);
+  const isLockedError = activeError?.isLocked || false;
 
-  const resolved = resolveDemoAccount(username);
-  const canonicalAccount =
-    resolved?.accountKey || username.trim().toLowerCase() || "";
+  const [submitting, setSubmitting] = useState(false);
+  const [pendingMfa, setPendingMfa] = useState<PendingMfaChallenge | null>(
+    null,
+  );
 
-  const lockedUntil = canonicalAccount
-    ? attempts[canonicalAccount]?.lockedUntil || 0
-    : 0;
-  const secondsLeft = Math.max(0, Math.ceil((lockedUntil - now) / 1000));
-  const countdown = `${Math.floor(secondsLeft / 60)
-    .toString()
-    .padStart(2, "0")}:${(secondsLeft % 60).toString().padStart(2, "0")}`;
+  const locationState = location.state as {
+    passwordChangedNotice?: string;
+  } | null;
 
   useEffect(() => {
-    try {
-      if (localStorage.getItem(MFA_DEMO_SYNC_KEY) === "done") return;
-      MFA_DEMO_ACCOUNTS_TO_SYNC.forEach(requireMfaSetup);
-      localStorage.setItem(MFA_DEMO_SYNC_KEY, "done");
-    } catch {
-      // The demo remains usable when browser storage is unavailable.
+    if (isAuthenticated && user) {
+      navigate(getDashboardPathForRole(user.role), { replace: true });
     }
-  }, []);
+  }, [isAuthenticated, user, navigate]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(attempts));
-    } catch {
-      // The preview still works when browser storage is unavailable.
-    }
-  }, [attempts]);
-
-  useEffect(() => {
-    if (!lockedUntil) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [lockedUntil]);
-
-  const routeAfterAuth = (user: AuthUser) => {
-    writeDemoSession(user);
-    navigate(getDashboardPathForRole(user.role), { replace: true });
+  const handleAuthenticated = (tokens: AuthTokenResponse) => {
+    const identifier = pendingMfa?.identifier || username.trim();
+    const loggedInUser = completeAuthSession(tokens, identifier);
+    setPendingMfa(null);
+    const targetRole =
+      loggedInUser?.role ?? backendRoleToUserRole(tokens.role);
+    navigate(getDashboardPathForRole(targetRole), { replace: true });
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const timestamp = Date.now();
-    setNow(timestamp);
+    if (submitting) return;
+
+    const identifier = username.trim();
+    if (!identifier || !password) return;
+
     setErrorState(null);
+    setSubmitting(true);
 
-    if (!canonicalAccount) return;
-    if ((attempts[canonicalAccount]?.lockedUntil || 0) > timestamp) return;
-
-    if (!resolved) {
-      setErrorState({
-        message: "Tên đăng nhập hoặc mã định danh không tồn tại.",
-        wrongPortal: false,
-        signal: currentClearSignal,
-      });
-      return;
-    }
-
-    const portalRejection = isAccountAllowed(resolved.entry);
-    if (portalRejection) {
-      setErrorState({
-        message: portalRejection,
-        wrongPortal: true,
-        signal: currentClearSignal,
-      });
-      return;
-    }
-
-    const passwordValid =
-      resolved.entry.user.role === "patient"
-        ? await verifyPatientPassword(password, resolved.entry.password)
-        : resolved.entry.password === password;
-
-    if (!passwordValid) {
-      const previous = attempts[canonicalAccount];
-      const failures =
-        (previous?.lockedUntil ? 0 : previous?.failures || 0) + 1;
-      setAttempts((current) => ({
-        ...current,
-        [canonicalAccount]: {
-          failures,
-          lockedUntil: failures >= 5 ? timestamp + 15 * 60 * 1000 : 0,
-        },
-      }));
-      if (failures < 5) {
-        setErrorState({
-          message:
-            "Tên đăng nhập hoặc mật khẩu không chính xác. Vui lòng thử lại.",
-          wrongPortal: false,
-          signal: currentClearSignal,
-        });
-      }
-      return;
-    }
-
-    const next = { ...attempts };
-    delete next[canonicalAccount];
     try {
-      localStorage.setItem(ATTEMPTS_KEY, JSON.stringify(next));
-    } catch {
-      // Clear in-memory counter even when storage is unavailable.
-    }
-    setAttempts(next);
+      const response =
+        portal === "internal"
+          ? await authService.loginStaff({ identifier, password })
+          : await authService.loginPatient({ identifier, password });
 
-    if (MFA_ROLES.has(resolved.entry.user.role)) {
-      setPendingMfa(resolved.entry.user);
-    } else {
-      routeAfterAuth(resolved.entry.user);
+      setPendingMfa({
+        identifier,
+        mfaToken: response.mfaToken,
+        nextStep: response.nextStep,
+      });
+    } catch (err) {
+      const isLocked =
+        err instanceof ApiError &&
+        (err.status === 423 || err.errorCode === "AUTH_002");
+      setErrorState({
+        message: getErrorMessage(err),
+        isLocked,
+        signal: currentClearSignal,
+      });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -261,6 +176,20 @@ export function AuthLoginShell({
             </h1>
             <p className="body-clinical mt-1.5 text-text-muted">{subheading}</p>
 
+            {locationState?.passwordChangedNotice && (
+              <div
+                role="status"
+                className="body-clinical mt-4 flex items-start gap-2 rounded-lg border border-normal/30 bg-normal-bg p-3 text-normal"
+              >
+                <ShieldCheck
+                  aria-hidden="true"
+                  strokeWidth={1.75}
+                  className="mt-0.5 h-5 w-5 shrink-0"
+                />
+                <p>{locationState.passwordChangedNotice}</p>
+              </div>
+            )}
+
             {quickFillSection && (
               <>
                 <div className="mt-5">{quickFillSection}</div>
@@ -287,6 +216,7 @@ export function AuthLoginShell({
                 label={usernameLabel}
                 placeholder={usernamePlaceholder}
                 value={username}
+                disabled={submitting}
                 onChange={(event) => {
                   onUsernameChange(event.target.value);
                   setErrorState(null);
@@ -299,40 +229,37 @@ export function AuthLoginShell({
                 label="Mật khẩu"
                 placeholder="Nhập mật khẩu"
                 value={password}
+                disabled={submitting}
                 onChange={(event) => {
                   onPasswordChange(event.target.value);
                   setErrorState(null);
                 }}
               />
 
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <label className="caption-meta flex cursor-pointer items-center gap-2 text-text-secondary sm:text-sm">
-                  <input
-                    type="checkbox"
-                    checked={remember}
-                    onChange={(event) => setRemember(event.target.checked)}
-                    className="h-4 w-4 cursor-pointer rounded-[var(--radius-xs)] border-border-strong accent-brand-deep"
-                  />
-                  Ghi nhớ phiên đăng nhập
-                </label>
+              <div className="flex flex-wrap items-center justify-end gap-3">
                 {secondaryAction}
               </div>
 
-              {error && !secondsLeft && (
+              {error && (
                 <div
-                  id="login-error"
+                  id={isLockedError ? "lockout-message" : "login-error"}
                   role="alert"
-                  className="body-clinical flex items-start gap-2 rounded-lg border border-cpoe-block-border bg-cpoe-block-bg p-3 text-cpoe-block"
+                  className="body-clinical flex items-start gap-2.5 rounded-lg border border-cpoe-block-border bg-cpoe-block-bg p-3.5 text-cpoe-block"
                 >
-                  <AlertCircle
-                    aria-hidden="true"
-                    strokeWidth={1.75}
-                    className="mt-0.5 h-5 w-5 shrink-0"
-                  />
-                  <div className="space-y-1">
-                    <p>{error}</p>
-                    {wrongPortalNotice && errorExtras}
-                  </div>
+                  {isLockedError ? (
+                    <Lock
+                      aria-hidden="true"
+                      strokeWidth={1.75}
+                      className="mt-0.5 h-5 w-5 shrink-0"
+                    />
+                  ) : (
+                    <AlertCircle
+                      aria-hidden="true"
+                      strokeWidth={1.75}
+                      className="mt-0.5 h-5 w-5 shrink-0"
+                    />
+                  )}
+                  <p>{error}</p>
                 </div>
               )}
 
@@ -340,44 +267,20 @@ export function AuthLoginShell({
                 type="submit"
                 fullWidth
                 size="lg"
-                disabled={!username.trim() || !password || secondsLeft > 0}
+                disabled={submitting || !username.trim() || !password}
               >
-                {submitLabel}
+                {submitting ? "Đang xác thực…" : submitLabel}
                 <ArrowRight
                   aria-hidden="true"
                   strokeWidth={1.75}
                   className="h-4 w-4"
                 />
               </Button>
-
-              {secondsLeft > 0 && (
-                <div
-                  id="lockout-message"
-                  role="alert"
-                  className="body-clinical flex items-start gap-3 rounded-lg border border-cpoe-block-border bg-cpoe-block-bg p-4 text-cpoe-block"
-                >
-                  <Lock
-                    aria-hidden="true"
-                    strokeWidth={1.75}
-                    className="mt-0.5 h-5 w-5 shrink-0"
-                  />
-                  <p>
-                    Tài khoản bị tạm khóa 15 phút do nhập sai mật khẩu quá 5 lần
-                    liên tiếp. Thời gian mở khóa còn lại:{" "}
-                    <strong className="mono-data">{countdown}</strong>. Liên hệ
-                    Quản trị viên để được mở khóa sớm.
-                  </p>
-                </div>
-              )}
             </form>
 
             {selectedQuickFillLabel && (
               <p className="caption-meta mt-5 text-center text-text-muted">
-                Thông tin tài khoản minh họa đã được điền cho{" "}
-                <strong className="text-text-secondary">
-                  {selectedQuickFillLabel}
-                </strong>
-                .
+                {selectedQuickFillLabel}
               </p>
             )}
           </div>
@@ -403,12 +306,12 @@ export function AuthLoginShell({
 
       {pendingMfa && (
         <MfaModal
-          key={pendingMfa.id}
-          user={pendingMfa}
-          requireSetup={readMfaState(pendingMfa.id).needsSetup}
-          onSetupCompleted={() => completeMfaSetup(pendingMfa.id)}
+          key={pendingMfa.mfaToken}
+          identifier={pendingMfa.identifier}
+          mfaToken={pendingMfa.mfaToken}
+          nextStep={pendingMfa.nextStep}
           onCancel={() => setPendingMfa(null)}
-          onVerified={() => routeAfterAuth(pendingMfa)}
+          onAuthenticated={handleAuthenticated}
         />
       )}
     </main>
