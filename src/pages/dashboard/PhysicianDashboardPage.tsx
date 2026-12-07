@@ -1,8 +1,5 @@
 import { useCallback, useState } from "react"
-import { useNavigate } from "react-router-dom"
 import type { AuthUser } from "@/components/layout/TopNav"
-import { useAuth } from "@/hooks/useAuth"
-import { PATHS } from "@/router/paths"
 import ClinicalExamPage from "@/components/doctor/ClinicalExamPage"
 import PatientQueue from "@/components/doctor/PatientQueue"
 import UnifiedInpatientWorkspace, {
@@ -46,24 +43,16 @@ const NAV_ITEMS = [
   },
 ]
 
-const FALLBACK_PHYSICIAN: AuthUser = {
-  id: "BS001",
-  name: "BS. Trần Minh Khoa",
-  role: "physician",
-  department: "Phòng khám Ngoại trú",
-}
-
 export default function PhysicianDashboardPage() {
-  const navigate = useNavigate()
-  const { user: sessionUser, logout } = useAuth()
-  const user: AuthUser =
-    sessionUser && sessionUser.role === "physician"
-      ? sessionUser
-      : FALLBACK_PHYSICIAN
+  const user: AuthUser = {
+    id: "BS001",
+    name: "BS. Trần Minh Khoa",
+    role: "physician",
+    department: "Phòng khám Ngoại trú",
+  }
 
-  const onLogout = async () => {
-    await logout()
-    navigate(PATHS.AUTH.INTERNAL_LOGIN, { replace: true })
+  const onLogout = () => {
+    window.location.assign("/login")
   }
 
   const [patientId, setPatientId] = useState("BN-2026-0901")

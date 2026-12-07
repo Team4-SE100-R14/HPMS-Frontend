@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ShieldCheck } from "@/components/ui/Icon";
-import { useAuth } from "@/hooks/useAuth";
 import { PATHS } from "@/router/paths";
-import { isInternalRole } from "@/utils/session";
+import { isInternalRole, readDemoSession } from "@/utils/session";
 
 export interface SessionMenuUser {
   id?: string;
@@ -44,12 +43,11 @@ export function SessionSecurityMenu({
   controls?: SessionSecurityControls | null;
 }) {
   const navigate = useNavigate();
-  const { user: authUser } = useAuth();
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
-  const activeUser = user ?? authUser;
+  const activeUser = user ?? readDemoSession();
   const staffUser = isInternalRole(activeUser?.role);
 
   useEffect(() => {
