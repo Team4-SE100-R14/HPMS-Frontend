@@ -7,7 +7,6 @@ import { Check, FileText, FlaskConical, Upload, Zap } from "@/components/ui/Icon
 import { Pagination } from "@/components/ui/Pagination";
 import { TextArea } from "@/components/ui/TextArea";
 import { TextInput } from "@/components/ui/TextInput";
-import { useAuth } from "@/hooks/useAuth";
 import { PATHS } from "@/router/paths";
 import {
   acceptClinicalOrder,
@@ -24,6 +23,7 @@ import {
   getMetricTemplatesForService,
 } from "@/utils/paraclinicalCatalog";
 import { PARACLINICAL_DEMO_USER } from "@/utils/demoUsers";
+import { clearDemoSession, readDemoSession } from "@/utils/session";
 
 export interface ParaclinicalTechPageProps {
   user?: AuthUser;
@@ -37,7 +37,7 @@ export function ParaclinicalTechPage({
   onLogout,
 }: ParaclinicalTechPageProps) {
   const navigate = useNavigate();
-  const { user: sessionUser, logout } = useAuth();
+  const sessionUser = readDemoSession();
   const effectiveUser: AuthUser =
     user ??
     (sessionUser && sessionUser.role !== "patient"
@@ -51,9 +51,9 @@ export function ParaclinicalTechPage({
 
   const handleLogout =
     onLogout ??
-    (async () => {
-      await logout();
-      navigate(PATHS.AUTH.INTERNAL_LOGIN, { replace: true });
+    (() => {
+      clearDemoSession();
+      navigate(PATHS.AUTH.INTERNAL_LOGIN);
     });
 
   const [page, setPage] = useState<"queue" | "result">("queue");

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Link,
   useLocation,
@@ -16,13 +16,15 @@ import {
   RecoveryConfirmDialog,
 } from "@/components/security/RecoveryCodesDialogs";
 import { securityProfile } from "@/components/security/securityFixtures";
-import { useAuth } from "@/hooks/useAuth";
 import { PATHS } from "@/router/paths";
 import type { SecurityDialog, SecurityPreviewState } from "@/types/security";
 import {
+  AUTH_SESSION_KEY,
+  clearDemoSession,
   getDashboardPathForRole,
   getLoginPathForRole,
   resolveSecurityContext,
+  SESSION_STORAGE_KEY,
 } from "@/utils/session";
 
 export default function AccountSecurityPage() {
@@ -30,10 +32,24 @@ export default function AccountSecurityPage() {
   const preview: SecurityPreviewState = "default";
   const [notice, setNotice] = useState("");
   const [codesReplaced, setCodesReplaced] = useState(false);
+  const [, setSessionEpoch] = useState(0);
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const { user: sessionUser, logout } = useAuth();
+
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (
+        event.key === SESSION_STORAGE_KEY ||
+        event.key === AUTH_SESSION_KEY ||
+        event.key === null
+      ) {
+        setSessionEpoch((n) => n + 1);
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const locationState = location.state as {
     from?: string;
@@ -46,11 +62,7 @@ export default function AccountSecurityPage() {
     locationState?.from === PATHS.PATIENT.PORTAL ||
     locationState?.role === "patient";
 
-  const activeContext = resolveSecurityContext(
-    sessionUser,
-    securityProfile,
-    preferPatient,
-  );
+  const activeContext = resolveSecurityContext(securityProfile, preferPatient);
   const activeProfile = {
     displayName: activeContext.displayName,
     username: activeContext.username,
@@ -72,9 +84,9 @@ export default function AccountSecurityPage() {
   const canRegenerateRecoveryCodes =
     activeContext.hasActiveSession && activeContext.role !== "physician";
 
-  const handleLogout = async () => {
-    await logout();
-    navigate(loginPath, { replace: true });
+  const handleLogout = () => {
+    clearDemoSession();
+    navigate(loginPath);
   };
 
   const openDialog = (next: SecurityDialog) => {

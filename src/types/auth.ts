@@ -15,7 +15,6 @@ export type BackendRole =
   | "DOCTOR"
   | "NURSE"
   | "PARACLINICAL_TECHNICIAN"
-  | "RECEPTIONIST"
   | "PATIENT";
 
 /**
@@ -135,56 +134,6 @@ export interface MfaRecoveryCode {
 // ==============================================================================
 // Authentication DTOs (Request / Response)
 // ==============================================================================
-
-export type MfaStep = "MFA_SETUP" | "MFA_VERIFY";
-
-export interface LoginRequest {
-  identifier: string;
-  password: string;
-}
-
-export interface LoginResponse {
-  nextStep: MfaStep;
-  mfaToken: string;
-  expiresInSeconds: number;
-}
-
-export interface MfaSetupResponse {
-  secret: string;
-  otpAuthUri: string;
-  expiresInSeconds: number;
-}
-
-export interface AuthTokenResponse {
-  accessToken: string;
-  tokenType: string;
-  expiresInSeconds: number;
-  role: BackendRole;
-  recoveryCodes?: string[] | null;
-  mustChangePassword: boolean;
-}
-
-export interface ChangePasswordRequest {
-  currentPassword: string;
-  newPassword: string;
-}
-
-export interface LogoutRequest {
-  allDevices?: boolean;
-}
-
-export interface AccessTokenClaims {
-  sub: string;
-  jti?: string;
-  iss?: string;
-  iat?: number;
-  exp: number;
-  token_type: "access" | "mfa_pending";
-  role?: BackendRole;
-  sid?: string;
-  khoaPhongIds?: string[];
-  pwd_change_required?: boolean;
-}
 
 export interface LoginPayload {
   username: string;

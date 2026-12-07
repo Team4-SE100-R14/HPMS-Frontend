@@ -1,19 +1,25 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import QRCode from "qrcode";
 import { NewRecoveryCodesModal } from "./RecoveryCodesModals";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import { TextInput } from "@/components/ui/TextInput";
 import { AlertCircle, Copy, ShieldCheck, X } from "@/components/ui/Icon";
-import { ApiError, getErrorMessage } from "@/services/apiError";
-import { authService, clearMfaSetupCache } from "@/services/authService";
-import type {
-  AuthTokenResponse,
-  MfaSetupResponse,
-  MfaStep,
-} from "@/types/auth";
-import { remainingSeconds } from "@/utils/totp";
+import {
+  consumeRecoveryCode,
+  normalizeRecoveryCode,
+  regenerateRecoveryCodes,
+} from "@/utils/mfaLifecycle";
+import {
+  DEMO_SECRET_BASE32,
+  DEMO_SECRET_LABEL,
+  PROTOTYPE_MFA_CODE,
+  remainingSeconds,
+} from "@/utils/totp";
+import type { AuthUser } from "@/types/account";
+import qrPlaceholder from "@/assets/totp-qr-placeholder.svg";
 
+const ERROR_MESSAGE =
+  "Mã xác thực không hợp lệ. Vui lòng nhập mã thử nghiệm 481920.";
 const GHOST =
   "cursor-pointer rounded-lg px-4 py-2.5 font-heading text-sm font-semibold text-text-secondary transition-colors hover:bg-subsurface disabled:cursor-not-allowed";
 const INPUT =
@@ -25,41 +31,34 @@ function Shield() {
   );
 }
 
-export interface MfaModalProps {
-  identifier: string;
-  mfaToken: string;
-  nextStep: MfaStep;
-  onCancel: () => void;
-  onAuthenticated: (tokens: AuthTokenResponse) => void;
-}
-
 export default function MfaModal({
-  identifier,
-  mfaToken,
-  nextStep,
+  user,
   onCancel,
-  onAuthenticated,
-}: MfaModalProps) {
-  const isSetup = nextStep === "MFA_SETUP";
-  const [setupData, setSetupData] = useState<MfaSetupResponse | null>(null);
-  const [qrDataUrl, setQrDataUrl] = useState<string>("");
-  const [setupLoading, setSetupLoading] = useState<boolean>(isSetup);
-  const [pendingTokens, setPendingTokens] = useState<AuthTokenResponse | null>(
-    null,
-  );
+  onVerified,
+  requireSetup = false,
+  onSetupCompleted,
+}: {
+  user: AuthUser;
+  onCancel: () => void;
+  onVerified: () => void;
+  requireSetup?: boolean;
+  onSetupCompleted?: () => void;
+}) {
+  const [newCodes, setNewCodes] = useState<string[] | null>(null);
+  const [setup, setSetup] = useState(requireSetup);
+  const [setupRequired] = useState(requireSetup);
   const [recovery, setRecovery] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState("");
   const [digits, setDigits] = useState<string[]>(Array(6).fill(""));
   const [setupCode, setSetupCode] = useState("");
   const [seconds, setSeconds] = useState(remainingSeconds);
   const [error, setError] = useState("");
-  const [sessionDead, setSessionDead] = useState(false);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const mounted = useRef(true);
   const verifying = useRef(false);
-  const titleId = isSetup ? "mfa-setup-title" : "mfa-title";
+  const titleId = setup ? "mfa-setup-title" : "mfa-title";
 
   useEffect(() => {
     mounted.current = true;
@@ -70,57 +69,21 @@ export default function MfaModal({
     };
   }, []);
 
-  useEffect(() => {
-    if (!isSetup) {
-      return;
-    }
-
-    let cancelled = false;
-
-    void (async () => {
-      try {
-        const res = await authService.beginMfaSetup(mfaToken);
-        if (cancelled) return;
-        setSetupData(res);
-        try {
-          const url = await QRCode.toDataURL(res.otpAuthUri, {
-            width: 176,
-            margin: 1,
-          });
-          if (!cancelled) {
-            setQrDataUrl(url);
-          }
-        } catch {
-          // User can still copy the Base32 secret manually.
-        }
-      } catch (err) {
-        if (cancelled) return;
-        if (
-          err instanceof ApiError &&
-          (err.errorCode === "AUTH_004" || err.status === 401)
-        ) {
-          setSessionDead(true);
-        }
-        setError(getErrorMessage(err));
-      } finally {
-        if (!cancelled) {
-          setSetupLoading(false);
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isSetup, mfaToken]);
+  const switchView = (showSetup: boolean) => {
+    setRecovery(false);
+    setSetup(showSetup);
+    setError("");
+    setSetupCode("");
+    setDigits(Array(6).fill(""));
+    setCopied(false);
+  };
 
   const fillDigits = (text: string, start: number) => {
     const numbers = text.replace(/\D/g, "").slice(0, 6 - start);
     if (!numbers) return;
     const next = [...digits];
-    for (let index = 0; index < numbers.length; index++) {
+    for (let index = 0; index < numbers.length; index++)
       next[start + index] = numbers[index];
-    }
     setDigits(next);
     setError("");
     inputs.current[Math.min(start + numbers.length, 5)]?.focus();
@@ -128,41 +91,32 @@ export default function MfaModal({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (verifying.current || sessionDead) return;
+    if (verifying.current) return;
     verifying.current = true;
     setBusy(true);
     setError("");
-
     try {
-      let tokens: AuthTokenResponse;
-      if (isSetup) {
-        tokens = await authService.confirmMfaSetup(mfaToken, setupCode);
-      } else if (recovery) {
-        tokens = await authService.verifyRecoveryCode(
-          mfaToken,
-          recoveryCode.trim(),
+      const valid =
+        !setup && recovery
+          ? await consumeRecoveryCode(user.id, recoveryCode)
+          : (setup ? setupCode : digits.join("")) === PROTOTYPE_MFA_CODE;
+      if (!mounted.current) return;
+      if (!valid) {
+        setError(
+          recovery
+            ? "Mã khôi phục không hợp lệ, đã sử dụng hoặc đã bị thu hồi."
+            : ERROR_MESSAGE,
         );
+        return;
+      }
+      if (setup) {
+        setNewCodes(await regenerateRecoveryCodes(user.id));
       } else {
-        tokens = await authService.verifyMfa(mfaToken, digits.join(""));
+        onVerified();
       }
-
-      if (!mounted.current) return;
-
-      if (isSetup && tokens.recoveryCodes && tokens.recoveryCodes.length > 0) {
-        setPendingTokens(tokens);
-      } else {
-        clearMfaSetupCache(mfaToken);
-        onAuthenticated(tokens);
-      }
-    } catch (err) {
-      if (!mounted.current) return;
-      if (
-        err instanceof ApiError &&
-        (err.errorCode === "AUTH_004" || err.errorCode === "AUTH_006")
-      ) {
-        setSessionDead(true);
-      }
-      setError(getErrorMessage(err));
+    } catch {
+      if (mounted.current)
+        setError("Không thể tiếp tục lúc này. Vui lòng thử lại.");
     } finally {
       verifying.current = false;
       if (mounted.current) setBusy(false);
@@ -170,39 +124,36 @@ export default function MfaModal({
   };
 
   const copySecret = async () => {
-    if (!setupData?.secret) return;
     try {
-      await navigator.clipboard.writeText(setupData.secret);
+      await navigator.clipboard.writeText(DEMO_SECRET_BASE32);
       if (mounted.current) setCopied(true);
     } catch {
-      if (mounted.current) {
+      if (mounted.current)
         setError(
           "Không thể sao chép tự động. Vui lòng chọn và sao chép khóa trong ô bên dưới.",
         );
-      }
     }
   };
 
-  const handleCancel = () => {
-    clearMfaSetupCache(mfaToken);
-    onCancel();
-  };
-
-  if (pendingTokens?.recoveryCodes && pendingTokens.recoveryCodes.length > 0) {
+  if (newCodes)
     return (
       <NewRecoveryCodesModal
-        codes={pendingTokens.recoveryCodes}
-        username={identifier}
+        codes={newCodes}
+        username={user.id}
         onDone={() => {
-          clearMfaSetupCache(mfaToken);
-          onAuthenticated(pendingTokens);
+          try {
+            onSetupCompleted?.();
+            onVerified();
+          } catch {
+            setNewCodes(null);
+            setError("Không thể lưu thiết lập MFA. Vui lòng thử lại.");
+          }
         }}
       />
     );
-  }
 
   return (
-    <Modal titleId={titleId} descriptionId="mfa-description" onClose={handleCancel}>
+    <Modal titleId={titleId} descriptionId="mfa-description" onClose={onCancel}>
       <div className="flex items-start gap-3 border-b border-border-subtle px-6 py-5">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-surface text-brand-deep">
           <Shield />
@@ -212,7 +163,7 @@ export default function MfaModal({
             id={titleId}
             className="font-display text-lg font-semibold text-text-primary"
           >
-            {isSetup
+            {setup
               ? "Thiết lập ứng dụng xác thực 2 bước (MFA)"
               : "Xác thực bảo mật đa yếu tố (MFA)"}
           </h2>
@@ -220,18 +171,18 @@ export default function MfaModal({
             id="mfa-description"
             className="mt-1 text-xs leading-relaxed text-text-muted"
           >
-            {isSetup
-              ? "Quét mã QR bằng Google Authenticator hoặc Microsoft Authenticator, sau đó nhập mã 6 số để hoàn tất."
+            {setup
+              ? "Thiết lập minh họa: dùng mã cố định 481920, không cần cài đặt ứng dụng hoặc quét mã QR."
               : recovery
                 ? "Nhập mã khôi phục dự phòng chưa sử dụng để đăng nhập khẩn cấp."
-                : "Nhập mã 6 chữ số từ ứng dụng xác thực (Authenticator) của bạn."}
+                : "Nhập mã cố định 481920 để kiểm thử prototype. Không cần ứng dụng xác thực."}
           </p>
         </div>
         <button
           type="button"
           aria-label="Quay lại đăng nhập"
-          onClick={handleCancel}
-          className="cursor-pointer rounded-md p-1.5 text-text-muted hover:bg-subsurface hover:text-text-secondary"
+          onClick={onCancel}
+          className="rounded-md p-1.5 text-text-muted hover:bg-subsurface hover:text-text-secondary"
         >
           <X aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
         </button>
@@ -239,15 +190,15 @@ export default function MfaModal({
 
       <form onSubmit={submit}>
         <div className="space-y-6 p-6 sm:p-8">
-          {isSetup ? (
+          {setup ? (
             <ol className="space-y-5">
               <li className="flex gap-3">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-surface text-sm font-semibold text-brand-deep">
                   1
                 </span>
                 <p className="pt-1 text-sm leading-relaxed text-text-secondary">
-                  Mở ứng dụng Google Authenticator, Microsoft Authenticator hoặc
-                  trình xác thực TOTP trên điện thoại.
+                  Cài đặt ứng dụng Google Authenticator hoặc Microsoft
+                  Authenticator (bước minh họa, không bắt buộc).
                 </p>
               </li>
               <li className="flex gap-3">
@@ -256,25 +207,18 @@ export default function MfaModal({
                 </span>
                 <div className="min-w-0 flex-1 space-y-3">
                   <p className="pt-1 text-sm font-medium text-text-secondary">
-                    Quét mã QR hoặc nhập khóa bí mật thủ công.
+                    Quét mã QR hoặc nhập khóa bí mật thủ công (minh họa).
                   </p>
-                  <div className="mx-auto flex h-44 w-44 items-center justify-center overflow-hidden rounded-xl border border-border-subtle bg-surface p-2">
-                    {setupLoading ? (
-                      <span className="caption-meta text-text-muted">
-                        Đang tạo mã QR…
-                      </span>
-                    ) : qrDataUrl ? (
-                      <img
-                        src={qrDataUrl}
-                        alt="Mã QR thiết lập ứng dụng xác thực HPMS"
-                        className="h-full w-full object-contain"
-                      />
-                    ) : (
-                      <span className="caption-meta text-center text-text-muted">
-                        Dùng khóa Base32 bên dưới
-                      </span>
-                    )}
+                  <div className="mx-auto flex h-44 w-44 items-center justify-center overflow-hidden rounded-xl border border-border-subtle bg-surface">
+                    <img
+                      src={qrPlaceholder}
+                      alt="Mã QR thiết lập ứng dụng xác thực HPMS"
+                      className="h-full w-full"
+                    />
                   </div>
+                  <p className="text-xs font-semibold text-text-secondary">
+                    Khóa bí mật: {DEMO_SECRET_LABEL}
+                  </p>
                   <label
                     htmlFor="mfa-secret"
                     className="block text-xs text-text-muted"
@@ -285,14 +229,12 @@ export default function MfaModal({
                     <input
                       id="mfa-secret"
                       readOnly
-                      value={setupData?.secret ?? ""}
-                      placeholder="Đang tải khóa..."
+                      value={DEMO_SECRET_BASE32}
                       onFocus={(event) => event.target.select()}
                       className={`${INPUT} min-w-0 font-mono text-xs`}
                     />
                     <button
                       type="button"
-                      disabled={!setupData?.secret}
                       onClick={copySecret}
                       className={`${GHOST} flex shrink-0 items-center justify-center gap-2 border border-border-subtle`}
                     >
@@ -304,11 +246,11 @@ export default function MfaModal({
                       {copied ? "Đã sao chép" : "Sao chép mã"}
                     </button>
                   </div>
-                  {copied && (
-                    <p role="status" className="text-xs text-text-muted">
-                      Đã sao chép khóa Base32 để nhập vào ứng dụng xác thực.
-                    </p>
-                  )}
+                  <p role="status" className="text-xs text-text-muted">
+                    {copied
+                      ? "Đã sao chép khóa Base32 để nhập vào ứng dụng xác thực."
+                      : "Mã QR và khóa Base32 sử dụng cùng một khóa minh họa."}
+                  </p>
                 </div>
               </li>
               <li className="flex gap-3">
@@ -330,7 +272,6 @@ export default function MfaModal({
                     pattern="[0-9]{6}"
                     maxLength={6}
                     placeholder="000000"
-                    disabled={busy || sessionDead || setupLoading}
                     value={setupCode}
                     onChange={(event) => {
                       setSetupCode(
@@ -359,9 +300,8 @@ export default function MfaModal({
                 data-initial-focus
                 value={recoveryCode}
                 autoComplete="off"
-                maxLength={14}
-                disabled={busy || sessionDead}
-                placeholder="ABCDE-12345"
+                maxLength={11}
+                placeholder="ABCD-EFGHJK"
                 className="font-mono tracking-wider"
                 onChange={(event) => {
                   setRecoveryCode(
@@ -374,7 +314,8 @@ export default function MfaModal({
                 required
               />
               <p className="mt-2 text-xs text-text-muted">
-                Mỗi mã chỉ sử dụng một lần duy nhất (Single-use).
+                Mỗi mã chỉ dùng một lần. Nhập đủ 10 ký tự chữ/số (không tính dấu
+                gạch nối).
               </p>
             </div>
           ) : (
@@ -404,8 +345,8 @@ export default function MfaModal({
                       pattern="[0-9]"
                       required
                       value={digit}
-                      placeholder="•"
-                      disabled={busy || sessionDead}
+                      placeholder={PROTOTYPE_MFA_CODE[index]}
+                      disabled={busy}
                       onFocus={(event) => event.target.select()}
                       onChange={(event) => {
                         if (!event.target.value) {
@@ -484,7 +425,7 @@ export default function MfaModal({
                   </span>
                 </div>
                 <p>
-                  Mã làm mới sau{" "}
+                  Chu kỳ mô phỏng:{" "}
                   <strong className="font-mono font-semibold text-brand-deep">
                     {seconds}s
                   </strong>
@@ -508,49 +449,65 @@ export default function MfaModal({
             </div>
           )}
 
-          {!isSetup && !sessionDead && (
+          {!setup && (
             <div className="text-center">
+              <button
+                type="button"
+                onClick={() => switchView(true)}
+                className="text-sm font-medium text-brand-deep hover:underline"
+              >
+                Chưa cài đặt thiết bị xác thực? Quét mã QR tại đây
+              </button>
               <button
                 type="button"
                 onClick={() => {
                   setRecovery((value) => !value);
                   setRecoveryCode("");
-                  setDigits(Array(6).fill(""));
                   setError("");
                 }}
-                className="cursor-pointer text-sm font-medium text-brand-deep hover:underline"
+                className="mt-3 block w-full text-sm font-medium text-brand-deep hover:underline"
               >
                 {recovery
                   ? "Quay lại mã xác thực 6 số"
-                  : "Mất thiết bị? Dùng mã khôi phục dự phòng"}
+                  : "Dùng mã khôi phục dự phòng"}
               </button>
             </div>
           )}
+          <p className="text-center text-xs leading-relaxed text-text-muted">
+            {recovery ? (
+              "Mã khôi phục được mô phỏng phía trình duyệt."
+            ) : (
+              <>
+                Mã thử nghiệm:{" "}
+                <strong className="font-mono">{PROTOTYPE_MFA_CODE}</strong>. Mã
+                không hết hạn và chỉ dùng cho prototype.
+              </>
+            )}
+          </p>
         </div>
         <div className="flex flex-col-reverse gap-2 border-t border-border-subtle bg-canvas px-6 py-4 sm:flex-row sm:justify-end">
           <Button
             type="button"
-            disabled={busy}
-            onClick={handleCancel}
+            disabled={busy || (setup && setupRequired)}
+            onClick={() => (setup ? switchView(false) : onCancel())}
             variant="ghost"
           >
-            Quay lại đăng nhập
+            {setup ? "Để sau" : "Quay lại đăng nhập"}
           </Button>
           <Button
             type="submit"
             disabled={
               busy ||
-              sessionDead ||
-              (isSetup
-                ? setupLoading || !setupData || setupCode.length !== 6
+              (setup
+                ? setupCode.length !== 6
                 : recovery
-                  ? recoveryCode.replace(/[^a-zA-Z0-9]/g, "").length < 8
+                  ? ![8, 10].includes(normalizeRecoveryCode(recoveryCode).length)
                   : digits.some((digit) => !digit))
             }
           >
             {busy
               ? "Đang xác thực…"
-              : isSetup
+              : setup
                 ? "Kích hoạt bảo vệ 2 lớp"
                 : "Xác thực & Vào hệ thống"}
           </Button>

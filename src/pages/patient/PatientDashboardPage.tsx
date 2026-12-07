@@ -26,11 +26,12 @@ import {
   SessionSecurityMenu,
   type SessionSecurityControls,
 } from "@/components/layout/SessionSecurityMenu";
-import { useAuth } from "@/hooks/useAuth";
 import { PATHS } from "@/router/paths";
 import {
+  clearDemoSession,
   getUserInitials,
   PATIENT_PII_STORAGE_KEY,
+  readDemoSession,
   readPatientPiiVisible,
   writePatientPiiVisible,
 } from "@/utils/session";
@@ -426,7 +427,7 @@ export default function PatientDashboardPage({
   const [notice, setNotice] = useState("");
   const [piiVisible, setPiiVisible] = useState<boolean>(readPatientPiiVisible);
 
-  const { user: sessionUser, logout } = useAuth();
+  const sessionUser = readDemoSession();
   const effectiveUser =
     user ?? (sessionUser?.role === "patient" ? sessionUser : undefined);
 
@@ -453,13 +454,13 @@ export default function PatientDashboardPage({
     );
   };
 
-  const handleLogout = async () => {
+  const handleLogout = () => {
     if (onLogout) {
       onLogout();
       return;
     }
-    await logout();
-    navigate(PATHS.AUTH.LOGIN, { replace: true });
+    clearDemoSession();
+    navigate(PATHS.AUTH.LOGIN);
   };
 
   const sessionControls: SessionSecurityControls = {

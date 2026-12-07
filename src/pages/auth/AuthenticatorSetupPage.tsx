@@ -7,10 +7,10 @@ import { TextInput } from "@/components/ui/TextInput";
 import { SecurityHeader } from "@/components/security/SecurityHeader";
 import { RecoveryCodesDialog } from "@/components/security/RecoveryCodesDialogs";
 import { securityProfile } from "@/components/security/securityFixtures";
-import { useAuth } from "@/hooks/useAuth";
 import { PATHS } from "@/router/paths";
 import qrPreview from "@/assets/security/authenticator-preview.svg";
 import {
+  clearDemoSession,
   getLoginPathForRole,
   resolveSecurityContext,
 } from "@/utils/session";
@@ -20,8 +20,7 @@ export default function AuthenticatorSetupPage() {
   const [showCodes, setShowCodes] = useState(false);
   const [copied, setCopied] = useState("");
   const navigate = useNavigate();
-  const { user: sessionUser, logout } = useAuth();
-  const activeContext = resolveSecurityContext(sessionUser, securityProfile);
+  const activeContext = resolveSecurityContext(securityProfile);
   const activeProfile = {
     displayName: activeContext.displayName,
     username: activeContext.username,
@@ -168,9 +167,9 @@ export default function AuthenticatorSetupPage() {
             <footer className="flex flex-col-reverse gap-3 border-t border-border-subtle bg-canvas px-6 py-5 sm:flex-row sm:justify-end sm:px-8">
               <Button
                 variant="secondary"
-                onClick={async () => {
-                  await logout();
-                  navigate(backLoginPath, { replace: true });
+                onClick={() => {
+                  clearDemoSession();
+                  navigate(backLoginPath);
                 }}
               >
                 Quay lại đăng nhập
