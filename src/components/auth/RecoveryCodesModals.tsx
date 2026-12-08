@@ -2,21 +2,38 @@ import { useCallback, useState } from "react";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import { Copy, Download } from "@/components/ui/Icon";
-import { SecurityAlert, SecurityDialogHeader } from "@/components/security/SecurityDialog";
+import {
+  SecurityAlert,
+  SecurityDialogHeader,
+} from "@/components/security/SecurityDialog";
+
+export interface NewRecoveryCodesModalProps {
+  codes: string[];
+  username: string;
+  onDone: () => void;
+  title?: string;
+  badgeText?: string;
+}
 
 export function NewRecoveryCodesModal({
   codes,
   username,
   onDone,
-}: {
-  codes: string[];
-  username: string;
-  onDone: () => void;
-}) {
+  title,
+  badgeText,
+}: NewRecoveryCodesModalProps) {
   const [acknowledged, setAcknowledged] = useState(false);
   const [closeWarning, setCloseWarning] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+
+  const codeCount = codes.length;
+  const resolvedTitle =
+    title ?? `${codeCount} Mã khôi phục dự phòng mới của bạn`;
+  const resolvedBadge =
+    badgeText ??
+    `Đã kích hoạt: ${codeCount}/${codeCount} mã khả dụng (Mỗi mã dùng 1 lần duy nhất)`;
+
   const guardedClose = useCallback(() => {
     if (!acknowledged) {
       setCloseWarning(true);
@@ -24,11 +41,15 @@ export function NewRecoveryCodesModal({
     }
     onDone();
   }, [acknowledged, onDone]);
+
+  const safeFilenamePart =
+    username.trim().replace(/[^a-zA-Z0-9_-]+/g, "-") || "account";
   const text = `HPMS - Mã khôi phục dự phòng (${username})\nMỗi mã chỉ sử dụng một lần. Lưu tệp ở nơi bảo mật.\n\n${codes.map((code, index) => `${index + 1}. ${code}`).join("\n")}\n`;
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(codes.join("\n"));
-      setNotice("Đã sao chép tất cả 8 mã.");
+      setNotice(`Đã sao chép tất cả ${codeCount} mã.`);
       setError("");
     } catch {
       setError(
@@ -36,38 +57,47 @@ export function NewRecoveryCodesModal({
       );
     }
   };
+
   const download = () => {
     const url = URL.createObjectURL(
       new Blob(["\uFEFF", text], { type: "text/plain;charset=utf-8" }),
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = `HPMS-ma-khoi-phuc-${username}.txt`;
+    link.download = `HPMS-ma-khoi-phuc-${safeFilenamePart}.txt`;
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     setNotice("Đã tạo tệp văn bản để tải về. Vui lòng kiểm tra tệp đã lưu.");
   };
+
+  const displayOrder =
+    codeCount === 8 ? [0, 4, 1, 5, 2, 6, 3, 7] : codes.map((_, index) => index);
+
   return (
-    <Modal titleId="new-recovery-title" onClose={guardedClose}>
+    <Modal
+      titleId="new-recovery-title"
+      onClose={guardedClose}
+      dismissible={acknowledged}
+    >
       <SecurityDialogHeader
         titleId="new-recovery-title"
-        title="8 Mã khôi phục dự phòng mới của bạn"
+        title={resolvedTitle}
         onClose={guardedClose}
       />
       <div className="space-y-5 p-6">
         <p className="inline-flex rounded-full border border-normal/20 bg-normal-bg px-3 py-2 text-xs font-semibold text-normal">
-          Đã kích hoạt: 8/8 mã khả dụng (Mỗi mã dùng 1 lần duy nhất)
+          {resolvedBadge}
         </p>
         <p className="text-sm leading-relaxed text-text-muted">
-          Lưu trữ 8 mã này ở nơi bảo mật. Mỗi mã gồm 10 ký tự chữ/số và chỉ có
-          giá trị sử dụng một lần (Single-use) để đăng nhập khẩn cấp khi mất
-          điện thoại.
+          Lưu trữ {codeCount} mã này ở nơi bảo mật. Mỗi mã gồm 10 ký tự chữ/số
+          và chỉ có giá trị sử dụng một lần (Single-use) để đăng nhập khẩn cấp
+          khi mất thiết bị xác thực.
         </p>
         <div
           className="grid grid-cols-2 gap-2 sm:gap-3"
-          aria-label="8 mã khôi phục mới"
+          aria-label={`${codeCount} mã khôi phục mới`}
         >
-          {[0, 4, 1, 5, 2, 6, 3, 7].map((index) => (
+          {displayOrder.map((index) => (
             <div
               key={codes[index]}
               className="flex items-center gap-2 rounded-lg border border-border-strong bg-canvas px-3 py-3 font-mono text-xs font-semibold text-text-primary sm:text-sm"
@@ -84,7 +114,7 @@ export function NewRecoveryCodesModal({
             className="flex items-center justify-center gap-2 border border-border-subtle"
           >
             <Copy aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
-            Sao chép tất cả 8 mã
+            Sao chép tất cả {codeCount} mã
           </Button>
           <Button
             variant="ghost"
@@ -115,8 +145,8 @@ export function NewRecoveryCodesModal({
             }}
             className="mt-1 h-4 w-4 shrink-0 accent-brand-primary"
           />
-          Tôi xác nhận đã sao lưu và lưu trữ an toàn 8 mã khôi phục này ở nơi
-          bảo mật.
+          Tôi xác nhận đã sao lưu và lưu trữ an toàn {codeCount} mã khôi phục
+          này ở nơi bảo mật.
         </label>
         {closeWarning && (
           <p role="alert" className="text-sm text-warning">
@@ -124,8 +154,8 @@ export function NewRecoveryCodesModal({
           </p>
         )}
         <p className="text-xs text-text-muted">
-          Prototype lưu mã trên trình duyệt để minh họa. Không dùng các mã này
-          cho tài khoản thực.
+          Bộ mã này chỉ hiển thị một lần duy nhất. Sau khi đóng hộp thoại, hệ
+          thống không thể hiển thị lại các mã này.
         </p>
       </div>
       <div
@@ -144,7 +174,7 @@ export function NewRecoveryCodesModal({
           disabled={!acknowledged}
           onClick={guardedClose}
         >
-          Hoàn tất & Đóng hộp thoại
+          Hoàn tất &amp; Đóng hộp thoại
         </Button>
       </div>
     </Modal>

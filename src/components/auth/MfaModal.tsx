@@ -5,14 +5,14 @@ import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import { TextInput } from "@/components/ui/TextInput";
 import { AlertCircle, Copy, ShieldCheck, X } from "@/components/ui/Icon";
-import { ApiError, getErrorMessage } from "@/services/apiError";
+import { ApiError, getDetailedErrorMessage } from "@/services/apiError";
 import { authService, clearMfaSetupCache } from "@/services/authService";
 import type {
   AuthTokenResponse,
   MfaSetupResponse,
   MfaStep,
 } from "@/types/auth";
-import { remainingSeconds } from "@/utils/totp";
+import { remainingTotpSeconds } from "@/utils/totpCountdown";
 
 const GHOST =
   "cursor-pointer rounded-lg px-4 py-2.5 font-heading text-sm font-semibold text-text-secondary transition-colors hover:bg-subsurface disabled:cursor-not-allowed";
@@ -51,7 +51,7 @@ export default function MfaModal({
   const [recoveryCode, setRecoveryCode] = useState("");
   const [digits, setDigits] = useState<string[]>(Array(6).fill(""));
   const [setupCode, setSetupCode] = useState("");
-  const [seconds, setSeconds] = useState(remainingSeconds);
+  const [seconds, setSeconds] = useState(remainingTotpSeconds);
   const [error, setError] = useState("");
   const [sessionDead, setSessionDead] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -63,7 +63,10 @@ export default function MfaModal({
 
   useEffect(() => {
     mounted.current = true;
-    const timer = window.setInterval(() => setSeconds(remainingSeconds()), 250);
+    const timer = window.setInterval(
+      () => setSeconds(remainingTotpSeconds()),
+      250,
+    );
     return () => {
       mounted.current = false;
       window.clearInterval(timer);
@@ -101,7 +104,7 @@ export default function MfaModal({
         ) {
           setSessionDead(true);
         }
-        setError(getErrorMessage(err));
+        setError(getDetailedErrorMessage(err));
       } finally {
         if (!cancelled) {
           setSetupLoading(false);
@@ -162,7 +165,7 @@ export default function MfaModal({
       ) {
         setSessionDead(true);
       }
-      setError(getErrorMessage(err));
+      setError(getDetailedErrorMessage(err));
     } finally {
       verifying.current = false;
       if (mounted.current) setBusy(false);
@@ -366,22 +369,24 @@ export default function MfaModal({
                 data-initial-focus
                 value={recoveryCode}
                 autoComplete="off"
-                maxLength={14}
+                maxLength={10}
                 disabled={busy || sessionDead}
-                placeholder="ABCDE-12345"
+                placeholder="VD: ABCDEF2345"
                 className="font-mono tracking-wider"
                 onChange={(event) => {
                   setRecoveryCode(
                     event.target.value
-                      .replace(/[^a-zA-Z0-9-]/g, "")
-                      .toUpperCase(),
+                      .replace(/[^a-zA-Z0-9]/g, "")
+                      .toUpperCase()
+                      .slice(0, 10),
                   );
                   setError("");
                 }}
                 required
               />
               <p className="mt-2 text-xs text-text-muted">
-                Mỗi mã chỉ sử dụng một lần duy nhất (Single-use).
+                Mỗi mã gồm 10 ký tự chữ/số và chỉ sử dụng một lần duy nhất
+                (Single-use).
               </p>
             </div>
           ) : (
@@ -552,7 +557,7 @@ export default function MfaModal({
               (isSetup
                 ? setupLoading || !setupData || setupCode.length !== 6
                 : recovery
-                  ? recoveryCode.replace(/[^a-zA-Z0-9]/g, "").length < 8
+                  ? recoveryCode.length !== 10
                   : digits.some((digit) => !digit))
             }
           >

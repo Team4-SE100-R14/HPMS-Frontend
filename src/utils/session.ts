@@ -136,6 +136,13 @@ const ROLE_DISPLAY: Record<string, { label: string; badgeClass: string }> = {
   },
 };
 
+const DEFAULT_SECURITY_FALLBACK = {
+  displayName: "Tài khoản HPMS",
+  username: "",
+  department: "Bệnh viện HPMS",
+  initials: "HP",
+};
+
 export function resolveSecurityContext(
   session: AuthUser | null,
   fallbackProfile: {
@@ -143,7 +150,7 @@ export function resolveSecurityContext(
     username: string;
     department: string;
     initials: string;
-  },
+  } = DEFAULT_SECURITY_FALLBACK,
   preferPatient = false,
 ): ResolvedSecurityContext {
   if (session) {
@@ -188,6 +195,23 @@ export function resolveSecurityContext(
     hasActiveSession: false,
     role: "physician",
   };
+}
+
+export interface PendingAuthRedirect {
+  to: string;
+  passwordChangedNotice?: string;
+}
+
+let pendingAuthRedirect: PendingAuthRedirect | null = null;
+
+export function setPendingAuthRedirect(
+  redirect: PendingAuthRedirect | null,
+): void {
+  pendingAuthRedirect = redirect;
+}
+
+export function getPendingAuthRedirect(): PendingAuthRedirect | null {
+  return pendingAuthRedirect;
 }
 
 export { PATIENT_PII_STORAGE_KEY };

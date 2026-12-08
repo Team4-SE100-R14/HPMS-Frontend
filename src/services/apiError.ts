@@ -217,3 +217,25 @@ export function getErrorMessage(
   return normalized.message || fallback;
 }
 
+/**
+ * Return specific backend field validation details when available, falling back to `getErrorMessage`.
+ */
+export function getDetailedErrorMessage(
+  error: unknown,
+  fallback = "Đã xảy ra lỗi. Vui lòng thử lại.",
+): string {
+  if (error instanceof ApiError && error.fieldErrors) {
+    const details = Array.from(
+      new Set(
+        Object.values(error.fieldErrors)
+          .map((value) => value.trim())
+          .filter(Boolean),
+      ),
+    );
+    if (details.length > 0) {
+      return details.join(" ");
+    }
+  }
+  return getErrorMessage(error, fallback);
+}
+
