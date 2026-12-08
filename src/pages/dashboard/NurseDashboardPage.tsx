@@ -9,14 +9,10 @@ import IntakeQueueBoard from "@/components/intake/IntakeQueueBoard";
 import { TopNav } from "@/components/layout/TopNav";
 import Button from "@/components/ui/Button";
 import { Bed, Bell, ClipboardList, Volume2 } from "@/components/ui/Icon";
+import { useAuth } from "@/hooks/useAuth";
 import type { AuthUser } from "@/types/account";
-import { readAuthSession } from "@/utils/authSession";
 import { getDemoUser } from "@/utils/demoUsers";
-import {
-  clearDemoSession,
-  getLoginPathForRole,
-  readDemoSession,
-} from "@/utils/session";
+import { getLoginPathForRole } from "@/utils/session";
 
 export type NurseWorkspace = "inpatient" | "intake";
 
@@ -50,7 +46,7 @@ export default function NurseDashboardPage({
   initialInpatientTab = "beds",
 }: NurseDashboardPageProps) {
   const navigate = useNavigate();
-  const sessionUser = readDemoSession() ?? readAuthSession();
+  const { user: sessionUser, logout } = useAuth();
   const effectiveUser: AuthUser =
     user ??
     (sessionUser && sessionUser.role === "nurse" ? sessionUser : undefined) ??
@@ -103,9 +99,13 @@ export default function NurseDashboardPage({
 
   const handleLogout =
     onLogout ??
-    (() => {
-      clearDemoSession();
-      navigate(getLoginPathForRole(effectiveUser.role), { replace: true });
+    (async () => {
+      try {
+        await logout();
+        navigate(getLoginPathForRole(effectiveUser.role), { replace: true });
+      } catch {
+        // AuthProvider displays the error toast when server logout confirmation fails.
+      }
     });
 
   return (

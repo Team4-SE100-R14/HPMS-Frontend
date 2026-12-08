@@ -36,8 +36,8 @@ import { TextArea } from "@/components/ui/TextArea";
 import { TextInput } from "@/components/ui/TextInput";
 import Tooltip from "@/components/ui/Tooltip";
 import useIntakeQueue from "@/hooks/useIntakeQueue";
+import { useAuth } from "@/hooks/useAuth";
 import type { AuthUser } from "@/types/account";
-import { readAuthSession } from "@/utils/authSession";
 import { getDemoUser } from "@/utils/demoUsers";
 import {
   AUDIT_EVENT,
@@ -55,11 +55,7 @@ import {
   type IntakeEncounter,
   type IntakeInput,
 } from "@/utils/intakeQueue";
-import {
-  clearDemoSession,
-  getLoginPathForRole,
-  readDemoSession,
-} from "@/utils/session";
+import { getLoginPathForRole } from "@/utils/session";
 
 type QueueFilter = "all" | Acuity;
 type WorkspaceMode = "intake" | "register";
@@ -446,15 +442,19 @@ export default function ReceptionistDashboardPage({
   onLogout,
 }: ReceptionistDashboardPageProps) {
   const navigate = useNavigate();
-  const sessionUser = readDemoSession() ?? readAuthSession();
+  const { user: sessionUser, logout } = useAuth();
   const effectiveUser: AuthUser =
     user ?? sessionUser ?? getDemoUser("lan.tiepdon") ?? FALLBACK_RECEPTIONIST;
 
   const handleLogout =
     onLogout ??
-    (() => {
-      clearDemoSession();
-      navigate(getLoginPathForRole(effectiveUser.role), { replace: true });
+    (async () => {
+      try {
+        await logout();
+        navigate(getLoginPathForRole(effectiveUser.role), { replace: true });
+      } catch {
+        // AuthProvider displays the error toast when server logout confirmation fails.
+      }
     });
 
   // 1. Registry & Active Patient State

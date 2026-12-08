@@ -25,9 +25,9 @@ import {
 import NamedIcon from "@/components/ui/NamedIcon"
 import Pagination from "@/components/ui/Pagination"
 import TextInput from "@/components/ui/TextInput"
+import { useAuth } from "@/hooks/useAuth"
 import { PATHS } from "@/router/paths"
 import type { AuthUser } from "@/types/account"
-import { clearAuthSession, readAuthSession } from "@/utils/authSession"
 import { DEMO_USERS } from "@/utils/demoUsers"
 import { getLoginPathForRole } from "@/utils/session"
 
@@ -132,15 +132,19 @@ function isReportTab(tab: AdminTabId): tab is ReportId {
 
 export default function AdminDashboardPage() {
   const navigate = useNavigate()
-  const sessionUser = readAuthSession()
+  const { user: sessionUser, logout } = useAuth()
   const user: AuthUser =
     sessionUser && sessionUser.role === "admin"
       ? sessionUser
       : DEMO_USERS.admin.user
 
-  const onLogout = () => {
-    clearAuthSession()
-    navigate(getLoginPathForRole(user.role), { replace: true })
+  const onLogout = async () => {
+    try {
+      await logout()
+      navigate(getLoginPathForRole(user.role), { replace: true })
+    } catch {
+      // AuthProvider displays the error toast when server logout confirmation fails.
+    }
   }
 
   const [tab, setTab] = useState<AdminTabId>("clinics")

@@ -16,7 +16,7 @@ export function Toast({
       className={`animate-fade-in fixed bottom-6 right-6 z-[70] flex max-w-md items-start gap-3 rounded-lg border bg-surface p-4 shadow-clinical-lg ${
         tone === "success" ? "border-sptt-stable-border" : "border-sptt-red-border"
       }`}
-      role="status"
+      role={tone === "error" ? "alert" : "status"}
     >
       <div
         className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full ${

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
 import { PATHS } from "@/router/paths";
 import type { AuthUser, UserRole } from "@/types/account";
-import { clearAuthSession } from "@/utils/authSession";
 import { getLoginPathForRole } from "@/utils/session";
 import Favicon from "@/components/ui/Favicon";
 
@@ -168,13 +168,18 @@ const ROLE_DATA: Record<UserRole, RoleWorkspace> = {
 
 export default function RoleDashboardPage({ user }: { user: AuthUser }) {
   const navigate = useNavigate();
+  const { logout: signOut } = useAuth();
   const data = ROLE_DATA[user.role];
   const [activeIndex, setActiveIndex] = useState(0);
   const active = data.items[activeIndex];
 
-  const logout = () => {
-    clearAuthSession();
-    navigate(getLoginPathForRole(user.role), { replace: true });
+  const logout = async () => {
+    try {
+      await signOut();
+      navigate(getLoginPathForRole(user.role), { replace: true });
+    } catch {
+      // AuthProvider displays the error toast when server logout confirmation fails.
+    }
   };
 
   return (

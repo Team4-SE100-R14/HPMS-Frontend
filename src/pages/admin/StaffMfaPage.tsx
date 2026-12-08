@@ -5,10 +5,10 @@ import TopNav from "@/components/layout/TopNav"
 import { SecurityAlert } from "@/components/security/SecurityDialog"
 import Button from "@/components/ui/Button"
 import Pagination from "@/components/ui/Pagination"
+import { useAuth } from "@/hooks/useAuth"
 import useMfaRegistry from "@/hooks/useMfaRegistry"
 import { PATHS } from "@/router/paths"
 import type { AuthUser } from "@/types/account"
-import { clearAuthSession, readAuthSession } from "@/utils/authSession"
 import { DEMO_USERS } from "@/utils/demoUsers"
 import {
   availableCodes,
@@ -43,7 +43,7 @@ const ROLE_LABELS: Record<string, string> = {
 
 export function StaffMfaPage() {
   const navigate = useNavigate()
-  const sessionUser = readAuthSession()
+  const { user: sessionUser, logout } = useAuth()
   const user: AuthUser =
     sessionUser && sessionUser.role === "admin"
       ? sessionUser
@@ -72,9 +72,13 @@ export function StaffMfaPage() {
 
   if (user.role !== "admin") return null
 
-  const onLogout = () => {
-    clearAuthSession()
-    navigate(getLoginPathForRole(user.role), { replace: true })
+  const onLogout = async () => {
+    try {
+      await logout()
+      navigate(getLoginPathForRole(user.role), { replace: true })
+    } catch {
+      // AuthProvider displays the error toast when server logout confirmation fails.
+    }
   }
 
   const onHome = () => {

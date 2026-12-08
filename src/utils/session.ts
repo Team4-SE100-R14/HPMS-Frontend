@@ -1,9 +1,6 @@
 import { PATHS } from "@/router/paths";
 import type { AuthUser, UserRole } from "@/types/account";
-import { findDemoUserById } from "./demoUsers";
 
-const SESSION_STORAGE_KEY = "hpms-demo-session";
-export const AUTH_SESSION_KEY = "hpms-auth-session";
 const PATIENT_PII_STORAGE_KEY = "hpms-patient-pii-unmasked";
 
 const INTERNAL_ROLES: ReadonlySet<UserRole> = new Set([
@@ -20,86 +17,14 @@ export function isInternalRole(role?: string | null): boolean {
   return (
     INTERNAL_ROLES.has(role as UserRole) ||
     normalized === "admin" ||
+    normalized === "doctor" ||
     normalized === "bacsi" ||
     normalized === "dieuduong" ||
+    normalized === "paraclinical_technician" ||
     normalized === "kythuatviencls" ||
     normalized === "tiepdon" ||
     normalized === "nhanvientiepdon"
   );
-}
-
-/**
- * Read active demo user session from localStorage (migrating any legacy
- * sessionStorage entry so opening links in new tabs does not cache-miss).
- */
-export function readDemoSession(): AuthUser | null {
-  try {
-    const demoRaw = localStorage.getItem(SESSION_STORAGE_KEY);
-    const authRaw = localStorage.getItem(AUTH_SESSION_KEY);
-    const legacyRaw =
-      !demoRaw && !authRaw ? sessionStorage.getItem(SESSION_STORAGE_KEY) : null;
-    const raw = demoRaw || authRaw || legacyRaw;
-    if (!raw) return null;
-
-    const parsed = JSON.parse(raw) as Partial<AuthUser> | null;
-    if (
-      !parsed ||
-      typeof parsed.id !== "string" ||
-      typeof parsed.role !== "string"
-    ) {
-      return null;
-    }
-
-    const matchedDemo = findDemoUserById(parsed.id);
-    const resolved: AuthUser = {
-      id: parsed.id,
-      name: parsed.name || matchedDemo?.name || parsed.id,
-      role: parsed.role as UserRole,
-      department: parsed.department ?? matchedDemo?.department,
-      avatar: parsed.avatar,
-    };
-
-    if (legacyRaw || !demoRaw || !authRaw) {
-      const serialized = JSON.stringify(resolved);
-      localStorage.setItem(SESSION_STORAGE_KEY, serialized);
-      localStorage.setItem(AUTH_SESSION_KEY, serialized);
-      sessionStorage.removeItem(SESSION_STORAGE_KEY);
-    }
-
-    return resolved;
-  } catch {
-    return null;
-  }
-}
-
-export function writeDemoSession(user: AuthUser): void {
-  try {
-    const serialized = JSON.stringify({
-      id: user.id,
-      name: user.name,
-      role: user.role,
-      department: user.department,
-      avatar: user.avatar,
-    });
-    localStorage.setItem(SESSION_STORAGE_KEY, serialized);
-    localStorage.setItem(AUTH_SESSION_KEY, serialized);
-    sessionStorage.removeItem(SESSION_STORAGE_KEY);
-  } catch {
-    // Storage may be unavailable in private or locked browser contexts.
-  }
-}
-
-export function clearDemoSession(): void {
-  try {
-    localStorage.removeItem(SESSION_STORAGE_KEY);
-    localStorage.removeItem(AUTH_SESSION_KEY);
-    localStorage.removeItem(PATIENT_PII_STORAGE_KEY);
-    sessionStorage.removeItem(SESSION_STORAGE_KEY);
-    sessionStorage.removeItem(AUTH_SESSION_KEY);
-    sessionStorage.removeItem(PATIENT_PII_STORAGE_KEY);
-  } catch {
-    // Ignore storage cleanup errors.
-  }
 }
 
 export function readPatientPiiVisible(): boolean {
@@ -147,16 +72,22 @@ export function getLoginPathForRole(role?: string | null): string {
 export function getDashboardPathForRole(role?: string | null): string {
   switch (role) {
     case "admin":
+    case "ADMIN":
       return PATHS.DASHBOARD.ADMIN;
     case "physician":
+    case "DOCTOR":
       return PATHS.DASHBOARD.PHYSICIAN;
     case "nurse":
+    case "NURSE":
       return PATHS.DASHBOARD.NURSE;
     case "paraclinical_tech":
+    case "PARACLINICAL_TECHNICIAN":
       return PATHS.CLINICAL.PARACLINICAL;
     case "receptionist":
+    case "RECEPTIONIST":
       return PATHS.DASHBOARD.RECEPTIONIST;
     case "patient":
+    case "PATIENT":
       return PATHS.PATIENT.PORTAL;
     default:
       return getLoginPathForRole(role);
@@ -206,6 +137,7 @@ const ROLE_DISPLAY: Record<string, { label: string; badgeClass: string }> = {
 };
 
 export function resolveSecurityContext(
+  session: AuthUser | null,
   fallbackProfile: {
     displayName: string;
     username: string;
@@ -214,7 +146,6 @@ export function resolveSecurityContext(
   },
   preferPatient = false,
 ): ResolvedSecurityContext {
-  const session = readDemoSession();
   if (session) {
     const isPatient = session.role === "patient";
     const meta = ROLE_DISPLAY[session.role] ?? ROLE_DISPLAY.physician;
@@ -236,10 +167,10 @@ export function resolveSecurityContext(
   if (preferPatient) {
     const meta = ROLE_DISPLAY.patient;
     return {
-      displayName: "Nguyễn Văn An",
-      username: "BN-26-0001",
+      displayName: fallbackProfile.displayName,
+      username: fallbackProfile.username,
       department: "Hồ sơ sức khỏe cá nhân",
-      initials: "VA",
+      initials: fallbackProfile.initials,
       roleLabel: meta.label,
       roleBadgeClass: meta.badgeClass,
       isPatient: true,
@@ -259,4 +190,4 @@ export function resolveSecurityContext(
   };
 }
 
-export { PATIENT_PII_STORAGE_KEY, SESSION_STORAGE_KEY };
+export { PATIENT_PII_STORAGE_KEY };
