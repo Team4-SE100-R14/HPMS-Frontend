@@ -7,6 +7,15 @@ export {
   toApiError,
 } from "./apiError";
 export { authService, clearMfaSetupCache } from "./authService";
+export {
+  inferParaclinicalContentType,
+  PARACLINICAL_ORDER_COMPLETED_EVENT,
+  paraclinicalService,
+  type UploadAttachmentOptions,
+  type UploadProgress,
+  type WorklistPageResult,
+  type WorklistQueryParams,
+} from "./paraclinicalService";
 export { httpClient, type HttpRequestOptions, type QueryParamValue } from "./httpClient";
 export {
   connectSse,

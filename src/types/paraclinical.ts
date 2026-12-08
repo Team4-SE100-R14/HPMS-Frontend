@@ -110,3 +110,123 @@ export interface UpdateOrderDetailResultPayload {
   detailStatus: ParaclinicalDetailStatus;
 }
 
+// ==============================================================================
+// Backend API Response / Request DTOs (ParaclinicalWorkController & OrderController)
+// ==============================================================================
+
+export type BackendParaclinicalServiceType = ParaclinicalServiceType;
+export type BackendParaclinicalStatus = ParaclinicalDetailStatus;
+
+export interface ParaclinicalServiceResponse {
+  serviceCode: string;
+  serviceName: string;
+  serviceType: BackendParaclinicalServiceType;
+  description?: string | null;
+  requiresMediaAttachment: boolean;
+}
+
+export interface WorklistItemResponse {
+  detailId: string;
+  orderId: string;
+  serviceCode: string;
+  serviceName: string;
+  serviceType: BackendParaclinicalServiceType;
+  status: BackendParaclinicalStatus;
+  patientId: string;
+  patientName: string;
+  provisionalDiagnosis?: string | null;
+  orderedByStaffId?: string | null;
+  orderedByName?: string | null;
+  orderedAt: ISODateTimeString;
+  technicianId?: string | null;
+  technicianName?: string | null;
+  startedTime?: ISODateTimeString | null;
+}
+
+export interface MediaAttachmentResponse {
+  attachmentId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedAt: ISODateTimeString;
+  uploadedByStaffId?: string | null;
+}
+
+export interface ParaclinicalDetailResponse {
+  detailId: string;
+  serviceCode: string;
+  serviceName: string;
+  serviceType: BackendParaclinicalServiceType;
+  status: BackendParaclinicalStatus;
+  quantitativeResult?: string | null;
+  qualitativeConclusion?: string | null;
+  startedTime?: ISODateTimeString | null;
+  completedTime?: ISODateTimeString | null;
+  technicianId?: string | null;
+  technicianName?: string | null;
+  attachments: MediaAttachmentResponse[];
+}
+
+export interface ParaclinicalDetailUpdateResponse {
+  orderId: string;
+  orderStatus: ParaclinicalOrderStatus;
+  detail: ParaclinicalDetailResponse;
+}
+
+export interface SaveResultRequest {
+  quantitativeResult?: string | null;
+  qualitativeConclusion?: string | null;
+}
+
+export interface InitiateUploadRequest {
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+}
+
+export interface UploadPartUrl {
+  partNumber: number;
+  url: string;
+}
+
+export interface InitiateUploadResponse {
+  key: string;
+  mode: "SINGLE" | "MULTIPART";
+  url?: string | null;
+  headers: Record<string, string>;
+  uploadId?: string | null;
+  partSizeBytes: number;
+  parts: UploadPartUrl[];
+  expiresInSeconds: number;
+}
+
+export interface UploadedPartRequest {
+  partNumber: number;
+  eTag: string;
+}
+
+export interface CompleteUploadRequest {
+  key: string;
+  originalFileName: string;
+  uploadId?: string | null;
+  parts?: UploadedPartRequest[] | null;
+}
+
+export interface AbortUploadRequest {
+  key: string;
+  uploadId: string;
+}
+
+export interface AttachmentDownloadResponse {
+  url: string;
+  fileName: string;
+  mimeType: string;
+  expiresInSeconds: number;
+}
+
+export interface OrderCompletedNotification {
+  orderId: string;
+  encounterId: string;
+  completedAt: ISODateTimeString;
+}
+

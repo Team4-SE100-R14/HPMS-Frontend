@@ -40,6 +40,40 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   SYS_012: "Định dạng nội dung không được hỗ trợ.",
   SYS_013:
     "Dịch vụ lưu trữ tệp tạm thời không khả dụng. Vui lòng thử lại sau.",
+
+  // ParaclinicalErrorCode
+  CLS_001: "Không tìm thấy phiếu chỉ định cận lâm sàng của lượt khám này.",
+  CLS_002:
+    "Lượt khám đang có phiếu chỉ định cận lâm sàng chưa xác nhận đã xem kết quả. Hãy chờ có kết quả và xác nhận đã xem trước khi chỉ định thêm.",
+  CLS_003:
+    "Chỉ chỉ định cận lâm sàng được cho lượt khám đang ở trạng thái Đang khám.",
+  CLS_004:
+    "Có dịch vụ cận lâm sàng không tồn tại hoặc đã ngừng sử dụng.",
+  CLS_005: "Không tìm thấy dịch vụ cận lâm sàng.",
+  CLS_006: "Chỉ Kỹ thuật viên CLS mới có quyền tiếp nhận dịch vụ.",
+  CLS_007:
+    "Dịch vụ không còn ở trạng thái chờ thực hiện nên không thể tiếp nhận.",
+  CLS_008:
+    "Chỉ nhập kết quả hoặc đính kèm tệp cho dịch vụ đang thực hiện.",
+  CLS_009:
+    "Phải nhập ít nhất một kết quả định lượng hoặc kết luận mô tả trước khi lưu.",
+  CLS_010: "Bác sĩ không được phép sửa kết quả do Kỹ thuật viên nhập.",
+  CLS_011: "Dịch vụ này do kỹ thuật viên khác tiếp nhận.",
+  CLS_012:
+    "Định dạng tệp không được hỗ trợ. Chỉ nhận tệp PDF, JPEG, PNG và ảnh DICOM.",
+  CLS_013: "Tệp vượt quá dung lượng tối đa cho phép.",
+  CLS_014: "Tổng dung lượng các tệp của phiếu vượt quá giới hạn cho phép.",
+  CLS_015: "Không tìm thấy tệp đã tải lên. Vui lòng tải lại tệp.",
+  CLS_016: "Mã tệp tải lên không hợp lệ.",
+  CLS_017: "Nội dung tệp không đúng với định dạng được khai báo.",
+  CLS_018: "Không tìm thấy tệp đính kèm.",
+  CLS_019: "Mỗi dịch vụ chỉ được đính kèm tối đa 20 tệp.",
+  CLS_020: "Tệp này đã được đính kèm.",
+  CLS_021: "Chỉ Kỹ thuật viên CLS mới được nhập kết quả và tải tệp lên.",
+  CLS_022:
+    "Khóa Idempotency-Key này đã được dùng cho một yêu cầu chỉ định khác.",
+  CLS_023:
+    "Phiếu chỉ định chưa có đủ kết quả nên chưa thể xác nhận đã xem kết quả.",
 };
 
 const HTTP_STATUS_MESSAGES: Readonly<Record<number, string>> = {
@@ -215,5 +249,24 @@ export function getErrorMessage(
   }
   const normalized = toApiError(error);
   return normalized.message || fallback;
+}
+
+export function getDetailedErrorMessage(
+  error: unknown,
+  fallback = "Đã xảy ra lỗi. Vui lòng thử lại.",
+): string {
+  if (error instanceof ApiError && error.fieldErrors) {
+    const details = Array.from(
+      new Set(
+        Object.values(error.fieldErrors)
+          .map((value) => value.trim())
+          .filter(Boolean),
+      ),
+    );
+    if (details.length > 0) {
+      return details.join(" ");
+    }
+  }
+  return getErrorMessage(error, fallback);
 }
 
