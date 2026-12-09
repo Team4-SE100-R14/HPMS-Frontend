@@ -25,6 +25,12 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   AUTH_012: "Mật khẩu hiện tại không đúng.",
   AUTH_013: "Mật khẩu mới phải khác mật khẩu hiện tại.",
 
+  // AccountErrorCode
+  ACC_012:
+    "Thông tin không khớp với hồ sơ bệnh nhân hoặc hồ sơ đã có tài khoản. Vui lòng kiểm tra lại hoặc liên hệ quầy tiếp đón.",
+  ACC_013: "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.",
+  ACC_014: "Hệ thống tạm thời không thể xử lý yêu cầu này. Vui lòng thử lại sau.",
+
   // SystemErrorCode
   SYS_001: "Đã xảy ra lỗi hệ thống không mong muốn. Vui lòng thử lại sau.",
   SYS_002: "Dữ liệu không hợp lệ.",

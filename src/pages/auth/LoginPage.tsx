@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import AuthLoginShell from "@/components/auth/AuthLoginShell";
 import PatientPasswordReset from "@/components/auth/PatientPasswordReset";
+import { PatientRegistrationModal } from "@/components/auth/PatientRegistrationModal";
 import Favicon from "@/components/ui/Favicon";
 import { ShieldCheck } from "@/components/ui/Icon";
 import { PATHS } from "@/router/paths";
@@ -10,6 +11,23 @@ export function LoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showRecovery, setShowRecovery] = useState(false);
+  const [showRegistration, setShowRegistration] = useState(false);
+  const [registered, setRegistered] = useState(false);
+  const [clearSignal, setClearSignal] = useState(0);
+
+  useEffect(() => {
+    if (registered) {
+      document.getElementById("login-password")?.focus();
+    }
+  }, [registered]);
+
+  const handleRegistered = (patientCode: string) => {
+    setUsername(patientCode);
+    setPassword("");
+    setRegistered(true);
+    setClearSignal((n) => n + 1);
+    setShowRegistration(false);
+  };
 
   return (
     <AuthLoginShell
@@ -25,16 +43,39 @@ export function LoginPage() {
       submitLabel="Đăng nhập Cổng Bệnh nhân"
       username={username}
       password={password}
-      onUsernameChange={setUsername}
+      onAttemptClearError={clearSignal}
+      onUsernameChange={(value) => {
+        setUsername(value);
+        setRegistered(false);
+      }}
       onPasswordChange={setPassword}
       secondaryAction={
-        <button
-          type="button"
-          onClick={() => setShowRecovery(true)}
-          className="label-ui cursor-pointer text-brand-deep hover:underline"
-        >
-          Quên mật khẩu?
-        </button>
+        <div className="w-full space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <button
+              type="button"
+              onClick={() => {
+                setRegistered(false);
+                setShowRegistration(true);
+              }}
+              className="label-ui min-h-11 cursor-pointer text-brand-deep hover:underline"
+            >
+              Đăng ký tài khoản
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowRecovery(true)}
+              className="label-ui min-h-11 cursor-pointer text-brand-deep hover:underline"
+            >
+              Quên mật khẩu?
+            </button>
+          </div>
+          {registered && (
+            <p role="status" className="text-sm text-normal">
+              Đã tạo tài khoản. Nhập mật khẩu vừa đặt để đăng nhập.
+            </p>
+          )}
+        </div>
       }
       footerLink={
         <div className="pt-1">
@@ -48,7 +89,12 @@ export function LoginPage() {
         </div>
       }
       extraModals={
-        showRecovery ? (
+        showRegistration ? (
+          <PatientRegistrationModal
+            onClose={() => setShowRegistration(false)}
+            onRegistered={handleRegistered}
+          />
+        ) : showRecovery ? (
           <PatientPasswordReset onClose={() => setShowRecovery(false)} />
         ) : undefined
       }
