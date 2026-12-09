@@ -169,6 +169,14 @@ export interface ChangePasswordRequest {
   newPassword: string;
 }
 
+export type RegenerateRecoveryCodesRequest =
+  | { currentPassword: string; code: string; recoveryCode?: never }
+  | { currentPassword: string; recoveryCode: string; code?: never };
+
+export interface RecoveryCodesResponse {
+  recoveryCodes: string[];
+}
+
 export interface LogoutRequest {
   allDevices?: boolean;
 }

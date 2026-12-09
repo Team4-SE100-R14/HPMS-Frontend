@@ -34,3 +34,27 @@ export function isStrongPassword(password: string): boolean {
 export function validateStrongPassword(password: string): string | null {
   return isStrongPassword(password) ? null : PASSWORD_REQUIREMENTS_MESSAGE;
 }
+
+/**
+ * Validate a change-password submission before sending it to the backend.
+ */
+export function validatePasswordChangeInput(
+  currentPassword: string,
+  newPassword: string,
+  confirmPassword: string,
+): string | null {
+  if (!currentPassword) {
+    return "Mật khẩu hiện tại không được để trống.";
+  }
+  const complexityError = validateStrongPassword(newPassword);
+  if (complexityError) {
+    return complexityError;
+  }
+  if (newPassword === currentPassword) {
+    return "Mật khẩu mới phải khác mật khẩu hiện tại.";
+  }
+  if (newPassword !== confirmPassword) {
+    return "Mật khẩu mới và xác nhận mật khẩu không khớp.";
+  }
+  return null;
+}

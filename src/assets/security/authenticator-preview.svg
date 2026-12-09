@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 176" fill="#164e63">
-  <title>HPMS QR illustration only</title>
-  <rect width="176" height="176" fill="white"/>
-  <path fill-rule="evenodd" d="M8 8h48v48H8z m8 8v32h32V16z M120 8h48v48h-48z m8 8v32h32V16z M8 120h48v48H8z m8 8v32h32v-32z"/>
-  <path d="M24 24h16v16H24z M136 24h16v16h-16z M24 136h16v16H24z M64 8h8v16h-8z M80 8h24v8H80z M96 24h16v16H96z M64 32h16v24H64z M88 48h24v8H88z M8 64h16v8H8z M32 64h24v16H32z M64 64h16v16H64z M88 64h16v8H88z M112 64h24v8h-24z M144 64h24v16h-24z M8 88h16v24H8z M32 88h16v8H32z M56 88h16v24H56z M80 80h16v16H80z M104 80h24v16h-24z M136 88h16v16h-16z M160 88h8v24h-8z M80 104h24v16H80z M112 104h16v16h-16z M136 112h16v16h-16z M64 128h16v16H64z M88 128h24v8H88z M120 128h8v24h-8z M144 136h24v16h-24z M64 152h24v16H64z M96 144h16v24H96z M128 160h16v8h-16z M152 160h16v8h-16z"/>
-  <rect x="63" y="65" width="50" height="46" rx="6" fill="white"/>
-  <text x="88" y="84" font-family="sans-serif" font-size="10" text-anchor="middle">HPMS</text>
-  <text x="88" y="99" font-family="sans-serif" font-size="10" font-weight="bold" text-anchor="middle">DEMO</text>
-</svg>

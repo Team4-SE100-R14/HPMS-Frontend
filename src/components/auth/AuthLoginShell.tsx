@@ -15,7 +15,11 @@ import { ApiError, getErrorMessage } from "@/services/apiError";
 import { authService } from "@/services/authService";
 import type { AuthTokenResponse, MfaStep } from "@/types/auth";
 import { backendRoleToUserRole } from "@/utils/jwt";
-import { getDashboardPathForRole } from "@/utils/session";
+import {
+  getDashboardPathForRole,
+  getPendingAuthRedirect,
+  setPendingAuthRedirect,
+} from "@/utils/session";
 
 interface PendingMfaChallenge {
   identifier: string;
@@ -93,6 +97,18 @@ export function AuthLoginShell({
   const locationState = location.state as {
     passwordChangedNotice?: string;
   } | null;
+  const [persistedPasswordNotice] = useState<string | null>(
+    () =>
+      locationState?.passwordChangedNotice ??
+      getPendingAuthRedirect()?.passwordChangedNotice ??
+      null,
+  );
+  const passwordChangedNotice =
+    locationState?.passwordChangedNotice ?? persistedPasswordNotice;
+
+  useEffect(() => {
+    setPendingAuthRedirect(null);
+  }, []);
 
   useEffect(() => {
     if (isAuthenticated && user) {
@@ -176,7 +192,7 @@ export function AuthLoginShell({
             </h1>
             <p className="body-clinical mt-1.5 text-text-muted">{subheading}</p>
 
-            {locationState?.passwordChangedNotice && (
+            {passwordChangedNotice && (
               <div
                 role="status"
                 className="body-clinical mt-4 flex items-start gap-2 rounded-lg border border-normal/30 bg-normal-bg p-3 text-normal"
@@ -186,7 +202,7 @@ export function AuthLoginShell({
                   strokeWidth={1.75}
                   className="mt-0.5 h-5 w-5 shrink-0"
                 />
-                <p>{locationState.passwordChangedNotice}</p>
+                <p>{passwordChangedNotice}</p>
               </div>
             )}
 

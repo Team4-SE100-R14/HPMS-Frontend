@@ -5,8 +5,17 @@ import type {
   LoginResponse,
   LogoutRequest,
   MfaSetupResponse,
+  RecoveryCodesResponse,
+  RegenerateRecoveryCodesRequest,
 } from "@/types/auth";
+import { ApiError } from "./apiError";
 import { httpClient } from "./httpClient";
+import {
+  clearSession,
+  getAccessToken,
+  notifySessionExpired,
+  runSingleFlightRefresh,
+} from "./tokenStore";
 
 const AUTH_BASE = "/v1/auth";
 const MAX_MFA_SETUP_CACHE_ENTRIES = 10;
@@ -120,6 +129,45 @@ export const authService = {
 
   changePassword(payload: ChangePasswordRequest): Promise<void> {
     return httpClient.post<void>(`${AUTH_BASE}/change-password`, payload);
+  },
+
+  async regenerateRecoveryCodes(
+    payload: RegenerateRecoveryCodesRequest,
+  ): Promise<RecoveryCodesResponse> {
+    const body =
+      "code" in payload && payload.code !== undefined
+        ? { currentPassword: payload.currentPassword, code: payload.code }
+        : {
+            currentPassword: payload.currentPassword,
+            recoveryCode: payload.recoveryCode,
+          };
+
+    const path = `${AUTH_BASE}/mfa/recovery-codes/regenerate`;
+    const staleToken = getAccessToken() ?? undefined;
+
+    try {
+      return await httpClient.post<RecoveryCodesResponse>(path, body, {
+        skipRefresh: true,
+      });
+    } catch (error) {
+      // Only refresh on expired/invalid access token (SYS_008 or null errorCode),
+      // never on AUTH_001/AUTH_005/AUTH_010 step-up failures which count toward lockout.
+      if (
+        error instanceof ApiError &&
+        error.status === 401 &&
+        (error.errorCode === "SYS_008" || error.errorCode === null)
+      ) {
+        const refreshed = await runSingleFlightRefresh(staleToken);
+        if (refreshed) {
+          return httpClient.post<RecoveryCodesResponse>(path, body, {
+            skipRefresh: true,
+          });
+        }
+        clearSession();
+        notifySessionExpired();
+      }
+      throw error;
+    }
   },
 };
 
