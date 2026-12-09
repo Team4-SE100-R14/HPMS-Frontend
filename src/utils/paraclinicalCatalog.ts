@@ -546,14 +546,24 @@ export function getMetricTemplatesForService(
   return [];
 }
 
+export type MetricEvaluationFlag =
+  | "empty"
+  | "invalid"
+  | "qualitative"
+  | "normal"
+  | "high"
+  | "low";
+
 export function evaluateMetricFlag(
   value: string,
   min?: number,
   max?: number,
-): "normal" | "high" | "low" {
-  if (min === undefined && max === undefined) return "normal";
-  const parsed = Number(value.trim().replace(",", "."));
-  if (!Number.isFinite(parsed)) return "normal";
+): MetricEvaluationFlag {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === "—") return "empty";
+  if (min === undefined && max === undefined) return "qualitative";
+  const parsed = Number(trimmed.replace(",", "."));
+  if (!Number.isFinite(parsed)) return "invalid";
   if (min !== undefined && parsed < min) return "low";
   if (max !== undefined && parsed > max) return "high";
   return "normal";

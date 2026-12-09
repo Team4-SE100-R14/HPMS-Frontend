@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   ApiError,
+  ERROR_CODE_MESSAGES,
   getErrorMessage,
+  isAbortError,
   parseBaseResponseError,
   toApiError,
 } from "./apiError";
@@ -70,6 +72,34 @@ describe("apiError", () => {
     const timeoutSignal = toApiError(new DOMException("Aborted", "AbortError"), true);
     expect(timeoutSignal.isTimeout).toBe(true);
     expect(timeoutSignal.status).toBe(408);
+  });
+
+  it("detects client-initiated abort errors without confusing timeouts", () => {
+    const abortedApiError = new ApiError({
+      status: 0,
+      errorCode: null,
+      message: "Yêu cầu đã bị hủy.",
+      isAborted: true,
+    });
+    const timeoutApiError = new ApiError({
+      status: 408,
+      errorCode: null,
+      message: "Timeout",
+      isTimeout: true,
+    });
+    const namedError = new Error("Aborted");
+    namedError.name = "AbortError";
+
+    expect(isAbortError(abortedApiError)).toBe(true);
+    expect(isAbortError(timeoutApiError)).toBe(false);
+    expect(isAbortError(new DOMException("Aborted", "AbortError"))).toBe(true);
+    expect(isAbortError(namedError)).toBe(true);
+    expect(isAbortError(new Error("Other"))).toBe(false);
+  });
+
+  it("retains merged Account and Paraclinical error code mappings", () => {
+    expect(ERROR_CODE_MESSAGES.ACC_012).toBeTruthy();
+    expect(ERROR_CODE_MESSAGES.CLS_001).toBeTruthy();
   });
 });
 
