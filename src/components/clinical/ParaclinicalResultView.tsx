@@ -11,8 +11,12 @@ import {
 } from "@/components/ui/Icon";
 import { TextArea } from "@/components/ui/TextArea";
 import { TextInput } from "@/components/ui/TextInput";
-import { getDetailedErrorMessage } from "@/services/apiError";
 import {
+  getDetailedErrorMessage,
+  isAbortError,
+} from "@/services/apiError";
+import {
+  buildQuantitativeMetricsResult,
   formatParaclinicalStatusLabel,
   inferParaclinicalContentType,
   paraclinicalService,
@@ -28,6 +32,7 @@ import type {
 import {
   evaluateMetricFlag,
   getMetricTemplatesForService,
+  type MetricEvaluationFlag,
 } from "@/utils/paraclinicalCatalog";
 
 export interface ActiveParaclinicalDetail {
@@ -45,6 +50,17 @@ export interface ParaclinicalResultViewProps {
 }
 
 const MAX_RESULT_LENGTH = 2000;
+
+const METRIC_FLAG_BADGE_MAP: Readonly<
+  Record<MetricEvaluationFlag, { label: string; className: string }>
+> = {
+  high: { label: "Cao ↑", className: "bg-critical-bg text-critical" },
+  low: { label: "Thấp ↓", className: "bg-warning-bg text-warning" },
+  normal: { label: "Bình thường", className: "bg-normal-bg text-normal" },
+  qualitative: { label: "Đã nhập", className: "bg-info-bg text-info" },
+  invalid: { label: "Không phải số", className: "bg-warning-bg text-warning" },
+  empty: { label: "Chưa nhập", className: "bg-subsurface text-text-muted" },
+};
 
 function formatDateTime(iso?: string | null): string {
   if (!iso) return "—";
@@ -105,9 +121,7 @@ export function ParaclinicalResultView({
   );
 
   const [metricValues, setMetricValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      metricTemplates.map((row) => [row.key, row.defaultValue]),
-    ),
+    Object.fromEntries(metricTemplates.map((row) => [row.key, ""])),
   );
   const [quantitativeResult, setQuantitativeResult] = useState(
     detail.quantitativeResult ?? "",
@@ -138,24 +152,34 @@ export function ParaclinicalResultView({
   }, []);
 
   const isUploading = uploadState !== null;
+  const enteredMetricCount = metricTemplates.filter(
+    (row) =>
+      evaluateMetricFlag(metricValues[row.key] ?? "", row.min, row.max) !==
+      "empty",
+  ).length;
 
   const applyMetricsToQuantitative = () => {
     if (metricTemplates.length === 0) return;
-    const lines = metricTemplates.map((row) => {
-      const value = (metricValues[row.key] ?? "").trim() || "—";
-      const flag = evaluateMetricFlag(value, row.min, row.max);
-      const flagLabel =
-        flag === "high"
-          ? "Cao"
-          : flag === "low"
-            ? "Thấp"
-            : "Bình thường";
-      const unitPart = row.unit ? ` ${row.unit}` : "";
-      return `${row.label}: ${value}${unitPart} (Tham chiếu: ${row.range}) [${flagLabel}]`;
-    });
-    setQuantitativeResult(lines.join("\n").slice(0, MAX_RESULT_LENGTH));
+    const result = buildQuantitativeMetricsResult(metricTemplates, metricValues);
+    if (result.invalidLabel) {
+      setNotice("");
+      setError(
+        `Giá trị chỉ số "${result.invalidLabel}" chưa phải là số hợp lệ. Vui lòng kiểm tra lại trước khi chèn.`,
+      );
+      return;
+    }
+    if (result.insertedCount === 0) {
+      setNotice("");
+      setError(
+        "Vui lòng nhập ít nhất một chỉ số xét nghiệm trước khi chèn vào kết quả định lượng.",
+      );
+      return;
+    }
+    setQuantitativeResult(result.text);
     setError("");
-    setNotice("Đã điền các chỉ số xét nghiệm vào ô Kết quả định lượng.");
+    setNotice(
+      `Đã chèn ${result.insertedCount} chỉ số đã nhập vào ô Kết quả định lượng.`,
+    );
   };
 
   const handleFileChange = async (file: File | undefined) => {
@@ -219,7 +243,7 @@ export function ParaclinicalResultView({
       });
       setNotice(`Đã tải lên và đính kèm tệp ${attachment.fileName}.`);
     } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") {
+      if (isAbortError(err)) {
         setNotice("Đã hủy tải lên và dọn dẹp phiên tải trên máy chủ lưu trữ.");
       } else {
         setError(getDetailedErrorMessage(err));
@@ -446,13 +470,14 @@ export function ParaclinicalResultView({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="caption-meta text-text-muted">
-                  Bảng nhập nhanh chỉ số xét nghiệm (tự động đánh giá khoảng
-                  tham chiếu):
+                  Bảng nhập nhanh chỉ số xét nghiệm (chỉ các chỉ số đã nhập mới
+                  được chèn):
                 </p>
                 <Button
                   type="button"
                   size="sm"
                   variant="secondary"
+                  disabled={enteredMetricCount === 0}
                   onClick={applyMetricsToQuantitative}
                 >
                   Chèn vào kết quả định lượng
@@ -478,13 +503,13 @@ export function ParaclinicalResultView({
                     </thead>
                     <tbody>
                       {metricTemplates.map((row) => {
-                        const currentVal =
-                          metricValues[row.key] ?? row.defaultValue;
+                        const currentVal = metricValues[row.key] ?? "";
                         const flag = evaluateMetricFlag(
                           currentVal,
                           row.min,
                           row.max,
                         );
+                        const badge = METRIC_FLAG_BADGE_MAP[flag];
                         return (
                           <tr
                             key={row.key}
@@ -497,6 +522,7 @@ export function ParaclinicalResultView({
                               <TextInput
                                 className="w-32 font-mono"
                                 value={currentVal}
+                                placeholder="Nhập giá trị"
                                 aria-label={`Kết quả ${row.label}`}
                                 onChange={(event) =>
                                   setMetricValues((prev) => ({
@@ -514,19 +540,9 @@ export function ParaclinicalResultView({
                             </td>
                             <td className="px-4 py-3">
                               <span
-                                className={`caption-meta inline-flex rounded-full px-2.5 py-0.5 font-semibold ${
-                                  flag === "high"
-                                    ? "bg-critical-bg text-critical"
-                                    : flag === "low"
-                                      ? "bg-warning-bg text-warning"
-                                      : "bg-normal-bg text-normal"
-                                }`}
+                                className={`caption-meta inline-flex rounded-full px-2.5 py-0.5 font-semibold ${badge.className}`}
                               >
-                                {flag === "high"
-                                  ? "Cao ↑"
-                                  : flag === "low"
-                                    ? "Thấp ↓"
-                                    : "Bình thường"}
+                                {badge.label}
                               </span>
                             </td>
                           </tr>

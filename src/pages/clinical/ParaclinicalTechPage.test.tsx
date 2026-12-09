@@ -3,6 +3,11 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { ParaclinicalResultView } from "@/components/clinical/ParaclinicalResultView";
 import { AuthContext, type AuthContextValue } from "@/contexts/authContext";
+import { buildQuantitativeMetricsResult } from "@/services/paraclinicalService";
+import {
+  evaluateMetricFlag,
+  getMetricTemplatesForService,
+} from "@/utils/paraclinicalCatalog";
 import ParaclinicalTechPage from "./ParaclinicalTechPage";
 
 const FORBIDDEN_DEMO_STRINGS = [
@@ -108,5 +113,48 @@ describe("ParaclinicalTechPage & ParaclinicalResultView", () => {
     for (const sample of FORBIDDEN_DEMO_STRINGS) {
       expect(html).not.toContain(sample);
     }
+
+    // CBC quick-entry inputs must start empty ("Chưa nhập") without pre-filled normal defaults.
+    expect(html).toContain("Chưa nhập");
+    expect(html).not.toContain("Bình thường");
+    expect(html).not.toContain('value="4.6"');
+    expect(html).not.toContain('value="7.8"');
+    expect(html).not.toContain('value="145"');
+    expect(html).not.toContain('value="245"');
+  });
+
+  it("evaluates lab metric flags and inserts only valid entered metrics", () => {
+    expect(evaluateMetricFlag("", 4.0, 5.8)).toBe("empty");
+    expect(evaluateMetricFlag("   ", 4.0, 5.8)).toBe("empty");
+    expect(evaluateMetricFlag("—", 4.0, 5.8)).toBe("empty");
+    expect(evaluateMetricFlag("abc", 4.0, 5.8)).toBe("invalid");
+    expect(evaluateMetricFlag("3.5", 4.0, 5.8)).toBe("low");
+    expect(evaluateMetricFlag("6.2", 4.0, 5.8)).toBe("high");
+    expect(evaluateMetricFlag("4.8", 4.0, 5.8)).toBe("normal");
+    expect(evaluateMetricFlag("Âm tính")).toBe("qualitative");
+
+    const cbcTemplates = getMetricTemplatesForService("XN-HH-01");
+    expect(
+      buildQuantitativeMetricsResult(cbcTemplates, { rbc: "—", wbc: "12.5" }),
+    ).toEqual({
+      text: "Bạch cầu (WBC): 12.5 G/L (Tham chiếu: 4.0 - 10.0) [Cao]",
+      insertedCount: 1,
+    });
+
+    expect(
+      buildQuantitativeMetricsResult(cbcTemplates, { rbc: "không rõ" }),
+    ).toEqual({
+      text: "",
+      insertedCount: 0,
+      invalidLabel: "Hồng cầu (RBC)",
+    });
+
+    const fluTemplates = getMetricTemplatesForService("XN-VS-01");
+    const fluResult = buildQuantitativeMetricsResult(fluTemplates, {
+      flu_a: "Âm tính",
+    });
+    expect(fluResult.insertedCount).toBe(1);
+    expect(fluResult.text).toBe("Kháng nguyên Cúm A: Âm tính (Tham chiếu: Âm tính)");
+    expect(fluResult.text).not.toContain("[Bình thường]");
   });
 });

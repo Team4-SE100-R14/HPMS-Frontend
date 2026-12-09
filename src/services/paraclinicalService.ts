@@ -15,6 +15,11 @@ import type {
   UploadedPartRequest,
   WorklistItemResponse,
 } from "@/types/paraclinical";
+import type {
+  LabMetricTemplate,
+  MetricEvaluationFlag,
+} from "@/utils/paraclinicalCatalog";
+import { evaluateMetricFlag } from "@/utils/paraclinicalCatalog";
 import { ApiError } from "./apiError";
 import { httpClient } from "./httpClient";
 import {
@@ -40,6 +45,53 @@ export function formatParaclinicalStatusLabel(
 
 export const PARACLINICAL_ORDER_COMPLETED_EVENT =
   "paraclinical-order-completed";
+
+const METRIC_FLAG_TEXT_MAP: Readonly<
+  Partial<Record<MetricEvaluationFlag, string>>
+> = {
+  high: "Cao",
+  low: "Thấp",
+  normal: "Bình thường",
+};
+
+export interface QuantitativeMetricsBuildResult {
+  text: string;
+  insertedCount: number;
+  invalidLabel?: string;
+}
+
+/**
+ * Format only entered lab metrics into quantitative summary lines, rejecting invalid numeric inputs.
+ */
+export function buildQuantitativeMetricsResult(
+  templates: LabMetricTemplate[],
+  values: Record<string, string>,
+  maxLength = 2000,
+): QuantitativeMetricsBuildResult {
+  const lines: string[] = [];
+
+  for (const row of templates) {
+    const raw = (values[row.key] ?? "").trim();
+    const flag = evaluateMetricFlag(raw, row.min, row.max);
+    if (flag === "empty") {
+      continue;
+    }
+    if (flag === "invalid") {
+      return { text: "", insertedCount: 0, invalidLabel: row.label };
+    }
+    const unitPart = row.unit ? ` ${row.unit}` : "";
+    const statusLabel = METRIC_FLAG_TEXT_MAP[flag];
+    const flagSuffix = statusLabel ? ` [${statusLabel}]` : "";
+    lines.push(
+      `${row.label}: ${raw}${unitPart} (Tham chiếu: ${row.range})${flagSuffix}`,
+    );
+  }
+
+  return {
+    text: lines.join("\n").slice(0, maxLength),
+    insertedCount: lines.length,
+  };
+}
 
 export interface WorklistQueryParams {
   type?: BackendParaclinicalServiceType;
@@ -198,20 +250,24 @@ export const paraclinicalService = {
   initiateUpload(
     detailId: string,
     payload: InitiateUploadRequest,
+    options?: { signal?: AbortSignal },
   ): Promise<InitiateUploadResponse> {
     return httpClient.post<InitiateUploadResponse>(
       `${PARACLINICAL_BASE}/details/${encodeURIComponent(detailId)}/attachments/initiate`,
       payload,
+      { signal: options?.signal },
     );
   },
 
   completeUpload(
     detailId: string,
     payload: CompleteUploadRequest,
+    options?: { signal?: AbortSignal },
   ): Promise<MediaAttachmentResponse> {
     return httpClient.post<MediaAttachmentResponse>(
       `${PARACLINICAL_BASE}/details/${encodeURIComponent(detailId)}/attachments/complete`,
       payload,
+      { signal: options?.signal },
     );
   },
 
@@ -265,11 +321,15 @@ export const paraclinicalService = {
     throwIfAborted(options.signal);
     const uploadFetch = options.uploadFetch ?? globalThis.fetch;
 
-    const initiated = await paraclinicalService.initiateUpload(detailId, {
-      fileName: file.name,
-      contentType,
-      sizeBytes: file.size,
-    });
+    const initiated = await paraclinicalService.initiateUpload(
+      detailId,
+      {
+        fileName: file.name,
+        contentType,
+        sizeBytes: file.size,
+      },
+      { signal: options.signal },
+    );
 
     if (initiated.mode === "SINGLE") {
       if (!initiated.url) {
@@ -301,15 +361,30 @@ export const paraclinicalService = {
         totalBytes: file.size,
         completedParts: 1,
         totalParts: 1,
+        percent: 99,
+      });
+
+      throwIfAborted(options.signal);
+      const attached = await paraclinicalService.completeUpload(
+        detailId,
+        {
+          key: initiated.key,
+          originalFileName: file.name,
+          uploadId: null,
+          parts: null,
+        },
+        { signal: options.signal },
+      );
+
+      options.onProgress?.({
+        uploadedBytes: file.size,
+        totalBytes: file.size,
+        completedParts: 1,
+        totalParts: 1,
         percent: 100,
       });
 
-      return paraclinicalService.completeUpload(detailId, {
-        key: initiated.key,
-        originalFileName: file.name,
-        uploadId: null,
-        parts: null,
-      });
+      return attached;
     }
 
     // MULTIPART upload
@@ -388,12 +463,16 @@ export const paraclinicalService = {
       }
 
       throwIfAborted(options.signal);
-      const attached = await paraclinicalService.completeUpload(detailId, {
-        key: initiated.key,
-        originalFileName: file.name,
-        uploadId,
-        parts: completedParts,
-      });
+      const attached = await paraclinicalService.completeUpload(
+        detailId,
+        {
+          key: initiated.key,
+          originalFileName: file.name,
+          uploadId,
+          parts: completedParts,
+        },
+        { signal: options.signal },
+      );
 
       options.onProgress?.({
         uploadedBytes: file.size,

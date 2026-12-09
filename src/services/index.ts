@@ -2,7 +2,9 @@ export { buildApiUrl, getApiBaseUrl } from "./apiConfig";
 export {
   ApiError,
   ERROR_CODE_MESSAGES,
+  getDetailedErrorMessage,
   getErrorMessage,
+  isAbortError,
   parseBaseResponseError,
   toApiError,
 } from "./apiError";

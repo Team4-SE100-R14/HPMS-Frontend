@@ -279,3 +279,17 @@ export function getDetailedErrorMessage(
   return getErrorMessage(error, fallback);
 }
 
+/**
+ * Check whether an error represents a user/client-initiated abort (not a timeout).
+ */
+export function isAbortError(error: unknown): boolean {
+  if (error instanceof ApiError) {
+    return error.isAborted;
+  }
+  return (
+    (error instanceof DOMException && error.name === "AbortError") ||
+    (error instanceof Error && error.name === "AbortError")
+  );
+}
+
+

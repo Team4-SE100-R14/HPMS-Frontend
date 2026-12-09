@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "./apiError";
+import { ApiError, isAbortError } from "./apiError";
 import {
   inferParaclinicalContentType,
   paraclinicalService,
@@ -317,6 +317,152 @@ describe("paraclinicalService", () => {
       key: "dev/paraclinical/CTCLS-3/scan.dcm",
       uploadId: "upload-abort-1",
     });
+  });
+
+  it("forwards signal to initiateUpload and rejects with ApiError abort when cancelled", async () => {
+    const controller = new AbortController();
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(async (_url: string, init?: RequestInit) => {
+        expect(init?.signal).toBeDefined();
+        controller.abort();
+        expect(init?.signal?.aborted).toBe(true);
+        throw new DOMException("Aborted", "AbortError");
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const file = new File(["%PDF-1.7"], "report.pdf", {
+      type: "application/pdf",
+    });
+
+    let caught: unknown;
+    try {
+      await paraclinicalService.uploadAttachment("CTCLS-5", file, {
+        signal: controller.signal,
+      });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(ApiError);
+    expect((caught as ApiError).isAborted).toBe(true);
+    expect(isAbortError(caught)).toBe(true);
+  });
+
+  it("forwards signal to SINGLE completeUpload and rejects with ApiError abort", async () => {
+    const controller = new AbortController();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: 200,
+          success: true,
+          data: {
+            key: "dev/paraclinical/CTCLS-6/abc.pdf",
+            mode: "SINGLE",
+            url: "https://s3.example.test/presigned-put",
+            headers: { "Content-Type": "application/pdf" },
+            uploadId: null,
+            partSizeBytes: 0,
+            parts: [],
+            expiresInSeconds: 300,
+          },
+        }),
+      )
+      .mockImplementationOnce(async (_url: string, init?: RequestInit) => {
+        expect(init?.signal).toBeDefined();
+        controller.abort();
+        expect(init?.signal?.aborted).toBe(true);
+        throw new DOMException("Aborted", "AbortError");
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const uploadFetch = vi
+      .fn()
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    const file = new File(["%PDF-1.7"], "report.pdf", {
+      type: "application/pdf",
+    });
+
+    let caught: unknown;
+    try {
+      await paraclinicalService.uploadAttachment("CTCLS-6", file, {
+        signal: controller.signal,
+        uploadFetch,
+      });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(ApiError);
+    expect((caught as ApiError).isAborted).toBe(true);
+    expect(isAbortError(caught)).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("forwards signal to MULTIPART completeUpload and cleans up via un-aborted abortUpload", async () => {
+    const controller = new AbortController();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: 200,
+          success: true,
+          data: {
+            key: "dev/paraclinical/CTCLS-7/scan.dcm",
+            mode: "MULTIPART",
+            url: null,
+            headers: {},
+            uploadId: "upload-complete-abort",
+            partSizeBytes: 5,
+            parts: [
+              { partNumber: 1, url: "https://s3.example.test/part1" },
+            ],
+            expiresInSeconds: 300,
+          },
+        }),
+      )
+      .mockImplementationOnce(async (url: string, init?: RequestInit) => {
+        expect(url).toBe(
+          "/api/v1/paraclinical/details/CTCLS-7/attachments/complete",
+        );
+        expect(init?.signal).toBeDefined();
+        controller.abort();
+        expect(init?.signal?.aborted).toBe(true);
+        throw new DOMException("Aborted", "AbortError");
+      })
+      .mockImplementationOnce(async (url: string, init?: RequestInit) => {
+        expect(url).toBe(
+          "/api/v1/paraclinical/details/CTCLS-7/attachments/abort",
+        );
+        expect(init?.signal?.aborted).toBe(false);
+        return jsonResponse({ status: 200, success: true });
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const uploadFetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(null, { status: 200, headers: { ETag: '"etag-1"' } }),
+      );
+    const file = new File(["12345"], "scan.dcm", {
+      type: "application/dicom",
+    });
+
+    let caught: unknown;
+    try {
+      await paraclinicalService.uploadAttachment("CTCLS-7", file, {
+        signal: controller.signal,
+        uploadFetch,
+      });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(ApiError);
+    expect((caught as ApiError).isAborted).toBe(true);
+    expect(isAbortError(caught)).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("rejects unsupported file extension before hitting initiate endpoint", async () => {
