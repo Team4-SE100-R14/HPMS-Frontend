@@ -4,7 +4,6 @@ import {
   type RouteObject,
 } from "react-router-dom";
 import AccountSecurityPage from "@/pages/account/AccountSecurityPage";
-import AuthenticatorSetupPage from "@/pages/auth/AuthenticatorSetupPage";
 import { PATHS } from "./paths";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { AccountsPage } from "@/pages/admin/AccountsPage";
@@ -71,30 +70,14 @@ export const router = createBrowserRouter([
   // Public Section
   ...publicRoutes,
 
-  // Protected Account Security & MFA Setup
+  // Protected Account Security
   {
     element: <ProtectedRoute enabled />,
     children: [
       { path: PATHS.ACCOUNT.SECURITY, element: <AccountSecurityPage /> },
-    ],
-  },
-  {
-    element: (
-      <ProtectedRoute
-        allowedRoles={[
-          "Admin",
-          "DieuDuong",
-          "KyThuatVienCLS",
-          "NhanVienTiepDon",
-          "Patient",
-        ]}
-        enabled
-      />
-    ),
-    children: [
       {
         path: PATHS.AUTH.AUTHENTICATOR_SETUP,
-        element: <AuthenticatorSetupPage />,
+        element: <Navigate to={PATHS.ACCOUNT.SECURITY} replace />,
       },
     ],
   },
