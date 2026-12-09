@@ -1,7 +1,7 @@
 import type { BaseResponse } from "@/types/common";
 
 /**
- * Fallback Vietnamese messages aligned with Backend `AuthErrorCode` and `SystemErrorCode`.
+ * Fallback Vietnamese messages aligned with Backend `AuthErrorCode`, `AccountErrorCode`, `SystemErrorCode`, and `ParaclinicalErrorCode`.
  */
 export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   // AuthErrorCode
@@ -24,6 +24,12 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
     "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.",
   AUTH_012: "Mật khẩu hiện tại không đúng.",
   AUTH_013: "Mật khẩu mới phải khác mật khẩu hiện tại.",
+
+  // AccountErrorCode
+  ACC_012:
+    "Thông tin không khớp với hồ sơ bệnh nhân hoặc hồ sơ đã có tài khoản. Vui lòng kiểm tra lại hoặc liên hệ quầy tiếp đón.",
+  ACC_013: "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.",
+  ACC_014: "Hệ thống tạm thời không thể xử lý yêu cầu này. Vui lòng thử lại sau.",
 
   // SystemErrorCode
   SYS_001: "Đã xảy ra lỗi hệ thống không mong muốn. Vui lòng thử lại sau.",
@@ -251,6 +257,9 @@ export function getErrorMessage(
   return normalized.message || fallback;
 }
 
+/**
+ * Return specific backend field validation details when available, falling back to `getErrorMessage`.
+ */
 export function getDetailedErrorMessage(
   error: unknown,
   fallback = "Đã xảy ra lỗi. Vui lòng thử lại.",

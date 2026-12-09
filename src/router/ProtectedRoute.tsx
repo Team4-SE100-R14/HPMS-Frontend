@@ -5,11 +5,20 @@ import { AlertCircle, Lock, ShieldCheck } from "@/components/ui/Icon";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { useAuth } from "@/hooks/useAuth";
 import type { Role } from "@/types";
-import { getErrorMessage } from "@/services/apiError";
+import { getDetailedErrorMessage } from "@/services/apiError";
 import { authService } from "@/services/authService";
 import { clearSession } from "@/services/tokenStore";
 import { backendRoleToUserRole, normalizeAllowedRole } from "@/utils/jwt";
-import { getDashboardPathForRole, getLoginPathForRole } from "@/utils/session";
+import {
+  PASSWORD_REQUIREMENTS_MESSAGE,
+  validatePasswordChangeInput,
+} from "@/utils/passwordPolicy";
+import {
+  getDashboardPathForRole,
+  getLoginPathForRole,
+  getPendingAuthRedirect,
+  setPendingAuthRedirect,
+} from "@/utils/session";
 import { PATHS } from "./paths";
 
 const INTERNAL_ROUTE_PREFIXES = [
@@ -48,24 +57,35 @@ function ForcePasswordChangeView({ loginPath }: { loginPath: string }) {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (submitting) return;
     setError("");
-    if (newPassword !== confirmPassword) {
-      setError("Mật khẩu mới và xác nhận mật khẩu không khớp.");
+
+    const validationError = validatePasswordChangeInput(
+      currentPassword,
+      newPassword,
+      confirmPassword,
+    );
+    if (validationError) {
+      setError(validationError);
       return;
     }
+
     setSubmitting(true);
     try {
       await authService.changePassword({ currentPassword, newPassword });
+      const passwordChangedNotice =
+        "Đổi mật khẩu thành công. Vui lòng đăng nhập lại bằng mật khẩu mới.";
+      setPendingAuthRedirect({
+        to: loginPath,
+        passwordChangedNotice,
+      });
       clearSession({ broadcast: true });
       navigate(loginPath, {
         replace: true,
-        state: {
-          passwordChangedNotice:
-            "Đổi mật khẩu thành công. Vui lòng đăng nhập lại bằng mật khẩu mới.",
-        },
+        state: { passwordChangedNotice },
       });
     } catch (err) {
-      setError(getErrorMessage(err));
+      setError(getDetailedErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -74,11 +94,13 @@ function ForcePasswordChangeView({ loginPath }: { loginPath: string }) {
   const handleLogout = async () => {
     setError("");
     setSubmitting(true);
+    setPendingAuthRedirect({ to: loginPath });
     try {
       await logout();
       navigate(loginPath, { replace: true });
     } catch (err) {
-      setError(getErrorMessage(err));
+      setPendingAuthRedirect(null);
+      setError(getDetailedErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -102,26 +124,42 @@ function ForcePasswordChangeView({ loginPath }: { loginPath: string }) {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <PasswordInput
             id="force-current-password"
             label="Mật khẩu hiện tại (mật khẩu tạm)"
+            autoComplete="current-password"
+            disabled={submitting}
             value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
+            onChange={(e) => {
+              setCurrentPassword(e.target.value);
+              setError("");
+            }}
             required
           />
           <PasswordInput
             id="force-new-password"
             label="Mật khẩu mới"
+            autoComplete="new-password"
+            hint={PASSWORD_REQUIREMENTS_MESSAGE}
+            disabled={submitting}
             value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
+            onChange={(e) => {
+              setNewPassword(e.target.value);
+              setError("");
+            }}
             required
           />
           <PasswordInput
             id="force-confirm-password"
             label="Xác nhận mật khẩu mới"
+            autoComplete="new-password"
+            disabled={submitting}
             value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
+            onChange={(e) => {
+              setConfirmPassword(e.target.value);
+              setError("");
+            }}
             required
           />
 
@@ -208,13 +246,14 @@ export function ProtectedRoute({
   );
 
   if (!isAuthenticated || !user || !claims) {
-    return (
-      <Navigate
-        to={isInternalRoute ? PATHS.AUTH.INTERNAL_LOGIN : PATHS.AUTH.LOGIN}
-        state={{ from: location }}
-        replace
-      />
-    );
+    const pendingRedirect = getPendingAuthRedirect();
+    const targetPath =
+      pendingRedirect?.to ??
+      (isInternalRoute ? PATHS.AUTH.INTERNAL_LOGIN : PATHS.AUTH.LOGIN);
+    const targetState = pendingRedirect?.passwordChangedNotice
+      ? { passwordChangedNotice: pendingRedirect.passwordChangedNotice }
+      : { from: location };
+    return <Navigate to={targetPath} state={targetState} replace />;
   }
 
   const jwtUserRole = backendRoleToUserRole(claims.role) ?? user.role;

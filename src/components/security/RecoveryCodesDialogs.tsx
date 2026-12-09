@@ -1,169 +1,171 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import Button from "@/components/ui/Button";
-import { SecurityDialog as Modal } from "./SecurityDialog";
 import { Notice } from "@/components/ui/Notice";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { TextInput } from "@/components/ui/TextInput";
-import type { SecurityPreviewState } from "@/types/security";
-import { recoveryCodes } from "./securityFixtures";
+import { getDetailedErrorMessage } from "@/services/apiError";
+import { authService } from "@/services/authService";
+import { SecurityDialog as Modal } from "./SecurityDialog";
+
+type SecondFactorMode = "totp" | "recovery";
+
+export interface RecoveryConfirmDialogProps {
+  onClose: () => void;
+  onRegenerated: (codes: string[]) => void;
+}
 
 export function RecoveryConfirmDialog({
-  preview,
   onClose,
-  onContinue,
-}: {
-  preview: SecurityPreviewState;
-  onClose: () => void;
-  onContinue: () => void;
-}) {
+  onRegenerated,
+}: RecoveryConfirmDialogProps) {
   const [password, setPassword] = useState("");
+  const [mode, setMode] = useState<SecondFactorMode>("totp");
   const [otp, setOtp] = useState("");
-  const busy = preview === "loading";
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  const isSecondFactorValid =
+    mode === "totp" ? /^\d{6}$/.test(otp) : recoveryCode.length === 10;
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting || !password || !isSecondFactorValid) return;
+
+    setSubmitting(true);
+    setError("");
+    try {
+      const response =
+        mode === "totp"
+          ? await authService.regenerateRecoveryCodes({
+              currentPassword: password,
+              code: otp,
+            })
+          : await authService.regenerateRecoveryCodes({
+              currentPassword: password,
+              recoveryCode,
+            });
+      onRegenerated(response.recoveryCodes);
+    } catch (err) {
+      setError(getDetailedErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <Modal
       title="Tạo lại mã khôi phục dự phòng"
-      description="Xác nhận danh tính trước khi cấp bộ mã khôi phục mới."
-      onClose={onClose}
+      description="Xác nhận mật khẩu hiện tại và một yếu tố xác thực thứ hai trước khi cấp bộ mã mới."
+      dismissible={!submitting}
+      onClose={() => {
+        if (!submitting) onClose();
+      }}
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={submitting}
+            onClick={onClose}
+          >
             Hủy bỏ
           </Button>
           <Button
             type="submit"
             form="recovery-confirm-form"
-            disabled={!password || otp.length !== 6 || busy}
+            disabled={!password || !isSecondFactorValid || submitting}
           >
-            {busy ? "Đang tạo mã…" : "Xác thực & Tạo 8 mã mới"}
+            {submitting ? "Đang tạo mã…" : "Xác thực & Tạo mã mới"}
           </Button>
         </>
       }
     >
       <form
         id="recovery-confirm-form"
+        noValidate
         className="space-y-5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (password && /^\d{6}$/.test(otp) && !busy && preview !== "error")
-            onContinue();
-        }}
+        onSubmit={handleSubmit}
       >
         <PasswordInput
-          label="Mật khẩu tài khoản"
+          id="regenerate-current-password"
+          label="Mật khẩu hiện tại"
           autoComplete="current-password"
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            setError("");
+          }}
           required
-          disabled={busy}
+          disabled={submitting}
         />
-        <TextInput
-          label="Mã xác thực từ ứng dụng Authenticator"
-          value={otp}
-          onChange={(event) =>
-            setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))
-          }
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          pattern="[0-9]{6}"
-          maxLength={6}
-          required
-          disabled={busy}
-          placeholder="Nhập mã 6 số"
-          className="font-mono tracking-widest"
-        />
-      </form>
-      <Notice tone="warning">
-        Bộ mã mới sẽ thay thế toàn bộ mã khôi phục cũ. Hãy lưu mã ở nơi an toàn.
-      </Notice>
-      {preview === "error" && (
-        <Notice tone="error">
-          Không thể xác nhận thông tin. Vui lòng kiểm tra mật khẩu và mã xác
-          thực.
-        </Notice>
-      )}
-    </Modal>
-  );
-}
 
-export function RecoveryCodesDialog({ onDone }: { onDone: () => void }) {
-  const [acknowledged, setAcknowledged] = useState(false);
-  const [notice, setNotice] = useState("");
-  const copyCodes = async () => {
-    try {
-      await navigator.clipboard.writeText(recoveryCodes.join("\n"));
-      setNotice("Đã sao chép 8 mã mẫu.");
-    } catch {
-      setNotice(
-        "Không thể sao chép tự động. Bạn có thể chọn và sao chép các mã bên dưới.",
-      );
-    }
-  };
-  const downloadCodes = () => {
-    const url = URL.createObjectURL(
-      new Blob(
-        [
-          "HPMS — Mã minh họa, không dùng cho tài khoản thực\n\n",
-          recoveryCodes.join("\n"),
-        ],
-        { type: "text/plain;charset=utf-8" },
-      ),
-    );
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "hpms-ma-khoi-phuc-mau.txt";
-    anchor.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setNotice("Đã tải tệp chứa 8 mã mẫu.");
-  };
-  return (
-    <Modal
-      title="Mã khôi phục dự phòng của bạn"
-      description="Mỗi mã chỉ sử dụng một lần khi bạn không thể truy cập ứng dụng Authenticator."
-      dismissible={false}
-      onClose={onDone}
-      footer={
-        <Button className="w-full" disabled={!acknowledged} onClick={onDone}>
-          Hoàn tất & Đóng hộp thoại
-        </Button>
-      }
-    >
-      <Notice tone="success">8/8 mã khả dụng · Bộ mã minh họa</Notice>
-      <ol
-        className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2"
-        aria-label="8 mã khôi phục mẫu"
-      >
-        {recoveryCodes.map((code, index) => (
-          <li
-            key={code}
-            className="flex items-center gap-2 rounded-lg border border-border-strong bg-canvas px-3 py-3 font-mono text-sm"
+        {mode === "totp" ? (
+          <TextInput
+            id="regenerate-totp-code"
+            label="Mã xác thực 6 chữ số từ Authenticator"
+            value={otp}
+            onChange={(event) => {
+              setOtp(event.target.value.replace(/\D/g, "").slice(0, 6));
+              setError("");
+            }}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]{6}"
+            maxLength={6}
+            required
+            disabled={submitting}
+            placeholder="000000"
+            className="font-mono tracking-widest"
+          />
+        ) : (
+          <TextInput
+            id="regenerate-recovery-code"
+            label="Mã khôi phục dự phòng còn hiệu lực (10 ký tự)"
+            value={recoveryCode}
+            onChange={(event) => {
+              setRecoveryCode(
+                event.target.value
+                  .replace(/[^a-zA-Z0-9]/g, "")
+                  .toUpperCase()
+                  .slice(0, 10),
+              );
+              setError("");
+            }}
+            autoComplete="off"
+            maxLength={10}
+            required
+            disabled={submitting}
+            placeholder="VD: ABCDEF2345"
+            className="font-mono tracking-wider"
+          />
+        )}
+
+        <div>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => {
+              setMode((prev) => (prev === "totp" ? "recovery" : "totp"));
+              setOtp("");
+              setRecoveryCode("");
+              setError("");
+            }}
+            className="cursor-pointer text-sm font-medium text-brand-deep hover:underline disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <span className="text-xs text-text-muted">{index + 1}.</span>
-            <code>{code}</code>
-          </li>
-        ))}
-      </ol>
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <Button variant="secondary" className="flex-1" onClick={copyCodes}>
-          Sao chép tất cả 8 mã
-        </Button>
-        <Button variant="secondary" className="flex-1" onClick={downloadCodes}>
-          Tải tệp văn bản (.txt)
-        </Button>
-      </div>
-      {notice && (
-        <p role="status" className="text-sm text-info">
-          {notice}
-        </p>
-      )}
-      <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border-subtle bg-canvas p-4 text-sm leading-relaxed text-text-secondary">
-        <input
-          type="checkbox"
-          checked={acknowledged}
-          onChange={(event) => setAcknowledged(event.target.checked)}
-          className="mt-1 h-4 w-4 shrink-0 accent-brand-deep"
-        />
-        Tôi xác nhận đã sao lưu và lưu trữ an toàn 8 mã khôi phục này.
-      </label>
+            {mode === "totp"
+              ? "Không có ứng dụng Authenticator? Dùng mã khôi phục còn hiệu lực"
+              : "Quay lại xác thực bằng mã 6 chữ số"}
+          </button>
+        </div>
+      </form>
+
+      <Notice tone="warning">
+        Bộ mã mới sẽ thay thế toàn bộ mã khôi phục cũ, kể cả các mã chưa sử
+        dụng.
+      </Notice>
+
+      {error && <Notice tone="error">{error}</Notice>}
     </Modal>
   );
 }
