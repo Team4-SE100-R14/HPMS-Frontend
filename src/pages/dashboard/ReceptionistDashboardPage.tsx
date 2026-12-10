@@ -1,11 +1,13 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
 } from "react";
 import { useNavigate } from "react-router-dom";
+import EmergencyArrivalBanner from "@/components/intake/EmergencyArrivalBanner";
 import TopNav from "@/components/layout/TopNav";
 import Button from "@/components/ui/Button";
 import {
@@ -15,11 +17,9 @@ import {
   Check,
   CheckCircle2,
   ClipboardList,
-  Edit3,
   Eye,
   EyeOff,
   Info,
-  MapPin,
   Phone,
   RefreshCw,
   Search,
@@ -35,33 +35,47 @@ import Pagination from "@/components/ui/Pagination";
 import { TextArea } from "@/components/ui/TextArea";
 import { TextInput } from "@/components/ui/TextInput";
 import Tooltip from "@/components/ui/Tooltip";
-import useIntakeQueue from "@/hooks/useIntakeQueue";
 import { useAuth } from "@/hooks/useAuth";
+import useIntakeQueue from "@/hooks/useIntakeQueue";
+import { ApiError, getDetailedErrorMessage } from "@/services/apiError";
+import {
+  DEPARTMENT_EMERGENCY_CODE,
+  DEPARTMENT_OUTPATIENT_CODE,
+  encounterService,
+  formatDepartmentLabel,
+  formatWaitSince,
+  isEmergencyQueueItem,
+  validateCreateEncounterInput,
+} from "@/services/encounterService";
+import {
+  formatPatientGender,
+  patientIntakeService,
+  validatePatientRegistration,
+  validatePatientSearch,
+  type PatientRegistrationFormInput,
+  type PatientSearchMode,
+} from "@/services/patientIntakeService";
+import type { SseConnectionState } from "@/services/sseClient";
 import type { AuthUser } from "@/types/account";
-import { getDemoUser } from "@/utils/demoUsers";
-import {
-  AUDIT_EVENT,
-  AUDIT_KEY,
-  readSecurityAudit,
-  type SecurityAuditEntry,
-} from "@/utils/inpatient";
-import {
-  destinationLabel,
-  enqueueEncounter,
-  formatWait,
-  startConsultation,
-  validateIntake,
-  type Acuity,
-  type IntakeEncounter,
-  type IntakeInput,
-} from "@/utils/intakeQueue";
+import type { Gender } from "@/types/auth";
+import type { AcuityCategory, QueueItemResponse } from "@/types/consultation";
+import type {
+  PatientDetailResponse,
+  PatientSummaryResponse,
+  PiiAttribute,
+  UnmaskResponse,
+} from "@/types/patient";
 import { getLoginPathForRole } from "@/utils/session";
 
-type QueueFilter = "all" | Acuity;
+type QueueFilter = "all" | "EMERGENCY" | "NON_EMERGENCY";
 type WorkspaceMode = "intake" | "register";
-type PatientSearchMode = "cccd" | "phone" | "name_dob";
 
-const SEARCH_MODES: {
+export interface ReceptionistDashboardPageProps {
+  user?: AuthUser;
+  onLogout?: () => void;
+}
+
+const SEARCH_MODES: readonly {
   id: PatientSearchMode;
   label: string;
   hint: string;
@@ -69,106 +83,17 @@ const SEARCH_MODES: {
   {
     id: "cccd",
     label: "CCCD",
-    hint: "Tra cứu chính xác 12 chữ số CCCD",
+    hint: "Tra cứu chính xác 12 chữ số CCCD (gửi qua POST body)",
   },
   {
     id: "phone",
     label: "Số điện thoại",
-    hint: "Tra cứu chính xác 10 chữ số SĐT (bắt đầu bằng 0)",
+    hint: "Tra cứu chính xác 10 chữ số SĐT bắt đầu bằng 0",
   },
   {
     id: "name_dob",
     label: "Họ tên & Ngày sinh",
     hint: "Tra cứu kết hợp họ tên (hỗ trợ không dấu) và ngày sinh",
-  },
-];
-
-function normalizeVietnameseSearch(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/Đ/g, "D")
-    .toLowerCase()
-    .trim()
-    .replace(/\s+/g, " ");
-}
-
-export interface PatientRecord {
-  id: string;
-  name: string;
-  birthDate: string;
-  gender: "Nam" | "Nữ";
-  cccd: string;
-  phone: string;
-  emergencyContact: string;
-  emergencyPhone: string;
-  insurance: string;
-  address: string;
-  complaint?: string;
-  clinic?: string;
-  acuity?: Acuity | "";
-}
-
-export interface ReceptionistDashboardPageProps {
-  user?: AuthUser;
-  onLogout?: () => void;
-}
-
-const REGISTRY_STORAGE_KEY = "hpms-patient-registry-v1";
-
-const FALLBACK_RECEPTIONIST: AuthUser = {
-  id: "NV-26-030",
-  name: "Phạm Thị Lan Anh",
-  role: "receptionist",
-  department: "Phòng khám Ngoại trú",
-};
-
-const PRELOADED_PATIENTS: PatientRecord[] = [
-  {
-    id: "BN-26-0001",
-    name: "Nguyễn Văn An",
-    birthDate: "1985-08-15",
-    gender: "Nam",
-    cccd: "079456789123",
-    phone: "0902345567",
-    emergencyContact: "Nguyễn Thị Lan (Vợ)",
-    emergencyPhone: "0912456789",
-    insurance: "DN4791234567890",
-    address: "12 Nguyễn Trãi, Phường Bến Thành, Quận 1, TP. Hồ Chí Minh",
-    complaint: "Sốt cao liên tục 3 ngày, đau mỏi cơ",
-    clinic: "",
-    acuity: "",
-  },
-  {
-    id: "BN-26-0021",
-    name: "Trần Văn B",
-    birthDate: "1959-04-12",
-    gender: "Nam",
-    cccd: "079159345678",
-    phone: "0918345678",
-    emergencyContact: "Trần Minh Khoa (Con)",
-    emergencyPhone: "0903123456",
-    insurance: "GD4798765432101",
-    address: "45 Lê Lợi, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh",
-    complaint: "Khó thở khi gắng sức, đau thắt ngực",
-    clinic: "PK Tim mạch",
-    acuity: "NON_EMERGENCY",
-  },
-  {
-    id: "BN-26-0034",
-    name: "Lê Thị C",
-    birthDate: "1954-11-20",
-    gender: "Nữ",
-    cccd: "079154789321",
-    phone: "0932123456",
-    emergencyContact: "Lê Văn Hùng (Chồng)",
-    emergencyPhone: "0908765432",
-    insurance: "HT4791122334455",
-    address: "78 Cách Mạng Tháng 8, Phường 6, Quận 3, TP. Hồ Chí Minh",
-    complaint: "Ho khan kéo dài, sốt nhẹ về chiều",
-    clinic: "PK Hô hấp",
-    acuity: "NON_EMERGENCY",
   },
 ];
 
@@ -179,47 +104,91 @@ const QUICK_COMPLAINTS = [
   "Chấn thương / Ngã",
   "Tái khám định kỳ",
   "Chóng mặt, đau đầu",
-];
+] as const;
 
 const INPUT_CLASS =
   "w-full rounded-lg border border-border-strong bg-surface px-3.5 py-2.5 text-sm text-text-primary transition-[border-color,box-shadow] focus:border-brand-primary focus:outline-none focus:ring-3 focus:ring-brand-primary/20";
 
-function readInitialRegistry(): PatientRecord[] {
-  try {
-    const stored = localStorage.getItem(REGISTRY_STORAGE_KEY);
-    if (stored) {
-      const parsed = JSON.parse(stored) as unknown;
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed as PatientRecord[];
-      }
-    }
-  } catch {
-    /* Storage quota safe fallback */
-  }
-  return PRELOADED_PATIENTS;
-}
+const EMPTY_REGISTRATION_FORM: PatientRegistrationFormInput = {
+  fullName: "",
+  dateOfBirth: "",
+  gender: "MALE",
+  phoneNumber: "",
+  emergencyContactName: "",
+  emergencyContactPhone: "",
+  citizenId: "",
+  healthInsuranceNumber: "",
+  address: "",
+};
 
-function nextPatientSequence(records: PatientRecord[]): number {
-  return (
-    Math.max(
-      ...records.map((p) => {
-        const match = p.id.match(/\d+$/);
-        return match ? Number(match[0]) : 1;
-      }),
-      1,
-    ) + 1
-  );
-}
+const SSE_INDICATOR_MAP: Readonly<
+  Record<
+    SseConnectionState,
+    { label: string; badgeClass: string; dotClass: string; ping: boolean }
+  >
+> = {
+  open: {
+    label: "Trực tiếp (SSE)",
+    badgeClass: "border-normal/20 bg-normal-bg text-normal",
+    dotClass: "bg-normal",
+    ping: true,
+  },
+  connecting: {
+    label: "Đang kết nối SSE…",
+    badgeClass: "border-info/20 bg-info-bg text-info",
+    dotClass: "bg-info",
+    ping: true,
+  },
+  reconnecting: {
+    label: "Đang kết nối lại…",
+    badgeClass: "border-warning/30 bg-warning-bg text-warning",
+    dotClass: "bg-warning",
+    ping: true,
+  },
+  closed: {
+    label: "Mất kết nối / Chờ phiên",
+    badgeClass: "border-critical-border bg-critical-bg text-critical",
+    dotClass: "bg-critical",
+    ping: false,
+  },
+};
 
 function calculateAge(birthDate: string): number {
-  if (!birthDate) return 0;
-  const birth = new Date(birthDate);
-  if (Number.isNaN(birth.getTime())) return 0;
+  const trimmed = birthDate.trim();
+  if (!trimmed) return 0;
+  const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  let year: number;
+  let month: number;
+  let day: number;
+  if (isoMatch) {
+    year = Number(isoMatch[1]);
+    month = Number(isoMatch[2]);
+    day = Number(isoMatch[3]);
+  } else {
+    const parsed = new Date(trimmed);
+    if (Number.isNaN(parsed.getTime())) return 0;
+    year = parsed.getFullYear();
+    month = parsed.getMonth() + 1;
+    day = parsed.getDate();
+  }
   const now = new Date();
-  let age = now.getFullYear() - birth.getFullYear();
-  const m = now.getMonth() - birth.getMonth();
-  if (m < 0 || (m === 0 && now.getDate() < birth.getDate())) age--;
+  let age = now.getFullYear() - year;
+  const currentMonth = now.getMonth() + 1;
+  if (
+    currentMonth < month ||
+    (currentMonth === month && now.getDate() < day)
+  ) {
+    age -= 1;
+  }
   return Math.max(0, age);
+}
+
+function getLocalTodayIso(): string {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
 }
 
 function Field({
@@ -227,8 +196,8 @@ function Field({
   htmlFor,
   required,
   error,
-  children,
   helper,
+  children,
 }: {
   label: string;
   htmlFor?: string;
@@ -261,134 +230,85 @@ function Field({
   );
 }
 
-function MaskedField({
-  id,
-  label,
-  value,
-  masked,
-  onChange,
-  onReveal,
-  readOnly = false,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  masked: string;
-  onChange: (value: string) => void;
-  onReveal: () => void;
-  readOnly?: boolean;
-}) {
-  const [revealed, setRevealed] = useState(false);
-  const [seconds, setSeconds] = useState(30);
-
-  useEffect(() => {
-    if (!revealed) return;
-    const interval = window.setInterval(() => {
-      setSeconds((current) => {
-        if (current <= 1) {
-          setRevealed(false);
-          window.clearInterval(interval);
-          return 30;
-        }
-        return current - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(interval);
-  }, [revealed]);
-
-  const reveal = () => {
-    if (!revealed) {
-      setSeconds(30);
-      setRevealed(true);
-      onReveal();
-    } else {
-      setRevealed(false);
-    }
-  };
-
-  return (
-    <Field label={label} htmlFor={id}>
-      <div className="relative">
-        <TextInput
-          id={id}
-          value={revealed ? value : masked}
-          onChange={(event) => {
-            if (revealed && !readOnly)
-              onChange(event.target.value.replace(/\D/g, ""));
-          }}
-          readOnly={readOnly || !revealed}
-          inputMode="numeric"
-          className="pr-32 font-mono !border-border-strong !bg-surface"
-        />
-        <button
-          type="button"
-          onClick={reveal}
-          aria-label={
-            revealed
-              ? `Ẩn ${label.toLowerCase()}`
-              : `Hiện đầy đủ ${label.toLowerCase()}`
-          }
-          aria-pressed={revealed}
-          className={`absolute inset-y-0 right-0 flex h-full cursor-pointer items-center gap-1.5 rounded-r-lg px-3 font-mono text-xs font-semibold tabular-nums transition-colors ${
-            revealed
-              ? "bg-warning-bg text-warning hover:bg-warning-bg/80"
-              : "font-sans text-brand-deep hover:bg-brand-surface"
-          }`}
-        >
-          {revealed ? (
-            <EyeOff aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
-          ) : (
-            <Eye aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
-          )}
-          {revealed ? `Tự che: ${seconds}s` : "Hiện 30s"}
-        </button>
-      </div>
-    </Field>
-  );
-}
-
 function MaskedValueBadge({
   id,
   label,
-  value,
   masked,
-  onReveal,
+  onUnmask,
+  onError,
   icon,
 }: {
   id: string;
   label: string;
-  value: string;
-  masked: string;
-  onReveal: () => void;
+  masked: string | null;
+  onUnmask: () => Promise<UnmaskResponse>;
+  onError: (message: string) => void;
   icon: ReactNode;
 }) {
-  const [revealed, setRevealed] = useState(false);
-  const [seconds, setSeconds] = useState(30);
+  const [revealed, setRevealed] = useState<{
+    value: string;
+    expiresAt: number;
+  } | null>(null);
+  const [seconds, setSeconds] = useState(0);
+  const [loading, setLoading] = useState(false);
+
+  const isMountedRef = useRef(true);
+  const requestSeqRef = useRef(0);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!revealed) return;
-    const interval = window.setInterval(() => {
-      setSeconds((current) => {
-        if (current <= 1) {
-          setRevealed(false);
-          window.clearInterval(interval);
-          return 30;
-        }
-        return current - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(interval);
+    const deadline = revealed.expiresAt;
+    const interval = globalThis.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      if (remaining <= 0) {
+        setRevealed(null);
+        setSeconds(0);
+      } else {
+        setSeconds(remaining);
+      }
+    }, 500);
+    return () => globalThis.clearInterval(interval);
   }, [revealed]);
 
-  const reveal = () => {
-    if (!revealed) {
-      setSeconds(30);
-      setRevealed(true);
-      onReveal();
-    } else {
-      setRevealed(false);
+  const handleToggle = async () => {
+    if (revealed) {
+      requestSeqRef.current += 1;
+      setRevealed(null);
+      setSeconds(0);
+      return;
+    }
+    if (!masked || loading) return;
+
+    const seq = ++requestSeqRef.current;
+    onError("");
+    setLoading(true);
+    try {
+      const response = await onUnmask();
+      if (!isMountedRef.current || requestSeqRef.current !== seq) return;
+      const ttl = response.displaySeconds > 0 ? response.displaySeconds : 30;
+      setRevealed({
+        value: response.value,
+        expiresAt: Date.now() + ttl * 1000,
+      });
+      setSeconds(ttl);
+    } catch (err) {
+      if (!isMountedRef.current || requestSeqRef.current !== seq) return;
+      onError(getDetailedErrorMessage(err));
+    } finally {
+      if (isMountedRef.current && requestSeqRef.current === seq) {
+        setLoading(false);
+      }
     }
   };
+
+  const isRevealed = Boolean(revealed);
 
   return (
     <div
@@ -402,37 +322,42 @@ function MaskedValueBadge({
             {label}
           </p>
           <p className="truncate font-mono text-xs font-bold text-text-primary">
-            {revealed ? value : masked}
+            {revealed?.value ?? (masked || "Chưa cập nhật")}
           </p>
         </div>
       </div>
-      <button
-        type="button"
-        onClick={reveal}
-        aria-label={
-          revealed
-            ? `Ẩn ${label.toLowerCase()}`
-            : `Hiện đầy đủ ${label.toLowerCase()} trong 30s`
-        }
-        aria-pressed={revealed}
-        className={`interactive-tactile flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-xs font-semibold tabular-nums transition-colors ${
-          revealed
-            ? "border border-warning/40 bg-warning-bg text-warning hover:bg-warning-bg/80"
-            : "border border-brand-primary/20 bg-brand-surface text-brand-deep hover:bg-brand-surface/80"
-        }`}
-      >
-        {revealed ? (
-          <>
-            <EyeOff aria-hidden="true" className="h-3.5 w-3.5" />
-            <span>{seconds}s</span>
-          </>
-        ) : (
-          <>
-            <Eye aria-hidden="true" className="h-3.5 w-3.5" />
-            <span className="font-sans text-[11px]">Hiện 30s</span>
-          </>
-        )}
-      </button>
+      {masked && (
+        <button
+          type="button"
+          disabled={loading}
+          onClick={() => void handleToggle()}
+          aria-label={
+            isRevealed
+              ? `Ẩn ${label.toLowerCase()}`
+              : `Hiện đầy đủ ${label.toLowerCase()} trong 30s`
+          }
+          aria-pressed={isRevealed}
+          className={`interactive-tactile flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 font-mono text-xs font-semibold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+            isRevealed
+              ? "border border-warning/40 bg-warning-bg text-warning hover:bg-warning-bg/80"
+              : "border border-brand-primary/20 bg-brand-surface text-brand-deep hover:bg-brand-surface/80"
+          }`}
+        >
+          {isRevealed ? (
+            <>
+              <EyeOff aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>{seconds}s</span>
+            </>
+          ) : (
+            <>
+              <Eye aria-hidden="true" className="h-3.5 w-3.5" />
+              <span className="font-sans text-[11px]">
+                {loading ? "Đang mở…" : "Hiện 30s"}
+              </span>
+            </>
+          )}
+        </button>
+      )}
     </div>
   );
 }
@@ -443,8 +368,13 @@ export default function ReceptionistDashboardPage({
 }: ReceptionistDashboardPageProps) {
   const navigate = useNavigate();
   const { user: sessionUser, logout } = useAuth();
-  const effectiveUser: AuthUser =
-    user ?? sessionUser ?? getDemoUser("lan.tiepdon") ?? FALLBACK_RECEPTIONIST;
+  const effectiveUser: AuthUser = user ??
+    sessionUser ?? {
+      id: "",
+      name: "Nhân viên tiếp đón",
+      role: "receptionist",
+      department: "Bàn Tiếp đón Trung tâm",
+    };
 
   const handleLogout =
     onLogout ??
@@ -453,266 +383,196 @@ export default function ReceptionistDashboardPage({
         await logout();
         navigate(getLoginPathForRole(effectiveUser.role), { replace: true });
       } catch {
-        // AuthProvider displays the error toast when server logout confirmation fails.
+        // AuthProvider displays the logout error state if server confirmation fails.
       }
     });
 
-  // 1. Registry & Active Patient State
-  const [registry, setRegistry] =
-    useState<PatientRecord[]>(readInitialRegistry);
-
-  // Mode: "intake" (fast encounter check-in) vs "register" (create new profile)
+  // 1. Mode & Active Patient State (loaded from BE PatientDetailResponse)
   const [mode, setMode] = useState<WorkspaceMode>("intake");
-  const [activePatient, setActivePatient] = useState<PatientRecord | null>(
-    () => registry[0] ?? PRELOADED_PATIENTS[0],
-  );
-  const [editingDemographics, setEditingDemographics] = useState(false);
+  const [activePatient, setActivePatient] =
+    useState<PatientDetailResponse | null>(null);
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [unmaskError, setUnmaskError] = useState("");
 
-  // 2. Intake Form State (Encounter / Triage)
-  const [intakeComplaint, setIntakeComplaint] = useState(
-    () => (registry[0] ?? PRELOADED_PATIENTS[0]).complaint || "",
-  );
-  const [intakeAcuity, setIntakeAcuity] = useState<Acuity | "">(
-    () => (registry[0] ?? PRELOADED_PATIENTS[0]).acuity || "",
-  );
-  const [intakeClinic, setIntakeClinic] = useState(
-    () => (registry[0] ?? PRELOADED_PATIENTS[0]).clinic || "",
-  );
+  // 2. Intake Form State (CreateEncounterRequest)
+  const [intakeComplaint, setIntakeComplaint] = useState("");
+  const [intakeAcuity, setIntakeAcuity] = useState<AcuityCategory | "">("");
   const [intakeErrors, setIntakeErrors] = useState<Record<string, string>>({});
+  const [intakeSubmitError, setIntakeSubmitError] = useState("");
+  const [submittingIntake, setSubmittingIntake] = useState(false);
 
-  // 3. New Patient Registration Form State
-  const [idSequence, setIdSequence] = useState(() =>
-    nextPatientSequence(registry),
+  // 3. New Patient Registration Form State (RegisterPatientRequest)
+  const [newPatient, setNewPatient] = useState<PatientRegistrationFormInput>(
+    EMPTY_REGISTRATION_FORM,
   );
-
-  const [newPatient, setNewPatient] = useState<PatientRecord>(() => ({
-    id: `BN-26-${String(nextPatientSequence(registry)).padStart(4, "0")}`,
-    name: "",
-    birthDate: "",
-    gender: "Nam",
-    cccd: "",
-    phone: "",
-    emergencyContact: "",
-    emergencyPhone: "",
-    insurance: "",
-    address: "",
-  }));
   const [registerErrors, setRegisterErrors] = useState<Record<string, string>>(
     {},
   );
-  const [duplicateWarning, setDuplicateWarning] =
-    useState<PatientRecord | null>(null);
+  const [registerApiError, setRegisterApiError] = useState("");
+  const [submittingRegister, setSubmittingRegister] = useState(false);
 
-  // 4. Search & Autocomplete State (aligned with Backend PatientSearchCriterion)
+  // 4. Search State (POST /v1/patients/search)
   const [searchMode, setSearchMode] = useState<PatientSearchMode>("cccd");
   const [searchCccd, setSearchCccd] = useState("");
   const [searchPhone, setSearchPhone] = useState("");
   const [searchName, setSearchName] = useState("");
   const [searchDob, setSearchDob] = useState("");
   const [searchError, setSearchError] = useState("");
-  const [searchFocused, setSearchFocused] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [searchResults, setSearchResults] = useState<
+    PatientSummaryResponse[] | null
+  >(null);
+  const [lastSearchSummary, setLastSearchSummary] = useState("");
 
-  const todayIso = useMemo(() => {
-    const now = new Date();
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, "0");
-    const dd = String(now.getDate()).padStart(2, "0");
-    return `${yyyy}-${mm}-${dd}`;
-  }, []);
+  // 5. Real-time Waiting Queue & SSE State
+  const {
+    items: queue,
+    loading: queueLoading,
+    refreshing: queueRefreshing,
+    error: queueError,
+    connectionState,
+    recentCall,
+    recentEmergencyArrivals,
+    refresh: refreshQueue,
+    dismissEmergencyArrival,
+    clearRecentCall,
+  } = useIntakeQueue();
 
-  const resetSearchInputs = () => {
+  const [queueFilter, setQueueFilter] = useState<QueueFilter>("all");
+  const [queueSearch, setQueueSearch] = useState("");
+  const [selectedEncounter, setSelectedEncounter] =
+    useState<QueueItemResponse | null>(null);
+  const [notice, setNotice] = useState("");
+  const [warningNotice, setWarningNotice] = useState("");
+  const [success, setSuccess] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
+
+  const todayIso = useMemo(() => getLocalTodayIso(), []);
+
+  const resetSearch = () => {
     setSearchCccd("");
     setSearchPhone("");
     setSearchName("");
     setSearchDob("");
     setSearchError("");
+    setSearchResults(null);
+    setLastSearchSummary("");
   };
 
-  const handleSearchModeChange = (nextMode: PatientSearchMode) => {
-    setSearchMode(nextMode);
-    setSearchError("");
-  };
-
-  // 5. Queue & Notifications
-  const queue = useIntakeQueue();
-  const [queueFilter, setQueueFilter] = useState<QueueFilter>("all");
-  const [queueSearch, setQueueSearch] = useState("");
-  const [selectedEncounter, setSelectedEncounter] =
-    useState<IntakeEncounter | null>(null);
-  const [notice, setNotice] = useState("");
-  const [success, setSuccess] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
-
-  // Save registry on change
-  useEffect(() => {
-    try {
-      localStorage.setItem(REGISTRY_STORAGE_KEY, JSON.stringify(registry));
-    } catch {
-      /* Storage quota safe */
-    }
-  }, [registry]);
-
-  const updateActivePatient = (
-    updater: (current: PatientRecord) => PatientRecord,
+  const loadPatientDetailIntoIntake = async (
+    patientId: string,
+    customNotice?: string,
   ) => {
-    if (!activePatient) return;
-    const next = updater(activePatient);
-    setActivePatient(next);
-    setRegistry((items) =>
-      items.map((item) => (item.id === next.id ? next : item)),
-    );
-  };
-
-  // Sync active patient changes to intake
-  const selectPatientForIntake = (patient: PatientRecord) => {
-    setActivePatient(patient);
-    setIntakeComplaint(patient.complaint || "");
-    setIntakeAcuity(patient.acuity || "");
-    setIntakeClinic(patient.clinic || "");
+    setLoadingDetail(true);
+    setSearchError("");
+    setUnmaskError("");
     setIntakeErrors({});
-    setEditingDemographics(false);
-    setMode("intake");
-    resetSearchInputs();
-    setNotice(
-      `Đã chọn bệnh nhân ${patient.name} (${patient.id}) để tiếp nhận khám.`,
-    );
+    setIntakeSubmitError("");
+
+    try {
+      const detail = await patientIntakeService.getPatientDetail(patientId);
+      setActivePatient(detail);
+      setIntakeComplaint("");
+      setIntakeAcuity("");
+      setMode("intake");
+      setSearchResults(null);
+      setNotice(
+        customNotice ??
+          `Đã tải hồ sơ bệnh nhân ${detail.fullName} (${detail.patientId}) để tiếp nhận khám.`,
+      );
+    } catch (err) {
+      setSearchError(getDetailedErrorMessage(err));
+    } finally {
+      setLoadingDetail(false);
+    }
   };
-
-  const hasActiveSearchQuery =
-    searchMode === "cccd"
-      ? searchCccd.trim().length > 0
-      : searchMode === "phone"
-        ? searchPhone.trim().length > 0
-        : searchName.trim().length > 0 || searchDob.trim().length > 0;
-
-  // Live matching patients from registry per selected Backend criterion
-  const matchedPatients = useMemo(() => {
-    if (searchMode === "cccd") {
-      const digits = searchCccd.replace(/\D/g, "");
-      if (!digits) return [];
-      return registry.filter((p) => p.cccd.includes(digits));
-    }
-    if (searchMode === "phone") {
-      const digits = searchPhone.replace(/\D/g, "");
-      if (!digits) return [];
-      return registry.filter((p) => p.phone.includes(digits));
-    }
-    const nameNorm = normalizeVietnameseSearch(searchName);
-    const dob = searchDob.trim();
-    if (!nameNorm && !dob) return [];
-    return registry.filter(
-      (p) =>
-        (!nameNorm || normalizeVietnameseSearch(p.name).includes(nameNorm)) &&
-        (!dob || p.birthDate === dob),
-    );
-  }, [registry, searchCccd, searchDob, searchMode, searchName, searchPhone]);
 
   const activeSearchMeta =
     SEARCH_MODES.find((item) => item.id === searchMode) ?? SEARCH_MODES[0];
 
-  const activeSearchSummary =
-    searchMode === "cccd"
-      ? searchCccd.trim()
-      : searchMode === "phone"
-        ? searchPhone.trim()
-        : [searchName.trim(), searchDob.trim()].filter(Boolean).join(" · ");
-
-  const handleSearchSubmit = () => {
-    if (searchMode === "cccd") {
-      const digits = searchCccd.replace(/\D/g, "");
-      if (!digits) {
-        setSearchError("Vui lòng nhập 12 chữ số CCCD để tra cứu.");
-        return;
-      }
-      if (!/^\d{12}$/.test(digits)) {
-        setSearchError("Số CCCD phải gồm đúng 12 chữ số.");
-        return;
-      }
-      setSearchError("");
-      const exactMatch = registry.find((p) => p.cccd === digits);
-      if (exactMatch) {
-        selectPatientForIntake(exactMatch);
-        setSearchFocused(false);
-      } else {
-        setSearchFocused(false);
-        setNotice(
-          `Không tìm thấy bệnh nhân có CCCD ${digits}. Bạn có thể tạo hồ sơ mới.`,
-        );
-      }
-      return;
-    }
-
-    if (searchMode === "phone") {
-      const digits = searchPhone.replace(/\D/g, "");
-      if (!digits) {
-        setSearchError(
-          "Vui lòng nhập số điện thoại 10 chữ số (bắt đầu bằng 0).",
-        );
-        return;
-      }
-      if (!/^0\d{9}$/.test(digits)) {
-        setSearchError("Số điện thoại phải gồm 10 chữ số và bắt đầu bằng 0.");
-        return;
-      }
-      setSearchError("");
-      const exactMatch = registry.find((p) => p.phone === digits);
-      if (exactMatch) {
-        selectPatientForIntake(exactMatch);
-        setSearchFocused(false);
-      } else {
-        setSearchFocused(false);
-        setNotice(
-          `Không tìm thấy bệnh nhân có SĐT ${digits}. Bạn có thể tạo hồ sơ mới.`,
-        );
-      }
-      return;
-    }
-
-    const nameNorm = normalizeVietnameseSearch(searchName);
-    const dob = searchDob.trim();
-    if (!nameNorm || !dob) {
-      setSearchError(
-        "Vui lòng nhập đầy đủ cả Họ và tên và Ngày sinh để tra cứu.",
-      );
-      return;
-    }
-    if (dob >= todayIso) {
-      setSearchError("Ngày sinh phải trước ngày hiện tại.");
-      return;
-    }
+  const handleSearchModeChange = (nextMode: PatientSearchMode) => {
+    setSearchMode(nextMode);
     setSearchError("");
-    if (matchedPatients.length > 0) {
-      selectPatientForIntake(matchedPatients[0]);
-      setSearchFocused(false);
-    } else {
-      setSearchFocused(false);
-      setNotice(
-        `Không tìm thấy bệnh nhân "${searchName.trim()}" (${dob}). Bạn có thể tạo hồ sơ mới.`,
+    setSearchResults(null);
+  };
+
+  const handleSearchSubmit = async () => {
+    if (searching) return;
+
+    const validated = validatePatientSearch(
+      searchMode,
+      {
+        cccd: searchCccd,
+        phone: searchPhone,
+        fullName: searchName,
+        dateOfBirth: searchDob,
+      },
+      todayIso,
+    );
+
+    if (!validated.request) {
+      setSearchError(validated.error ?? "Tiêu chí tìm kiếm không hợp lệ.");
+      return;
+    }
+
+    setSearchError("");
+    setWarningNotice("");
+    setSearching(true);
+    const summaryLabel =
+      searchMode === "cccd"
+        ? searchCccd.replace(/\D/g, "")
+        : searchMode === "phone"
+          ? searchPhone.replace(/\D/g, "")
+          : [searchName.trim(), searchDob.trim()].filter(Boolean).join(" · ");
+    setLastSearchSummary(summaryLabel);
+
+    try {
+      const matches = await patientIntakeService.searchPatients(
+        validated.request,
       );
+      setSearchResults(matches);
+      if (matches.length === 0) {
+        setNotice(
+          `Không tìm thấy bệnh nhân khớp với "${summaryLabel}". Bạn có thể tạo hồ sơ mới.`,
+        );
+      }
+    } catch (err) {
+      setSearchResults(null);
+      setSearchError(getDetailedErrorMessage(err));
+    } finally {
+      setSearching(false);
     }
   };
 
   // Queue metrics & filtering
-  const waiting = queue.filter((item) => item.status === "DangCho");
-  const counts = {
-    all: waiting.length,
-    emergency: waiting.filter((item) => item.acuity === "EMERGENCY").length,
-    outpatient: waiting.filter((item) => item.acuity === "NON_EMERGENCY")
-      .length,
-  };
+  const counts = useMemo(
+    () => ({
+      all: queue.length,
+      emergency: queue.filter(isEmergencyQueueItem).length,
+      outpatient: queue.filter(
+        (item) => item.departmentCode === DEPARTMENT_OUTPATIENT_CODE,
+      ).length,
+    }),
+    [queue],
+  );
 
   const filteredQueue = useMemo(() => {
+    const q = queueSearch.trim().toLowerCase();
     return queue.filter((item) => {
       const matchesFilter =
-        queueFilter === "all" || item.acuity === queueFilter;
-      const q = queueSearch.trim().toLowerCase();
-      if (!q) return matchesFilter;
-      const matchesSearch =
-        item.hoTen.toLowerCase().includes(q) ||
-        item.maBenhNhan.toLowerCase().includes(q) ||
-        String(item.soThuTu).includes(q);
-      return matchesFilter && matchesSearch;
+        queueFilter === "all" ||
+        (queueFilter === "EMERGENCY"
+          ? isEmergencyQueueItem(item)
+          : item.departmentCode === DEPARTMENT_OUTPATIENT_CODE);
+      if (!matchesFilter) return false;
+      if (!q) return true;
+      return (
+        item.patientName.toLowerCase().includes(q) ||
+        item.patientId.toLowerCase().includes(q) ||
+        item.encounterId.toLowerCase().includes(q) ||
+        String(item.queueNumber).includes(q)
+      );
     });
   }, [queue, queueFilter, queueSearch]);
 
@@ -723,181 +583,132 @@ export default function ReceptionistDashboardPage({
     [filteredQueue, safePage, pageSize],
   );
 
-  // System audit log recorder
-  const recordUnmask = (field: string, patientId: string) => {
-    try {
-      const entry: SecurityAuditEntry = {
-        id: `PII-${crypto.randomUUID()}`,
-        time: new Date().toLocaleString("vi-VN"),
-        actor: effectiveUser.name,
-        workstation: "Bàn Tiếp đón Trung tâm",
-        action: "Mở che dữ liệu định danh",
-        actionTone: "amber",
-        object: `${field} · ${patientId} · 30 giây`,
-        result: "Thành công",
-      };
-      localStorage.setItem(
-        AUDIT_KEY,
-        JSON.stringify([entry, ...readSecurityAudit()].slice(0, 200)),
-      );
-      window.dispatchEvent(new Event(AUDIT_EVENT));
-    } catch {
-      /* Safe fallback */
-    }
-  };
-
-  // Handle Encounter Intake Submission
-  const handleIntakeSubmit = (event: FormEvent) => {
+  // Create real encounter in queue
+  const handleIntakeSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (submittingIntake) return;
+    setIntakeSubmitError("");
+    setWarningNotice("");
+
     if (!activePatient) {
-      setNotice(
-        "Vui lòng chọn hoặc đăng ký bệnh nhân trước khi tiếp nhận khám.",
+      setIntakeSubmitError(
+        "Vui lòng tra cứu hoặc đăng ký bệnh nhân trước khi tiếp nhận khám.",
       );
       return;
     }
 
-    const intake: IntakeInput = {
-      maBenhNhan: activePatient.id,
-      hoTen: activePatient.name,
-      lyDoKham: intakeComplaint,
-      acuity: intakeAcuity,
-      clinic: intakeClinic,
-    };
+    const validated = validateCreateEncounterInput({
+      patientId: activePatient.patientId,
+      chiefComplaint: intakeComplaint,
+      acuityCategory: intakeAcuity,
+    });
+    setIntakeErrors(validated.errors);
+    if (!validated.payload) return;
 
-    const errors = validateIntake(intake, { requirePatient: true });
-    setIntakeErrors(errors);
-    if (Object.keys(errors).length || !intakeAcuity) return;
-
-    const created = enqueueEncounter(intake, effectiveUser);
-    if (!created) return;
-
-    const emergency = created.acuity === "EMERGENCY";
-    const destination = destinationLabel(created);
-
-    // Save encounter info back to patient profile
-    updateActivePatient((current) => ({
-      ...current,
-      complaint: intakeComplaint,
-      clinic: intakeClinic,
-      acuity: intakeAcuity,
-    }));
-
-    setSuccess(
-      emergency
-        ? `Đã chuyển ${created.hoTen} vào ${destination} (STT ${created.soThuTu}).`
-        : `Đã đưa vào hàng đợi: ${created.hoTen} (${created.maBenhNhan}) – ${destination} – Ưu tiên 2 (STT ${created.soThuTu}).`,
-    );
-    setNotice(
-      `Đã in phiếu khám và điều phối thành công bệnh nhân ${created.hoTen}.`,
-    );
-
-    // Reset complaint for next intake
-    setIntakeComplaint("");
-    setIntakeAcuity("");
-    setIntakeClinic("");
+    setSubmittingIntake(true);
+    try {
+      const created = await encounterService.createEncounter(validated.payload);
+      const paddedTicket = String(created.queueNumber).padStart(2, "0");
+      const departmentLabel = formatDepartmentLabel(created.departmentCode);
+      setSuccess(
+        `Đã tạo lượt khám ${created.encounterId} · ${activePatient.fullName} (${created.patientId}) – ${departmentLabel} (STT #${paddedTicket}).`,
+      );
+      setNotice(
+        `Đã cấp số thứ tự #${paddedTicket} (${departmentLabel}) cho bệnh nhân ${activePatient.fullName}.`,
+      );
+      if (created.notifyFailed) {
+        setWarningNotice(
+          `Lưu ý: Hệ thống đã lưu lượt khám ${created.encounterId} nhưng không phát được thông báo tới màn hình ${departmentLabel}. Vui lòng báo trực tiếp cho khoa tiếp nhận.`,
+        );
+      }
+      setIntakeComplaint("");
+      setIntakeAcuity("");
+      setIntakeErrors({});
+      void refreshQueue();
+    } catch (err) {
+      setIntakeSubmitError(getDetailedErrorMessage(err));
+    } finally {
+      setSubmittingIntake(false);
+    }
   };
 
-  // Handle Switch to Registration Mode
+  // Switch to registration form with optional prefill from unsuccessful search
   const startNewPatientRegistration = (
     prefill?: Partial<
-      Pick<PatientRecord, "name" | "birthDate" | "cccd" | "phone">
+      Pick<
+        PatientRegistrationFormInput,
+        "fullName" | "dateOfBirth" | "citizenId" | "phoneNumber"
+      >
     >,
   ) => {
-    const nextCode = `BN-26-${String(idSequence).padStart(4, "0")}`;
     setNewPatient({
-      id: nextCode,
-      name: prefill?.name ?? "",
-      birthDate: prefill?.birthDate ?? "",
-      gender: "Nam",
-      cccd: prefill?.cccd ?? "",
-      phone: prefill?.phone ?? "",
-      emergencyContact: "",
-      emergencyPhone: "",
-      insurance: "",
-      address: "",
+      ...EMPTY_REGISTRATION_FORM,
+      fullName: prefill?.fullName ?? "",
+      dateOfBirth: prefill?.dateOfBirth ?? "",
+      citizenId: prefill?.citizenId ?? "",
+      phoneNumber: prefill?.phoneNumber ?? "",
     });
     setRegisterErrors({});
-    setDuplicateWarning(null);
+    setRegisterApiError("");
+    setWarningNotice("");
     setMode("register");
-    setNotice(`Đang tạo hồ sơ mới với mã định danh tự động ${nextCode}.`);
+    setNotice("Đang tạo hồ sơ bệnh nhân mới. Mã BN và HSSK sẽ được cấp tự động.");
   };
 
-  // Check CCCD Duplicate on the fly
-  const handleCccdChange = (cccdValue: string) => {
-    const val = cccdValue.slice(0, 12);
-    setNewPatient((prev) => ({ ...prev, cccd: val }));
-    if (val.length === 12) {
-      const match = registry.find((p) => p.cccd === val);
-      setDuplicateWarning(match ?? null);
-    } else {
-      setDuplicateWarning(null);
-    }
-  };
+  // Register patient via POST /v1/patients
+  const handleRegisterSubmit = async (andProceedToIntake: boolean) => {
+    if (submittingRegister) return;
+    setRegisterApiError("");
+    setWarningNotice("");
 
-  // Handle Save New Patient Profile
-  const handleRegisterSubmit = (andProceedToIntake: boolean) => {
-    const errors: Record<string, string> = {};
-    if (!newPatient.name.trim() || newPatient.name.trim().length < 2) {
-      errors.name = "Họ và tên bắt buộc (tối thiểu 2 ký tự tiếng Việt có dấu).";
-    }
-    if (!newPatient.birthDate.trim()) {
-      errors.birthDate = "Vui lòng chọn ngày sinh.";
-    }
-    if (!newPatient.gender) {
-      errors.gender = "Vui lòng chọn giới tính.";
-    }
-    if (!newPatient.phone.trim() || !/^0\d{9}$/.test(newPatient.phone.trim())) {
-      errors.phone =
-        "Số điện thoại liên lạc phải gồm 10 chữ số (bắt đầu bằng 0).";
-    }
-    if (!newPatient.address.trim()) {
-      errors.address = "Vui lòng nhập địa chỉ thường trú.";
-    }
-    if (!newPatient.emergencyContact.trim()) {
-      errors.emergencyContact = "Vui lòng nhập người liên hệ khẩn cấp.";
-    }
-    if (
-      !newPatient.emergencyPhone.trim() ||
-      !/^0\d{9}$/.test(newPatient.emergencyPhone.trim())
-    ) {
-      errors.emergencyPhone =
-        "SĐT khẩn cấp phải gồm 10 chữ số (bắt đầu bằng 0).";
-    }
+    const validated = validatePatientRegistration(newPatient, todayIso);
+    setRegisterErrors(validated.errors);
+    if (!validated.payload) return;
 
-    if (newPatient.cccd.trim()) {
-      if (!/^\d{12}$/.test(newPatient.cccd.trim())) {
-        errors.cccd = "Số CCCD phải gồm đúng 12 chữ số.";
-      } else {
-        const dup = registry.find((p) => p.cccd === newPatient.cccd.trim());
-        if (dup) {
-          setDuplicateWarning(dup);
-          errors.cccd =
-            "Số CCCD này đã thuộc về bệnh nhân đã đăng ký trong hệ thống.";
-        }
-      }
-    }
-
-    setRegisterErrors(errors);
-    if (Object.keys(errors).length) return;
-
-    // Add to registry
-    const registered: PatientRecord = { ...newPatient };
-    setRegistry((prev) => [registered, ...prev]);
-    setIdSequence((prev) => prev + 1);
-
-    if (andProceedToIntake) {
-      selectPatientForIntake(registered);
-      setSuccess(
-        `Đã tạo thành công hồ sơ ${registered.name} (${registered.id}). Vui lòng nhập lý do khám để cấp số.`,
+    setSubmittingRegister(true);
+    try {
+      const registered = await patientIntakeService.registerPatient(
+        validated.payload,
       );
-    } else {
+      const created = registered.patient;
+      // Clear registration draft immediately once server persistence succeeds so a follow-up fetch error never triggers duplicate submission.
+      setNewPatient(EMPTY_REGISTRATION_FORM);
+      setRegisterErrors({});
       setMode("intake");
-      selectPatientForIntake(registered);
-      setSuccess(
-        `Đã lưu hồ sơ bệnh nhân ${registered.name} (${registered.id}) vào cơ sở dữ liệu.`,
-      );
+
+      if (registered.phoneSharedWithOtherPatient) {
+        setWarningNotice(
+          `Lưu ý: Số điện thoại của ${created.fullName} (${created.patientId}) đang được dùng chung với hồ sơ khác. Vui lòng đối chiếu lại thông tin nếu cần.`,
+        );
+      }
+
+      if (andProceedToIntake) {
+        setSuccess(
+          `Đã đăng ký thành công bệnh nhân ${created.fullName} (${created.patientId} · ${created.healthRecordId}).`,
+        );
+        await loadPatientDetailIntoIntake(
+          created.patientId,
+          `Đã tạo hồ sơ ${created.fullName} (${created.patientId} · ${created.healthRecordId}). Vui lòng nhập lý do khám để cấp số.`,
+        );
+      } else {
+        setSuccess(
+          `Đã lưu hồ sơ bệnh nhân ${created.fullName} (${created.patientId} · ${created.healthRecordId}).`,
+        );
+        setNotice(
+          `Hồ sơ ${created.patientId} đã được lưu trên hệ thống. Bạn có thể tra cứu lại bất cứ lúc nào.`,
+        );
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.fieldErrors) {
+        setRegisterErrors((prev) => ({ ...prev, ...err.fieldErrors }));
+      }
+      setRegisterApiError(getDetailedErrorMessage(err));
+    } finally {
+      setSubmittingRegister(false);
     }
   };
+
+  const sseIndicator = SSE_INDICATOR_MAP[connectionState];
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
@@ -907,23 +718,27 @@ export default function ReceptionistDashboardPage({
         title="Bàn Tiếp đón Trung tâm"
       />
 
-      {/* Modern High-UX Header & Fast Action Hub */}
+      <EmergencyArrivalBanner
+        user={effectiveUser}
+        arrivals={recentEmergencyArrivals}
+        onDismiss={dismissEmergencyArrival}
+      />
+
+      {/* Header & Structured Search Hub */}
       <header className="border-b border-border-subtle bg-surface px-4 py-4 sm:px-6">
         <div className="mx-auto max-w-screen-2xl">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            {/* Title & Scope */}
             <div>
               <h1 className="font-display text-xl font-bold tracking-tight text-text-primary sm:text-2xl">
                 Tiếp Nhận &amp; Điều Phối Khám
               </h1>
               <p className="mt-0.5 text-xs text-text-muted">
-                Quản lý lượt vào, phân loại cấp cứu và điều phối phòng khám.
+                Tra cứu hồ sơ bảo mật, đăng ký bệnh nhân và điều phối hàng đợi
+                theo thời gian thực.
               </p>
             </div>
 
-            {/* Top Quick Actions */}
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-              {/* Mode Switcher Buttons */}
               <div className="inline-flex rounded-xl border border-border-subtle bg-subsurface p-1 shadow-clinical-xs">
                 <button
                   type="button"
@@ -956,7 +771,7 @@ export default function ReceptionistDashboardPage({
             </div>
           </div>
 
-          {/* Structured Patient Search Bar (3 separate BE-aligned criteria) */}
+          {/* Structured Patient Search Bar (PII in POST body) */}
           <div className="relative mt-4">
             <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
               <div
@@ -1014,18 +829,10 @@ export default function ReceptionistDashboardPage({
                     onChange={(event) => {
                       setSearchCccd(event.target.value.replace(/\D/g, ""));
                       setSearchError("");
-                      setSearchFocused(true);
                     }}
-                    onFocus={() => setSearchFocused(true)}
-                    onBlur={() => setSearchFocused(false)}
                     onKeyDown={(event) => {
-                      if (event.key === "Escape") {
-                        setSearchFocused(false);
-                        return;
-                      }
-                      if (event.key === "Enter") {
-                        handleSearchSubmit();
-                      }
+                      if (event.key === "Escape") setSearchResults(null);
+                      if (event.key === "Enter") void handleSearchSubmit();
                     }}
                     placeholder="Nhập 12 chữ số CCCD (VD: 079456789123)..."
                     className="w-full bg-transparent px-3 py-2.5 font-mono text-sm text-text-primary placeholder:font-sans placeholder:text-text-muted focus:outline-none focus-visible:!outline-none"
@@ -1036,6 +843,7 @@ export default function ReceptionistDashboardPage({
                       onClick={() => {
                         setSearchCccd("");
                         setSearchError("");
+                        setSearchResults(null);
                       }}
                       className="mr-3 cursor-pointer rounded p-1 text-text-muted hover:bg-subsurface hover:text-text-primary"
                       aria-label="Xóa số CCCD"
@@ -1061,18 +869,10 @@ export default function ReceptionistDashboardPage({
                     onChange={(event) => {
                       setSearchPhone(event.target.value.replace(/\D/g, ""));
                       setSearchError("");
-                      setSearchFocused(true);
                     }}
-                    onFocus={() => setSearchFocused(true)}
-                    onBlur={() => setSearchFocused(false)}
                     onKeyDown={(event) => {
-                      if (event.key === "Escape") {
-                        setSearchFocused(false);
-                        return;
-                      }
-                      if (event.key === "Enter") {
-                        handleSearchSubmit();
-                      }
+                      if (event.key === "Escape") setSearchResults(null);
+                      if (event.key === "Enter") void handleSearchSubmit();
                     }}
                     placeholder="Nhập 10 chữ số điện thoại (VD: 0902345567)..."
                     className="w-full bg-transparent px-3 py-2.5 font-mono text-sm text-text-primary placeholder:font-sans placeholder:text-text-muted focus:outline-none focus-visible:!outline-none"
@@ -1083,6 +883,7 @@ export default function ReceptionistDashboardPage({
                       onClick={() => {
                         setSearchPhone("");
                         setSearchError("");
+                        setSearchResults(null);
                       }}
                       className="mr-3 cursor-pointer rounded p-1 text-text-muted hover:bg-subsurface hover:text-text-primary"
                       aria-label="Xóa số điện thoại"
@@ -1108,18 +909,10 @@ export default function ReceptionistDashboardPage({
                       onChange={(event) => {
                         setSearchName(event.target.value);
                         setSearchError("");
-                        setSearchFocused(true);
                       }}
-                      onFocus={() => setSearchFocused(true)}
-                      onBlur={() => setSearchFocused(false)}
                       onKeyDown={(event) => {
-                        if (event.key === "Escape") {
-                          setSearchFocused(false);
-                          return;
-                        }
-                        if (event.key === "Enter") {
-                          handleSearchSubmit();
-                        }
+                        if (event.key === "Escape") setSearchResults(null);
+                        if (event.key === "Enter") void handleSearchSubmit();
                       }}
                       placeholder="Họ và tên (có dấu hoặc không dấu)..."
                       className="w-full bg-transparent px-3 py-2.5 font-sans text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:!outline-none"
@@ -1130,6 +923,7 @@ export default function ReceptionistDashboardPage({
                         onClick={() => {
                           setSearchName("");
                           setSearchError("");
+                          setSearchResults(null);
                         }}
                         className="mr-2.5 cursor-pointer rounded p-1 text-text-muted hover:bg-subsurface hover:text-text-primary"
                         aria-label="Xóa họ tên"
@@ -1151,18 +945,10 @@ export default function ReceptionistDashboardPage({
                       onChange={(event) => {
                         setSearchDob(event.target.value);
                         setSearchError("");
-                        setSearchFocused(true);
                       }}
-                      onFocus={() => setSearchFocused(true)}
-                      onBlur={() => setSearchFocused(false)}
                       onKeyDown={(event) => {
-                        if (event.key === "Escape") {
-                          setSearchFocused(false);
-                          return;
-                        }
-                        if (event.key === "Enter") {
-                          handleSearchSubmit();
-                        }
+                        if (event.key === "Escape") setSearchResults(null);
+                        if (event.key === "Enter") void handleSearchSubmit();
                       }}
                       className="w-full bg-transparent px-2.5 py-2.5 font-mono text-sm text-text-primary focus:outline-none focus-visible:!outline-none"
                     />
@@ -1171,11 +957,13 @@ export default function ReceptionistDashboardPage({
               )}
 
               <Button
-                onClick={handleSearchSubmit}
+                type="button"
+                disabled={searching || loadingDetail}
+                onClick={() => void handleSearchSubmit()}
                 className="interactive-tactile inline-flex shrink-0 items-center justify-center gap-1.5 font-semibold !text-xs sm:w-auto"
               >
                 <Search aria-hidden="true" className="h-3.5 w-3.5" />
-                Tìm kiếm
+                {searching ? "Đang tìm…" : "Tìm kiếm"}
               </Button>
             </div>
 
@@ -1188,36 +976,45 @@ export default function ReceptionistDashboardPage({
               </p>
             )}
 
-            {/* Live Autocomplete Results Drawer */}
-            {searchFocused && hasActiveSearchQuery && (
-              <div
-                className="absolute left-0 right-0 top-full z-[var(--z-dropdown)] mt-1.5 max-h-72 overflow-y-auto rounded-xl border border-border-subtle bg-surface p-2 shadow-clinical-lg"
-                onMouseDown={(e) => e.preventDefault()}
-              >
-                <div className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                  Kết quả hồ sơ khớp ({matchedPatients.length})
+            {/* Server Search Results Panel */}
+            {searchResults !== null && (
+              <div className="mt-2 rounded-xl border border-border-subtle bg-surface p-3 shadow-clinical-md">
+                <div className="mb-2 flex items-center justify-between gap-2 px-1">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                    Kết quả từ máy chủ ({searchResults.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSearchResults(null)}
+                    className="cursor-pointer rounded px-2 py-0.5 text-xs font-medium text-text-muted hover:bg-subsurface hover:text-text-primary"
+                  >
+                    Đóng
+                  </button>
                 </div>
-                {matchedPatients.length === 0 ? (
-                  <div className="p-4 text-center text-sm text-text-muted">
+                {searchResults.length === 0 ? (
+                  <div className="p-3 text-center text-sm text-text-muted">
                     <p>
-                      Không tìm thấy hồ sơ khớp với "{activeSearchSummary}".
+                      Không tìm thấy hồ sơ khớp với "{lastSearchSummary}".
                     </p>
                     <Button
+                      type="button"
                       variant="ghost"
                       onClick={() => {
-                        setSearchFocused(false);
+                        setSearchResults(null);
                         startNewPatientRegistration({
-                          cccd:
+                          citizenId:
                             searchMode === "cccd"
                               ? searchCccd.replace(/\D/g, "")
                               : "",
-                          phone:
+                          phoneNumber:
                             searchMode === "phone"
                               ? searchPhone.replace(/\D/g, "")
                               : "",
-                          name:
-                            searchMode === "name_dob" ? searchName.trim() : "",
-                          birthDate:
+                          fullName:
+                            searchMode === "name_dob"
+                              ? searchName.trim()
+                              : "",
+                          dateOfBirth:
                             searchMode === "name_dob" ? searchDob.trim() : "",
                         });
                       }}
@@ -1227,51 +1024,46 @@ export default function ReceptionistDashboardPage({
                     </Button>
                   </div>
                 ) : (
-                  <div className="space-y-1">
-                    {matchedPatients.map((p) => (
-                      <div
-                        key={p.id}
-                        onClick={() => {
-                          selectPatientForIntake(p);
-                          setSearchFocused(false);
-                        }}
-                        className="flex cursor-pointer items-center justify-between rounded-lg p-2.5 transition-colors hover:bg-brand-surface/60"
+                  <div className="max-h-72 space-y-1.5 overflow-y-auto">
+                    {searchResults.map((patient) => (
+                      <button
+                        key={patient.patientId}
+                        type="button"
+                        disabled={loadingDetail}
+                        onClick={() =>
+                          void loadPatientDetailIntoIntake(patient.patientId)
+                        }
+                        className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-transparent p-2.5 text-left transition-colors hover:border-brand-primary/25 hover:bg-brand-surface/50"
                       >
                         <div className="flex items-center gap-3">
-                          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-surface font-heading text-xs font-bold text-brand-deep">
-                            {p.name.slice(0, 1)}
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-surface font-heading text-xs font-bold text-brand-deep">
+                            {patient.fullName.slice(0, 1)}
                           </div>
                           <div>
                             <p className="font-heading text-sm font-semibold text-text-primary">
-                              {p.name} ·{" "}
+                              {patient.fullName} ·{" "}
                               <span className="font-mono text-xs font-bold text-brand-deep">
-                                {p.id}
+                                {patient.patientId}
                               </span>
                             </p>
                             <p className="text-xs text-text-muted">
-                              {p.gender} · {calculateAge(p.birthDate)} tuổi (
-                              {p.birthDate}) · CCCD:{" "}
+                              {formatPatientGender(patient.gender)} ·{" "}
+                              {calculateAge(patient.dateOfBirth)} tuổi (
+                              {patient.dateOfBirth}) · CCCD:{" "}
                               <span className="font-mono">
-                                {p.cccd
-                                  ? `${p.cccd.slice(0, 3)}xxxxxx${p.cccd.slice(-3)}`
-                                  : "Chưa có"}
+                                {patient.citizenIdMasked || "Chưa có"}
                               </span>{" "}
                               · SĐT:{" "}
                               <span className="font-mono">
-                                {p.phone
-                                  ? `${p.phone.slice(0, 4)}xxxx${p.phone.slice(-3)}`
-                                  : "Chưa có"}
+                                {patient.phoneNumberMasked || "Chưa có"}
                               </span>
                             </p>
                           </div>
                         </div>
-                        <Button
-                          variant="ghost"
-                          className="!px-3 !py-1 !text-xs font-semibold text-brand-deep"
-                        >
-                          Tiếp nhận →
-                        </Button>
-                      </div>
+                        <span className="shrink-0 text-xs font-semibold text-brand-deep">
+                          {loadingDetail ? "Đang mở…" : "Tiếp nhận →"}
+                        </span>
+                      </button>
                     ))}
                   </div>
                 )}
@@ -1279,7 +1071,31 @@ export default function ReceptionistDashboardPage({
             )}
           </div>
 
-          {/* Inline Notices */}
+          {warningNotice && (
+            <div
+              role="alert"
+              className="animate-fade-in mt-3 flex items-start justify-between gap-2 rounded-xl border border-warning/30 bg-warning-bg p-3 text-sm text-warning"
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangle
+                  aria-hidden="true"
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                />
+                <p className="text-xs font-medium leading-relaxed">
+                  {warningNotice}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Đóng cảnh báo"
+                onClick={() => setWarningNotice("")}
+                className="cursor-pointer rounded p-0.5 text-warning hover:bg-surface/40"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
           {notice && (
             <div
               role="status"
@@ -1292,278 +1108,133 @@ export default function ReceptionistDashboardPage({
         </div>
       </header>
 
-      {/* Main Split-Screen Workspace (Left: Specialized Intake/Register Pane | Right: Real-time Live Queue) */}
+      {/* Main Split-Screen Workspace */}
       <main className="mx-auto grid w-full max-w-screen-2xl flex-1 gap-5 p-4 sm:p-6 xl:grid-cols-[minmax(0,44fr)_minmax(0,56fr)]">
-        {/* ========================================================================= */}
-        {/* LEFT WORKSPACE PANE: MODE A (Intake Encounter) OR MODE B (Register)       */}
-        {/* ========================================================================= */}
+        {/* LEFT PANE: Intake or New Patient Registration */}
         <div className="min-w-0 space-y-5">
           {mode === "intake" ? (
-            /* ========================================================= */
-            /* MODE A: TIẾP NHẬN LƯỢT KHÁM (Fast Patient Intake Flow)     */
-            /* ========================================================= */
             <div className="overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-clinical-xs">
-              {/* Active Patient Identity Card */}
               <div className="border-b border-border-subtle bg-brand-surface/40 p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3.5">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-deep font-heading text-base font-bold text-surface shadow-clinical-xs">
-                      {activePatient?.name
-                        ? activePatient.name.slice(0, 1)
+                      {activePatient?.fullName
+                        ? activePatient.fullName.slice(0, 1)
                         : "?"}
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="font-display text-lg font-bold text-text-primary">
-                          {activePatient?.name || "Chưa chọn bệnh nhân"}
+                          {activePatient?.fullName || "Chưa chọn bệnh nhân"}
                         </h2>
                         {activePatient && (
                           <span className="whitespace-nowrap rounded-full border border-brand-primary/30 bg-surface px-2.5 py-0.5 font-mono text-xs font-bold text-brand-deep">
-                            {activePatient.id}
+                            {activePatient.patientId}
+                          </span>
+                        )}
+                        {activePatient && (
+                          <span className="whitespace-nowrap rounded-full border border-border-subtle bg-canvas px-2.5 py-0.5 font-mono text-[11px] font-semibold text-text-secondary">
+                            {activePatient.healthRecordId}
                           </span>
                         )}
                       </div>
                       {activePatient && (
                         <p className="mt-1 text-xs text-text-secondary">
-                          {activePatient.gender} ·{" "}
-                          {calculateAge(activePatient.birthDate)} tuổi (Sinh
-                          ngày {activePatient.birthDate})
+                          {formatPatientGender(activePatient.gender)} ·{" "}
+                          {calculateAge(activePatient.dateOfBirth)} tuổi (Sinh{" "}
+                          {activePatient.dateOfBirth}) · Đăng ký{" "}
+                          {activePatient.registrationDate}
                         </p>
                       )}
                     </div>
                   </div>
 
-                  {/* Actions for active patient */}
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <Tooltip content="Chỉnh sửa thông tin hành chính, địa chỉ hoặc số điện thoại của bệnh nhân này.">
-                      <Button
-                        variant="ghost"
-                        onClick={() =>
-                          setEditingDemographics(!editingDemographics)
-                        }
-                        className="interactive-tactile !gap-1.5 !px-2.5 !py-1.5 !text-xs text-text-secondary"
-                      >
-                        <Edit3 className="size-3.5" />
-                        {editingDemographics ? "Thu gọn" : "Sửa hồ sơ"}
-                      </Button>
-                    </Tooltip>
+                  {activePatient && (
                     <Tooltip content="Đổi sang bệnh nhân khác để tiếp nhận">
                       <Button
+                        type="button"
                         variant="ghost"
                         onClick={() => {
                           setActivePatient(null);
-                          resetSearchInputs();
+                          setUnmaskError("");
+                          setIntakeErrors({});
+                          setIntakeSubmitError("");
+                          resetSearch();
                         }}
-                        className="interactive-tactile !gap-1.5 !px-2.5 !py-1.5 !text-xs text-text-muted hover:text-text-primary"
+                        className="interactive-tactile shrink-0 !gap-1.5 !px-2.5 !py-1.5 !text-xs text-text-muted hover:text-text-primary"
                       >
                         <RefreshCw className="size-3.5" />
                         Đổi
                       </Button>
                     </Tooltip>
-                  </div>
+                  )}
                 </div>
 
-                {/* Patient Summary Metadata Chips with Interactive PII Unmask (30s) */}
-                {activePatient && !editingDemographics && (
+                {/* Masked Identity Summary with Audited Unmask */}
+                {activePatient && (
                   <div className="mt-4 space-y-2.5 border-t border-border-subtle/80 pt-3.5">
+                    {unmaskError && (
+                      <p
+                        role="alert"
+                        className="rounded-lg border border-critical-border bg-critical-bg px-3 py-2 text-xs font-medium text-critical"
+                      >
+                        {unmaskError}
+                      </p>
+                    )}
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                      {/* Masked CCCD Badge with 30s Unmask */}
                       <MaskedValueBadge
+                        key={`${activePatient.patientId}-cccd`}
                         id="patient-badge-cccd"
                         label="Số CCCD / Định danh"
-                        value={activePatient.cccd || "Chưa cập nhật"}
-                        masked={
-                          activePatient.cccd
-                            ? `${activePatient.cccd.slice(0, 3)}xxxxxx${activePatient.cccd.slice(-3)}`
-                            : "079xxxxxx123"
-                        }
-                        onReveal={() =>
-                          recordUnmask("Số CCCD / Định danh", activePatient.id)
+                        masked={activePatient.citizenIdMasked}
+                        onError={setUnmaskError}
+                        onUnmask={() =>
+                          patientIntakeService.unmaskPatientField(
+                            activePatient.patientId,
+                            "CITIZEN_ID" as PiiAttribute,
+                          )
                         }
                         icon={<Shield className="size-4" />}
                       />
 
-                      {/* Masked Phone Badge with 30s Unmask */}
                       <MaskedValueBadge
+                        key={`${activePatient.patientId}-phone`}
                         id="patient-badge-phone"
                         label="Số điện thoại cá nhân"
-                        value={activePatient.phone}
-                        masked={
-                          activePatient.phone
-                            ? `${activePatient.phone.slice(0, 4)}xxxx${activePatient.phone.slice(-3)}`
-                            : "090xxxx567"
-                        }
-                        onReveal={() =>
-                          recordUnmask("Số điện thoại", activePatient.id)
+                        masked={activePatient.phoneNumberMasked}
+                        onError={setUnmaskError}
+                        onUnmask={() =>
+                          patientIntakeService.unmaskPatientField(
+                            activePatient.patientId,
+                            "PHONE_NUMBER" as PiiAttribute,
+                          )
                         }
                         icon={<Phone className="size-4" />}
                       />
 
-                      {/* Masked Emergency Phone Badge with 30s Unmask */}
-                      <MaskedValueBadge
-                        id="patient-badge-emergency-phone"
-                        label={`SĐT Khẩn cấp (${activePatient.emergencyContact})`}
-                        value={activePatient.emergencyPhone}
-                        masked={
-                          activePatient.emergencyPhone
-                            ? `${activePatient.emergencyPhone.slice(0, 4)}xxxx${activePatient.emergencyPhone.slice(-3)}`
-                            : "091xxxx789"
-                        }
-                        onReveal={() =>
-                          recordUnmask("SĐT liên hệ khẩn cấp", activePatient.id)
-                        }
-                        icon={<ShieldAlert className="size-4" />}
-                      />
-
-                      {/* Address summary */}
-                      <div className="flex items-center gap-2.5 rounded-xl border border-border-subtle bg-surface p-2.5 shadow-clinical-xs">
-                        <MapPin className="size-4 shrink-0 text-text-muted" />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-                            Địa chỉ thường trú
-                          </p>
-                          <Tooltip
-                            content={activePatient.address}
-                            className="min-w-0 max-w-full"
-                          >
-                            <p className="cursor-help truncate text-xs font-semibold text-text-primary">
-                              {activePatient.address}
-                            </p>
-                          </Tooltip>
-                        </div>
+                      <div className="sm:col-span-2">
+                        <MaskedValueBadge
+                          key={`${activePatient.patientId}-emergency`}
+                          id="patient-badge-emergency-phone"
+                          label={`SĐT Khẩn cấp (${
+                            activePatient.emergencyContactName || "Người thân"
+                          })`}
+                          masked={activePatient.emergencyContactPhoneMasked}
+                          onError={setUnmaskError}
+                          onUnmask={() =>
+                            patientIntakeService.unmaskPatientField(
+                              activePatient.patientId,
+                              "EMERGENCY_CONTACT_PHONE" as PiiAttribute,
+                            )
+                          }
+                          icon={<ShieldAlert className="size-4" />}
+                        />
                       </div>
                     </div>
-
-                    {activePatient.insurance && (
-                      <div className="px-1 text-right text-[11px] text-text-muted">
-                        BHYT:{" "}
-                        <strong className="font-mono text-text-primary">
-                          {activePatient.insurance}
-                        </strong>
-                      </div>
-                    )}
                   </div>
                 )}
               </div>
 
-              {/* Inline Demographics Quick Editor (Expanded only when receptionist clicks "Sửa hồ sơ") */}
-              {editingDemographics && activePatient && (
-                <div className="animate-fade-in space-y-4 border-b border-border-subtle bg-subsurface/60 p-5">
-                  <div className="flex items-center justify-between">
-                    <h3 className="flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wider text-brand-deep">
-                      <Edit3 className="size-3.5" /> Chỉnh sửa thông tin hành
-                      chính
-                    </h3>
-                    <span className="text-xs text-text-muted">
-                      Mở che trong 30s để sửa đổi
-                    </span>
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <MaskedField
-                      id="edit-patient-cccd"
-                      label="Số CCCD / Định danh (12 số)"
-                      value={activePatient.cccd}
-                      masked={
-                        activePatient.cccd
-                          ? `${activePatient.cccd.slice(0, 3)}xxxxxx${activePatient.cccd.slice(-3)}`
-                          : "079xxxxxx123"
-                      }
-                      onChange={(value) =>
-                        updateActivePatient((current) => ({
-                          ...current,
-                          cccd: value.slice(0, 12),
-                        }))
-                      }
-                      onReveal={() =>
-                        recordUnmask("Số CCCD / Định danh", activePatient.id)
-                      }
-                    />
-                    <MaskedField
-                      id="edit-patient-phone"
-                      label="Số điện thoại liên hệ"
-                      value={activePatient.phone}
-                      masked={
-                        activePatient.phone
-                          ? `${activePatient.phone.slice(0, 4)}xxxx${activePatient.phone.slice(-3)}`
-                          : "090xxxx567"
-                      }
-                      onChange={(value) =>
-                        updateActivePatient((current) => ({
-                          ...current,
-                          phone: value.slice(0, 10),
-                        }))
-                      }
-                      onReveal={() =>
-                        recordUnmask("Số điện thoại", activePatient.id)
-                      }
-                    />
-                    <Field
-                      label="Người liên hệ khẩn cấp"
-                      htmlFor="edit-patient-emergency-contact"
-                    >
-                      <TextInput
-                        id="edit-patient-emergency-contact"
-                        value={activePatient.emergencyContact}
-                        onChange={(e) =>
-                          updateActivePatient((current) => ({
-                            ...current,
-                            emergencyContact: e.target.value,
-                          }))
-                        }
-                        className="!border-border-strong !bg-surface"
-                      />
-                    </Field>
-                    <MaskedField
-                      id="edit-patient-emergency-phone"
-                      label="SĐT liên hệ khẩn cấp"
-                      value={activePatient.emergencyPhone}
-                      masked={
-                        activePatient.emergencyPhone
-                          ? `${activePatient.emergencyPhone.slice(0, 4)}xxxx${activePatient.emergencyPhone.slice(-3)}`
-                          : "091xxxx789"
-                      }
-                      onChange={(value) =>
-                        updateActivePatient((current) => ({
-                          ...current,
-                          emergencyPhone: value.slice(0, 10),
-                        }))
-                      }
-                      onReveal={() =>
-                        recordUnmask("SĐT liên hệ khẩn cấp", activePatient.id)
-                      }
-                    />
-                    <div className="sm:col-span-2">
-                      <Field
-                        label="Địa chỉ thường trú"
-                        htmlFor="edit-patient-address"
-                      >
-                        <TextInput
-                          id="edit-patient-address"
-                          value={activePatient.address}
-                          onChange={(e) =>
-                            updateActivePatient((current) => ({
-                              ...current,
-                              address: e.target.value,
-                            }))
-                          }
-                          className="!border-border-strong !bg-surface"
-                        />
-                      </Field>
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      variant="ghost"
-                      onClick={() => setEditingDemographics(false)}
-                      className="!px-3 !py-1 !text-xs"
-                    >
-                      Đóng chỉnh sửa
-                    </Button>
-                  </div>
-                </div>
-              )}
-
-              {/* Patient Empty State if None Selected */}
               {!activePatient ? (
                 <div className="p-8 text-center">
                   <User className="mx-auto mb-3 h-12 w-12 text-border-strong" />
@@ -1571,23 +1242,13 @@ export default function ReceptionistDashboardPage({
                     Chưa có bệnh nhân nào được chọn
                   </h3>
                   <p className="mx-auto mt-1 max-w-sm text-xs text-text-muted">
-                    Vui lòng tra cứu bệnh nhân theo CCCD/SĐT ở thanh tìm kiếm
-                    phía trên, hoặc đăng ký hồ sơ mới nếu bệnh nhân đến khám lần
-                    đầu.
+                    Tra cứu bệnh nhân theo CCCD, SĐT hoặc Họ tên + Ngày sinh ở
+                    thanh tìm kiếm phía trên, hoặc đăng ký hồ sơ mới nếu bệnh
+                    nhân khám lần đầu.
                   </p>
-                  <div className="mt-4 flex justify-center gap-3">
+                  <div className="mt-4 flex justify-center">
                     <Button
-                      variant="ghost"
-                      onClick={() =>
-                        selectPatientForIntake(
-                          registry[0] ?? PRELOADED_PATIENTS[0],
-                        )
-                      }
-                      className="border border-border-subtle !text-xs"
-                    >
-                      Chọn mẫu: Nguyễn Văn An
-                    </Button>
-                    <Button
+                      type="button"
                       onClick={() => startNewPatientRegistration()}
                       className="!text-xs"
                     >
@@ -1596,8 +1257,10 @@ export default function ReceptionistDashboardPage({
                   </div>
                 </div>
               ) : (
-                /* Focused Encounter Intake & Clinical Triage Form */
-                <form onSubmit={handleIntakeSubmit} className="space-y-5 p-5">
+                <form
+                  onSubmit={(event) => void handleIntakeSubmit(event)}
+                  className="space-y-5 p-5"
+                >
                   <div className="flex items-center gap-2 border-b border-border-subtle pb-3">
                     <ClipboardList className="h-4 w-4 text-brand-deep" />
                     <h3 className="font-display text-sm font-bold text-text-primary">
@@ -1605,7 +1268,15 @@ export default function ReceptionistDashboardPage({
                     </h3>
                   </div>
 
-                  {/* Chief Complaint with Quick Chips */}
+                  {intakeSubmitError && (
+                    <div
+                      role="alert"
+                      className="rounded-xl border border-critical-border bg-critical-bg p-3 text-xs font-medium text-critical"
+                    >
+                      {intakeSubmitError}
+                    </div>
+                  )}
+
                   <div>
                     <label
                       htmlFor="intake-complaint"
@@ -1617,11 +1288,18 @@ export default function ReceptionistDashboardPage({
                     <TextArea
                       id="intake-complaint"
                       rows={3}
+                      maxLength={255}
                       value={intakeComplaint}
-                      onChange={(e) =>
-                        setIntakeComplaint(e.target.value.slice(0, 255))
-                      }
-                      placeholder="Mô tả triệu chứng chính (ví dụ: Sốt cao liên tục 3 ngày, đau mỏi cơ, ho nhiều...)"
+                      disabled={submittingIntake}
+                      onChange={(event) => {
+                        setIntakeComplaint(event.target.value.slice(0, 255));
+                        setIntakeErrors((prev) => ({
+                          ...prev,
+                          complaint: "",
+                        }));
+                        setIntakeSubmitError("");
+                      }}
+                      placeholder="Mô tả triệu chứng chính (tối thiểu 3 ký tự)..."
                       aria-invalid={!!intakeErrors.complaint}
                       className={
                         intakeErrors.complaint
@@ -1642,13 +1320,18 @@ export default function ReceptionistDashboardPage({
                       </span>
                     </div>
 
-                    {/* Quick Complaint Suggestion Chips */}
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {QUICK_COMPLAINTS.map((chip) => (
                         <button
                           key={chip}
                           type="button"
-                          onClick={() => setIntakeComplaint(chip)}
+                          onClick={() => {
+                            setIntakeComplaint(chip);
+                            setIntakeErrors((prev) => ({
+                              ...prev,
+                              complaint: "",
+                            }));
+                          }}
                           className="interactive-tactile cursor-pointer rounded-lg border border-border-subtle bg-subsurface px-2.5 py-1 text-xs text-text-secondary transition-colors hover:border-brand-primary/40 hover:bg-brand-surface hover:text-brand-deep"
                         >
                           + {chip}
@@ -1657,14 +1340,13 @@ export default function ReceptionistDashboardPage({
                     </div>
                   </div>
 
-                  {/* Binary Clinical Acuity Selector (Strict REQ-ADM-03) */}
+                  {/* Binary Clinical Acuity Selector (REQ-ADM-03) */}
                   <fieldset className="space-y-3">
                     <legend className="text-xs font-semibold text-text-secondary">
                       Phân loại tuyến khám lâm sàng{" "}
                       <span className="text-critical">*</span>
                     </legend>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      {/* Option 1: EMERGENCY */}
                       <label
                         className={`interactive-peek cursor-pointer rounded-xl border-2 p-4 transition-all ${
                           intakeAcuity === "EMERGENCY"
@@ -1679,7 +1361,10 @@ export default function ReceptionistDashboardPage({
                           checked={intakeAcuity === "EMERGENCY"}
                           onChange={() => {
                             setIntakeAcuity("EMERGENCY");
-                            setIntakeClinic("");
+                            setIntakeErrors((prev) => ({
+                              ...prev,
+                              acuity: "",
+                            }));
                           }}
                           className="sr-only"
                         />
@@ -1698,7 +1383,6 @@ export default function ReceptionistDashboardPage({
                         </div>
                       </label>
 
-                      {/* Option 2: NON_EMERGENCY */}
                       <label
                         className={`interactive-peek cursor-pointer rounded-xl border-2 p-4 transition-all ${
                           intakeAcuity === "NON_EMERGENCY"
@@ -1711,7 +1395,13 @@ export default function ReceptionistDashboardPage({
                           name="intake-acuity"
                           value="NON_EMERGENCY"
                           checked={intakeAcuity === "NON_EMERGENCY"}
-                          onChange={() => setIntakeAcuity("NON_EMERGENCY")}
+                          onChange={() => {
+                            setIntakeAcuity("NON_EMERGENCY");
+                            setIntakeErrors((prev) => ({
+                              ...prev,
+                              acuity: "",
+                            }));
+                          }}
                           className="sr-only"
                         />
                         <div className="flex items-start gap-3">
@@ -1723,7 +1413,7 @@ export default function ReceptionistDashboardPage({
                               Khám thường (Ưu tiên 2)
                             </strong>
                             <span className="mt-0.5 block text-xs text-text-muted">
-                              Khám theo số thứ tự tại phòng khám
+                              Điều phối vào Phòng khám Ngoại trú
                             </span>
                           </div>
                         </div>
@@ -1736,67 +1426,38 @@ export default function ReceptionistDashboardPage({
                     )}
                   </fieldset>
 
-                  {/* Outpatient Target Clinic Dropdown */}
-                  {intakeAcuity === "NON_EMERGENCY" && (
-                    <div className="animate-fade-in">
-                      <label
-                        htmlFor="intake-clinic"
-                        className="mb-1.5 block text-xs font-semibold text-text-secondary"
-                      >
-                        Phòng khám chuyên khoa chỉ định{" "}
-                        <span className="text-critical">*</span>
-                      </label>
-                      <select
-                        id="intake-clinic"
-                        value={intakeClinic}
-                        onChange={(e) => setIntakeClinic(e.target.value)}
-                        aria-invalid={!!intakeErrors.clinic}
-                        className={`${INPUT_CLASS} ${
-                          intakeErrors.clinic
-                            ? "border-critical bg-critical-bg"
-                            : ""
-                        }`}
-                      >
-                        <option value="">— Chọn phòng khám ngoại trú —</option>
-                        <option value="PK Tim mạch">
-                          Phòng khám Tim mạch (Tầng 1 - P.102)
-                        </option>
-                        <option value="PK Hô hấp">
-                          Phòng khám Hô hấp (Tầng 1 - P.105)
-                        </option>
-                        <option value="PK Nội tổng quát">
-                          Phòng khám Nội tổng quát (Tầng 2 - P.201)
-                        </option>
-                      </select>
-                      {intakeErrors.clinic && (
-                        <p className="mt-1.5 text-xs font-medium text-critical">
-                          {intakeErrors.clinic}
-                        </p>
-                      )}
-                    </div>
-                  )}
+                  {/* Server-assigned Department Routing Preview */}
+                  <div
+                    className="rounded-xl border border-border-subtle bg-canvas p-3.5"
+                    aria-live="polite"
+                  >
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+                      Định tuyến tự động theo phân loại
+                    </p>
+                    <p className="mt-1 text-xs font-semibold text-text-primary">
+                      {!intakeAcuity
+                        ? "— Chọn Cấp cứu hoặc Khám thường để xem khoa tiếp nhận —"
+                        : intakeAcuity === "EMERGENCY"
+                          ? `${formatDepartmentLabel(DEPARTMENT_EMERGENCY_CODE)} · Mức ưu tiên 1`
+                          : `${formatDepartmentLabel(DEPARTMENT_OUTPATIENT_CODE)} · Mức ưu tiên 2`}
+                    </p>
+                  </div>
 
-                  {/* Commit Action Bar */}
-                  <div className="flex flex-col-reverse gap-2.5 border-t border-border-subtle pt-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div />
-                    <div className="flex shrink-0 gap-2">
-                      <Button
-                        type="submit"
-                        disabled={!intakeAcuity}
-                        className="interactive-tactile !gap-1.5 !px-5 font-semibold !text-xs shadow-clinical-sm"
-                      >
-                        <CheckCircle2 className="size-4" />
-                        Cấp số thứ tự
-                      </Button>
-                    </div>
+                  <div className="flex flex-col-reverse gap-2.5 border-t border-border-subtle pt-3 sm:flex-row sm:items-center sm:justify-end">
+                    <Button
+                      type="submit"
+                      disabled={!intakeAcuity || submittingIntake}
+                      className="interactive-tactile !gap-1.5 !px-5 font-semibold !text-xs shadow-clinical-sm"
+                    >
+                      <CheckCircle2 className="size-4" />
+                      {submittingIntake ? "Đang cấp số…" : "Cấp số thứ tự"}
+                    </Button>
                   </div>
                 </form>
               )}
             </div>
           ) : (
-            /* ========================================================= */
-            /* MODE B: ĐĂNG KÝ HỒ SƠ BỆNH NHÂN MỚI (New Profile Flow)    */
-            /* ========================================================= */
+            /* MODE B: Register New Patient */
             <div className="animate-fade-in overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-clinical-xs">
               <div className="border-b border-border-subtle bg-brand-surface/40 p-5">
                 <div className="flex items-start justify-between gap-2">
@@ -1809,54 +1470,34 @@ export default function ReceptionistDashboardPage({
                         <h2 className="font-display text-lg font-bold text-text-primary">
                           Đăng Ký Hồ Sơ Bệnh Nhân Mới
                         </h2>
-                        <span className="shrink-0 whitespace-nowrap rounded-full bg-normal-bg px-2.5 py-0.5 font-mono text-xs font-bold text-normal">
-                          {newPatient.id}
+                        <span className="shrink-0 whitespace-nowrap rounded-full bg-normal-bg px-2.5 py-0.5 font-mono text-xs font-semibold text-normal">
+                          Mã BN do hệ thống cấp tự động
                         </span>
                       </div>
                     </div>
                   </div>
                   <Button
+                    type="button"
                     variant="ghost"
+                    disabled={submittingRegister}
                     onClick={() => setMode("intake")}
                     className="shrink-0 whitespace-nowrap !px-3 !py-1.5 !text-xs text-text-muted hover:text-text-primary"
                   >
                     ← Quay lại tiếp nhận
                   </Button>
                 </div>
-
-                {/* Duplicate Warning Alert if CCCD matches existing record */}
-                {duplicateWarning && (
-                  <div
-                    role="alert"
-                    className="animate-fade-in mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-critical-border bg-critical-bg p-3.5 text-sm text-critical"
-                  >
-                    <div className="flex items-start gap-2.5">
-                      <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
-                      <div>
-                        <p className="font-bold">
-                          Cảnh báo trùng khớp số CCCD!
-                        </p>
-                        <p className="mt-0.5 text-xs">
-                          Số CCCD này đã thuộc về bệnh nhân:{" "}
-                          <strong>{duplicateWarning.name}</strong> (
-                          {duplicateWarning.id}).
-                        </p>
-                      </div>
-                    </div>
-                    <Button
-                      variant="danger"
-                      onClick={() => selectPatientForIntake(duplicateWarning)}
-                      className="!px-3 !py-1.5 !text-xs"
-                    >
-                      Mở hồ sơ &amp; Tiếp nhận ngay
-                    </Button>
-                  </div>
-                )}
               </div>
 
-              {/* Registration Form */}
               <div className="space-y-6 p-5">
-                {/* Block 1: Định danh cá nhân */}
+                {registerApiError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-critical-border bg-critical-bg p-3.5 text-xs font-medium text-critical"
+                  >
+                    {registerApiError}
+                  </div>
+                )}
+
                 <section>
                   <h3 className="mb-3 flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wider text-brand-deep">
                     <User className="size-3.5" /> 1. Thông tin cá nhân
@@ -1866,18 +1507,25 @@ export default function ReceptionistDashboardPage({
                       label="Họ và tên bệnh nhân"
                       htmlFor="reg-name"
                       required
-                      error={registerErrors.name}
+                      error={registerErrors.fullName}
                     >
                       <TextInput
                         id="reg-name"
-                        value={newPatient.name}
-                        onChange={(e) =>
-                          setNewPatient({ ...newPatient, name: e.target.value })
-                        }
+                        value={newPatient.fullName}
+                        onChange={(event) => {
+                          setNewPatient({
+                            ...newPatient,
+                            fullName: event.target.value,
+                          });
+                          setRegisterErrors((prev) => ({
+                            ...prev,
+                            fullName: "",
+                          }));
+                        }}
                         placeholder="Ví dụ: Nguyễn Văn An"
-                        aria-invalid={!!registerErrors.name}
+                        aria-invalid={!!registerErrors.fullName}
                         className={
-                          registerErrors.name
+                          registerErrors.fullName
                             ? "border-critical"
                             : "!border-border-strong !bg-surface"
                         }
@@ -1888,22 +1536,26 @@ export default function ReceptionistDashboardPage({
                       label="Ngày sinh"
                       htmlFor="reg-birthdate"
                       required
-                      error={registerErrors.birthDate}
+                      error={registerErrors.dateOfBirth}
                     >
                       <input
                         id="reg-birthdate"
                         type="date"
-                        value={newPatient.birthDate}
-                        max={new Date().toISOString().slice(0, 10)}
-                        onChange={(e) =>
+                        value={newPatient.dateOfBirth}
+                        max={todayIso}
+                        onChange={(event) => {
                           setNewPatient({
                             ...newPatient,
-                            birthDate: e.target.value,
-                          })
-                        }
-                        aria-invalid={!!registerErrors.birthDate}
+                            dateOfBirth: event.target.value,
+                          });
+                          setRegisterErrors((prev) => ({
+                            ...prev,
+                            dateOfBirth: "",
+                          }));
+                        }}
+                        aria-invalid={!!registerErrors.dateOfBirth}
                         className={`${INPUT_CLASS} ${
-                          registerErrors.birthDate
+                          registerErrors.dateOfBirth
                             ? "border-critical bg-critical-bg"
                             : ""
                         }`}
@@ -1919,35 +1571,45 @@ export default function ReceptionistDashboardPage({
                       <select
                         id="reg-gender"
                         value={newPatient.gender}
-                        onChange={(e) =>
+                        onChange={(event) =>
                           setNewPatient({
                             ...newPatient,
-                            gender: e.target.value as "Nam" | "Nữ",
+                            gender: event.target.value as Gender,
                           })
                         }
                         className={INPUT_CLASS}
                       >
-                        <option value="Nam">Nam</option>
-                        <option value="Nữ">Nữ</option>
+                        <option value="MALE">Nam</option>
+                        <option value="FEMALE">Nữ</option>
+                        <option value="OTHER">Khác</option>
                       </select>
                     </Field>
 
                     <Field
-                      label="Số CCCD / Định danh (12 số)"
+                      label="Số CCCD / Định danh (12 số, tùy chọn)"
                       htmlFor="reg-cccd"
-                      error={registerErrors.cccd}
+                      error={registerErrors.citizenId}
                     >
                       <TextInput
                         id="reg-cccd"
-                        value={newPatient.cccd}
-                        onChange={(e) =>
-                          handleCccdChange(e.target.value.replace(/\D/g, ""))
-                        }
+                        value={newPatient.citizenId}
+                        onChange={(event) => {
+                          setNewPatient({
+                            ...newPatient,
+                            citizenId: event.target.value
+                              .replace(/\D/g, "")
+                              .slice(0, 12),
+                          });
+                          setRegisterErrors((prev) => ({
+                            ...prev,
+                            citizenId: "",
+                          }));
+                        }}
                         placeholder="079xxxxxxxxx"
                         maxLength={12}
-                        aria-invalid={!!registerErrors.cccd}
+                        aria-invalid={!!registerErrors.citizenId}
                         className={`font-mono ${
-                          registerErrors.cccd
+                          registerErrors.citizenId
                             ? "border-critical"
                             : "!border-border-strong !bg-surface"
                         }`}
@@ -1956,7 +1618,6 @@ export default function ReceptionistDashboardPage({
                   </div>
                 </section>
 
-                {/* Block 2: Liên lạc & Địa chỉ */}
                 <section className="border-t border-border-subtle pt-4">
                   <h3 className="mb-3 flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wider text-brand-deep">
                     <Phone className="size-3.5" /> 2. Liên lạc &amp; Bảo hiểm y
@@ -1967,24 +1628,28 @@ export default function ReceptionistDashboardPage({
                       label="Số điện thoại cá nhân"
                       htmlFor="reg-phone"
                       required
-                      error={registerErrors.phone}
+                      error={registerErrors.phoneNumber}
                     >
                       <TextInput
                         id="reg-phone"
-                        value={newPatient.phone}
-                        onChange={(e) =>
+                        value={newPatient.phoneNumber}
+                        onChange={(event) => {
                           setNewPatient({
                             ...newPatient,
-                            phone: e.target.value
+                            phoneNumber: event.target.value
                               .replace(/\D/g, "")
                               .slice(0, 10),
-                          })
-                        }
+                          });
+                          setRegisterErrors((prev) => ({
+                            ...prev,
+                            phoneNumber: "",
+                          }));
+                        }}
                         placeholder="090xxxxxxx"
                         maxLength={10}
-                        aria-invalid={!!registerErrors.phone}
+                        aria-invalid={!!registerErrors.phoneNumber}
                         className={`font-mono ${
-                          registerErrors.phone
+                          registerErrors.phoneNumber
                             ? "border-critical"
                             : "!border-border-strong !bg-surface"
                         }`}
@@ -1994,38 +1659,53 @@ export default function ReceptionistDashboardPage({
                     <Field
                       label="Số thẻ BHYT (Tùy chọn)"
                       htmlFor="reg-insurance"
+                      error={registerErrors.healthInsuranceNumber}
                     >
                       <TextInput
                         id="reg-insurance"
-                        value={newPatient.insurance}
-                        onChange={(e) =>
+                        value={newPatient.healthInsuranceNumber}
+                        onChange={(event) => {
                           setNewPatient({
                             ...newPatient,
-                            insurance: e.target.value.toUpperCase(),
-                          })
-                        }
+                            healthInsuranceNumber:
+                              event.target.value.toUpperCase(),
+                          });
+                          setRegisterErrors((prev) => ({
+                            ...prev,
+                            healthInsuranceNumber: "",
+                          }));
+                        }}
                         placeholder="DN4791234567890"
-                        className="font-mono uppercase !border-border-strong !bg-surface"
+                        maxLength={20}
+                        aria-invalid={!!registerErrors.healthInsuranceNumber}
+                        className={`font-mono uppercase ${
+                          registerErrors.healthInsuranceNumber
+                            ? "border-critical"
+                            : "!border-border-strong !bg-surface"
+                        }`}
                       />
                     </Field>
 
                     <div className="sm:col-span-2">
                       <Field
-                        label="Địa chỉ thường trú"
+                        label="Địa chỉ thường trú (Tùy chọn)"
                         htmlFor="reg-address"
-                        required
                         error={registerErrors.address}
                       >
                         <TextArea
                           id="reg-address"
                           rows={2}
                           value={newPatient.address}
-                          onChange={(e) =>
+                          onChange={(event) => {
                             setNewPatient({
                               ...newPatient,
-                              address: e.target.value.slice(0, 255),
-                            })
-                          }
+                              address: event.target.value.slice(0, 255),
+                            });
+                            setRegisterErrors((prev) => ({
+                              ...prev,
+                              address: "",
+                            }));
+                          }}
                           placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố"
                           aria-invalid={!!registerErrors.address}
                           className={
@@ -2039,7 +1719,6 @@ export default function ReceptionistDashboardPage({
                   </div>
                 </section>
 
-                {/* Block 3: Người liên hệ khẩn cấp (An toàn bệnh viện) */}
                 <section className="border-t border-border-subtle pt-4">
                   <div className="rounded-xl border border-amber-200/60 bg-amber-50/50 p-4">
                     <h3 className="mb-2 flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wider text-amber-900">
@@ -2052,21 +1731,25 @@ export default function ReceptionistDashboardPage({
                         label="Họ tên người liên hệ"
                         htmlFor="reg-emergency-contact"
                         required
-                        error={registerErrors.emergencyContact}
+                        error={registerErrors.emergencyContactName}
                       >
                         <TextInput
                           id="reg-emergency-contact"
-                          value={newPatient.emergencyContact}
-                          onChange={(e) =>
+                          value={newPatient.emergencyContactName}
+                          onChange={(event) => {
                             setNewPatient({
                               ...newPatient,
-                              emergencyContact: e.target.value,
-                            })
-                          }
+                              emergencyContactName: event.target.value,
+                            });
+                            setRegisterErrors((prev) => ({
+                              ...prev,
+                              emergencyContactName: "",
+                            }));
+                          }}
                           placeholder="Ví dụ: Nguyễn Thị Lan (Vợ/Thân nhân)"
-                          aria-invalid={!!registerErrors.emergencyContact}
+                          aria-invalid={!!registerErrors.emergencyContactName}
                           className={
-                            registerErrors.emergencyContact
+                            registerErrors.emergencyContactName
                               ? "border-critical"
                               : "!border-border-strong !bg-surface"
                           }
@@ -2077,24 +1760,28 @@ export default function ReceptionistDashboardPage({
                         label="Số điện thoại khẩn cấp"
                         htmlFor="reg-emergency-phone"
                         required
-                        error={registerErrors.emergencyPhone}
+                        error={registerErrors.emergencyContactPhone}
                       >
                         <TextInput
                           id="reg-emergency-phone"
-                          value={newPatient.emergencyPhone}
-                          onChange={(e) =>
+                          value={newPatient.emergencyContactPhone}
+                          onChange={(event) => {
                             setNewPatient({
                               ...newPatient,
-                              emergencyPhone: e.target.value
+                              emergencyContactPhone: event.target.value
                                 .replace(/\D/g, "")
                                 .slice(0, 10),
-                            })
-                          }
+                            });
+                            setRegisterErrors((prev) => ({
+                              ...prev,
+                              emergencyContactPhone: "",
+                            }));
+                          }}
                           placeholder="091xxxxxxx"
                           maxLength={10}
-                          aria-invalid={!!registerErrors.emergencyPhone}
+                          aria-invalid={!!registerErrors.emergencyContactPhone}
                           className={`font-mono ${
-                            registerErrors.emergencyPhone
+                            registerErrors.emergencyContactPhone
                               ? "border-critical"
                               : "!border-border-strong !bg-surface"
                           }`}
@@ -2104,28 +1791,35 @@ export default function ReceptionistDashboardPage({
                   </div>
                 </section>
 
-                {/* Registration Actions */}
                 <div className="flex flex-col-reverse gap-2.5 border-t border-border-subtle pt-4 sm:flex-row sm:items-center sm:justify-end">
                   <Button
+                    type="button"
                     variant="ghost"
+                    disabled={submittingRegister}
                     onClick={() => setMode("intake")}
                     className="border border-border-subtle !text-xs"
                   >
                     Hủy bỏ
                   </Button>
                   <Button
+                    type="button"
                     variant="secondary"
-                    onClick={() => handleRegisterSubmit(false)}
+                    disabled={submittingRegister}
+                    onClick={() => void handleRegisterSubmit(false)}
                     className="!text-xs"
                   >
                     Chỉ lưu hồ sơ
                   </Button>
                   <Button
-                    onClick={() => handleRegisterSubmit(true)}
+                    type="button"
+                    disabled={submittingRegister}
+                    onClick={() => void handleRegisterSubmit(true)}
                     className="interactive-tactile !gap-1.5 !text-xs font-semibold shadow-clinical-sm"
                   >
                     <Check className="size-4" />
-                    Tạo hồ sơ &amp; Tiếp nhận khám ngay
+                    {submittingRegister
+                      ? "Đang đăng ký…"
+                      : "Tạo hồ sơ & Tiếp nhận khám ngay"}
                   </Button>
                 </div>
               </div>
@@ -2133,14 +1827,11 @@ export default function ReceptionistDashboardPage({
           )}
         </div>
 
-        {/* ========================================================================= */}
-        {/* RIGHT WORKSPACE PANE: REAL-TIME INTAKE QUEUE & DISPATCH CONSOLE          */}
-        {/* ========================================================================= */}
+        {/* RIGHT PANE: Real-time Waiting Queue + SSE */}
         <section
           className="min-w-0 self-start overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-clinical-xs"
           aria-labelledby="queue-title"
         >
-          {/* Queue Header & Filters */}
           <div className="border-b border-border-subtle p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -2152,19 +1843,41 @@ export default function ReceptionistDashboardPage({
                 </h2>
               </div>
 
-              {/* SSE Live Indicator */}
-              <Tooltip content="Cập nhật trực tiếp thời gian thực">
-                <span className="inline-flex cursor-help items-center gap-2 rounded-full border border-normal/20 bg-normal-bg px-3 py-1 text-xs font-semibold text-normal shadow-clinical-xs">
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-normal opacity-60" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-normal" />
+              <div className="flex flex-wrap items-center gap-2">
+                <Tooltip content="Trạng thái kết nối luồng sự kiện SSE (/encounters/queue/stream)">
+                  <span
+                    className={`inline-flex cursor-help items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold shadow-clinical-xs ${sseIndicator.badgeClass}`}
+                  >
+                    <span className="relative flex h-2 w-2">
+                      {sseIndicator.ping && (
+                        <span
+                          className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-60 ${sseIndicator.dotClass}`}
+                        />
+                      )}
+                      <span
+                        className={`relative inline-flex h-2 w-2 rounded-full ${sseIndicator.dotClass}`}
+                      />
+                    </span>
+                    {sseIndicator.label}
                   </span>
-                  Trực tiếp
-                </span>
-              </Tooltip>
+                </Tooltip>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={queueRefreshing || queueLoading}
+                  onClick={() => void refreshQueue()}
+                  className="border border-border-subtle !px-2.5 !py-1 !text-xs"
+                >
+                  <RefreshCw
+                    aria-hidden="true"
+                    className={`h-3.5 w-3.5 ${queueRefreshing ? "animate-spin" : ""}`}
+                  />
+                  Làm mới
+                </Button>
+              </div>
             </div>
 
-            {/* Filter Tabs & Queue Internal Search */}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex gap-1.5 overflow-x-auto pb-1" role="tablist">
                 {[
@@ -2203,16 +1916,48 @@ export default function ReceptionistDashboardPage({
                 <input
                   type="text"
                   value={queueSearch}
-                  onChange={(e) => {
-                    setQueueSearch(e.target.value);
+                  onChange={(event) => {
+                    setQueueSearch(event.target.value);
                     setPage(1);
                   }}
-                  placeholder="Lọc tên / STT..."
-                  aria-label="Lọc danh sách chờ theo tên hoặc số thứ tự"
+                  placeholder="Lọc tên / Mã BN / STT..."
+                  aria-label="Lọc danh sách chờ theo tên, mã bệnh nhân hoặc số thứ tự"
                   className="w-full rounded-lg border border-border-subtle bg-subsurface py-1 pl-8 pr-2.5 text-xs text-text-primary focus:border-brand-primary focus:bg-surface focus:outline-none focus:ring-2 focus:ring-brand-primary/20 focus-visible:!outline-none"
                 />
               </div>
             </div>
+
+            {recentCall && (
+              <div
+                role="status"
+                className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-normal/30 bg-normal-bg px-3.5 py-2.5 text-xs font-medium text-normal"
+              >
+                <span>
+                  Mời bệnh nhân STT #
+                  <strong>
+                    {String(recentCall.queueNumber).padStart(2, "0")}
+                  </strong>{" "}
+                  ({formatDepartmentLabel(recentCall.departmentCode)}) vào phòng
+                  khám · BS. <strong>{recentCall.doctorName}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={clearRecentCall}
+                  className="cursor-pointer font-semibold underline"
+                >
+                  Đóng
+                </button>
+              </div>
+            )}
+
+            {queueError && (
+              <div
+                role="alert"
+                className="mt-3 rounded-xl border border-critical-border bg-critical-bg px-3.5 py-2.5 text-xs font-medium text-critical"
+              >
+                {queueError}
+              </div>
+            )}
           </div>
 
           {/* Queue Table */}
@@ -2223,7 +1968,9 @@ export default function ReceptionistDashboardPage({
                   <th className="whitespace-nowrap px-4 py-3">STT / Mã BN</th>
                   <th className="whitespace-nowrap px-4 py-3">Họ và tên</th>
                   <th className="whitespace-nowrap px-4 py-3">Phân loại</th>
-                  <th className="whitespace-nowrap px-4 py-3">Phòng khám</th>
+                  <th className="whitespace-nowrap px-4 py-3">
+                    Khoa tiếp nhận
+                  </th>
                   <th className="whitespace-nowrap px-4 py-3">Thời gian</th>
                   <th className="whitespace-nowrap px-4 py-3">Trạng thái</th>
                   <th className="whitespace-nowrap px-4 py-3 text-right">
@@ -2232,7 +1979,16 @@ export default function ReceptionistDashboardPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle">
-                {visibleQueue.length === 0 ? (
+                {queueLoading && !queue.length ? (
+                  <tr>
+                    <td
+                      colSpan={7}
+                      className="p-8 text-center text-xs text-text-muted"
+                    >
+                      Đang tải hàng đợi tiếp đón từ máy chủ…
+                    </td>
+                  </tr>
+                ) : visibleQueue.length === 0 ? (
                   <tr>
                     <td
                       colSpan={7}
@@ -2242,115 +1998,97 @@ export default function ReceptionistDashboardPage({
                     </td>
                   </tr>
                 ) : (
-                  visibleQueue.map((item) => (
-                    <tr
-                      key={item.id}
-                      className={`transition-colors ${
-                        item.acuity === "EMERGENCY"
-                          ? "bg-critical-bg/30 hover:bg-critical-bg/50"
-                          : "hover:bg-canvas"
-                      }`}
-                    >
-                      {/* STT & Patient ID */}
-                      <td className="whitespace-nowrap px-4 py-3.5">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-xs font-bold text-text-primary">
-                            #{String(item.soThuTu).padStart(2, "0")}
-                          </span>
-                          <span className="font-mono text-xs text-brand-deep">
-                            {item.maBenhNhan}
-                          </span>
-                        </div>
-                      </td>
+                  visibleQueue.map((item) => {
+                    const emergency = isEmergencyQueueItem(item);
+                    const departmentLabel = formatDepartmentLabel(
+                      item.departmentCode || DEPARTMENT_EMERGENCY_CODE,
+                    );
+                    return (
+                      <tr
+                        key={item.encounterId}
+                        className={`transition-colors ${
+                          emergency
+                            ? "bg-critical-bg/30 hover:bg-critical-bg/50"
+                            : "hover:bg-canvas"
+                        }`}
+                      >
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-xs font-bold text-text-primary">
+                              #{String(item.queueNumber).padStart(2, "0")}
+                            </span>
+                            <span className="font-mono text-xs text-brand-deep">
+                              {item.patientId}
+                            </span>
+                          </div>
+                        </td>
 
-                      {/* Name */}
-                      <td className="whitespace-nowrap px-4 py-3.5">
-                        <span className="font-heading text-xs font-bold text-text-primary">
-                          {item.hoTen}
-                        </span>
-                      </td>
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          <div className="font-heading text-xs font-bold text-text-primary">
+                            {item.patientName}
+                          </div>
+                          <div className="text-[11px] text-text-muted">
+                            {formatPatientGender(item.patientGender)} ·{" "}
+                            {item.patientAge} tuổi
+                          </div>
+                        </td>
 
-                      {/* Acuity */}
-                      <td className="whitespace-nowrap px-4 py-3.5">
-                        <Tooltip
-                          content={
-                            item.acuity === "EMERGENCY"
-                              ? "Ưu tiên 1: Cấp cứu"
-                              : "Ưu tiên 2: Khám theo số thứ tự"
-                          }
-                        >
-                          <span
-                            className={`inline-flex cursor-help items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                              item.acuity === "EMERGENCY"
-                                ? "bg-critical text-surface"
-                                : "border border-info/30 bg-info-bg text-info"
-                            }`}
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          <Tooltip
+                            content={
+                              emergency
+                                ? `Ưu tiên ${item.priorityLevel}: Cấp cứu`
+                                : `Ưu tiên ${item.priorityLevel}: Khám theo số thứ tự`
+                            }
                           >
-                            {item.acuity === "EMERGENCY"
-                              ? "CẤP CỨU"
-                              : "NGOẠI TRÚ"}
+                            <span
+                              className={`inline-flex cursor-help items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                                emergency
+                                  ? "bg-critical text-surface"
+                                  : "border border-info/30 bg-info-bg text-info"
+                              }`}
+                            >
+                              {emergency ? "CẤP CỨU" : "NGOẠI TRÚ"}
+                            </span>
+                          </Tooltip>
+                        </td>
+
+                        <td className="px-4 py-3.5 text-xs text-text-secondary">
+                          <span className="line-clamp-1">
+                            {departmentLabel}
                           </span>
-                        </Tooltip>
-                      </td>
+                        </td>
 
-                      {/* Destination Clinic */}
-                      <td className="px-4 py-3.5 text-xs text-text-secondary">
-                        <span className="line-clamp-1">
-                          {destinationLabel(item)}
-                        </span>
-                      </td>
+                        <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-text-muted">
+                          {formatWaitSince(item.createdAt)}
+                        </td>
 
-                      {/* Waiting time */}
-                      <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-text-muted">
-                        {formatWait(item.createdAt)}
-                      </td>
+                        <td className="whitespace-nowrap px-4 py-3.5">
+                          <span className="inline-flex items-center whitespace-nowrap rounded-full bg-warning-bg px-2 py-0.5 text-[11px] font-semibold text-warning">
+                            {item.status === "WAITING"
+                              ? "Đang chờ"
+                              : item.status}
+                          </span>
+                        </td>
 
-                      {/* Status */}
-                      <td className="whitespace-nowrap px-4 py-3.5">
-                        <span
-                          className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                            item.status === "DangCho"
-                              ? "bg-warning-bg text-warning"
-                              : "bg-normal-bg text-normal"
-                          }`}
-                        >
-                          {item.status === "DangCho" ? "Đang chờ" : "Đang khám"}
-                        </span>
-                      </td>
-
-                      {/* Actions */}
-                      <td className="whitespace-nowrap px-4 py-3.5 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <td className="whitespace-nowrap px-4 py-3.5 text-right">
                           <Button
-                            disabled={item.status !== "DangCho"}
-                            onClick={() => {
-                              if (startConsultation(item.id, effectiveUser)) {
-                                setNotice(
-                                  `Đã điều phối ${item.hoTen} (${item.maBenhNhan}) vào phòng khám ${destinationLabel(item)}.`,
-                                );
-                              }
-                            }}
-                            className="interactive-tactile !px-2.5 !py-1 !text-xs"
-                          >
-                            Điều phối
-                          </Button>
-                          <Button
+                            type="button"
                             variant="ghost"
                             onClick={() => setSelectedEncounter(item)}
                             className="border border-border-subtle !px-2.5 !py-1 !text-xs"
                           >
                             Chi tiết
                           </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
 
-          {/* Pagination Footer */}
           <Pagination
             currentPage={safePage}
             totalPages={totalPages}
@@ -2402,8 +2140,8 @@ export default function ReceptionistDashboardPage({
                 Chi Tiết Phiếu Tiếp Nhận
               </h2>
               <p className="mt-1 font-mono text-xs text-text-muted">
-                Phiếu {selectedEncounter.id} · Bệnh nhân{" "}
-                {selectedEncounter.maBenhNhan}
+                Phiếu {selectedEncounter.encounterId} · Bệnh nhân{" "}
+                {selectedEncounter.patientId}
               </p>
             </div>
             <button
@@ -2419,44 +2157,48 @@ export default function ReceptionistDashboardPage({
             <div className="flex justify-between border-b border-border-subtle/60 pb-2">
               <span className="text-text-muted">Họ và tên:</span>
               <span className="font-bold text-text-primary">
-                {selectedEncounter.hoTen}
+                {selectedEncounter.patientName} (
+                {formatPatientGender(selectedEncounter.patientGender)} ·{" "}
+                {selectedEncounter.patientAge} tuổi)
+              </span>
+            </div>
+            <div className="flex justify-between border-b border-border-subtle/60 pb-2">
+              <span className="text-text-muted">Số thứ tự:</span>
+              <span className="font-mono font-bold text-brand-deep">
+                #{String(selectedEncounter.queueNumber).padStart(2, "0")} ·
+                Ngày {selectedEncounter.queueDate}
               </span>
             </div>
             <div className="flex justify-between border-b border-border-subtle/60 pb-2">
               <span className="text-text-muted">Phân loại tuyến khám:</span>
               <span className="font-semibold text-brand-deep">
-                {selectedEncounter.acuity === "EMERGENCY"
-                  ? "Cấp cứu (Ưu tiên mức 1)"
-                  : "Ngoại trú (Ưu tiên mức 2)"}
+                {isEmergencyQueueItem(selectedEncounter)
+                  ? `Cấp cứu (Ưu tiên ${selectedEncounter.priorityLevel})`
+                  : `Khám thường (Ưu tiên ${selectedEncounter.priorityLevel})`}
               </span>
             </div>
             <div className="flex justify-between border-b border-border-subtle/60 pb-2">
-              <span className="text-text-muted">Định tuyến khoa/phòng:</span>
+              <span className="text-text-muted">Khoa tiếp nhận:</span>
               <span className="font-medium text-text-primary">
-                {destinationLabel(selectedEncounter)}
+                {formatDepartmentLabel(selectedEncounter.departmentCode)}
               </span>
             </div>
             <div className="flex justify-between border-b border-border-subtle/60 pb-2">
               <span className="text-text-muted">Lý do đến khám:</span>
               <span className="max-w-xs text-right font-medium text-text-primary">
-                {selectedEncounter.lyDoKham}
-              </span>
-            </div>
-            <div className="flex justify-between border-b border-border-subtle/60 pb-2">
-              <span className="text-text-muted">Thời điểm tiếp nhận:</span>
-              <span className="font-mono text-text-primary">
-                {formatWait(selectedEncounter.createdAt)}
+                {selectedEncounter.chiefComplaint}
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-text-muted">Người tiếp nhận:</span>
-              <span className="font-medium text-text-primary">
-                {selectedEncounter.createdBy}
+              <span className="text-text-muted">Thời gian chờ:</span>
+              <span className="font-mono text-text-primary">
+                {formatWaitSince(selectedEncounter.createdAt)}
               </span>
             </div>
           </div>
           <div className="border-t border-border-subtle bg-canvas p-4 text-right">
             <Button
+              type="button"
               onClick={() => setSelectedEncounter(null)}
               className="!text-xs"
             >

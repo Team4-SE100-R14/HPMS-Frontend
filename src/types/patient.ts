@@ -129,3 +129,71 @@ export interface CreateDrugAllergyPayload {
   allergyCode?: string;
 }
 
+// ==============================================================================
+// Patient Intake & PII Unmask API Contracts (UC-ADM-01, UC-ADM-02, UC-ADM-05)
+// ==============================================================================
+
+export type PiiAttribute =
+  | "CITIZEN_ID"
+  | "PHONE_NUMBER"
+  | "EMERGENCY_CONTACT_PHONE";
+
+export interface SearchPatientRequest {
+  citizenId?: string | null;
+  phoneNumber?: string | null;
+  fullName?: string | null;
+  dateOfBirth?: ISODateString | null;
+}
+
+export interface RegisterPatientRequest {
+  fullName: string;
+  dateOfBirth: ISODateString;
+  gender: Gender;
+  phoneNumber: string;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
+  citizenId?: string | null;
+  healthInsuranceNumber?: string | null;
+  address?: string | null;
+}
+
+export interface PatientSummaryResponse {
+  patientId: string;
+  healthRecordId: string;
+  fullName: string;
+  dateOfBirth: ISODateString;
+  gender: Gender | string;
+  citizenIdMasked: string | null;
+  phoneNumberMasked: string | null;
+  registrationDate: ISODateString;
+}
+
+export interface PatientDetailResponse {
+  patientId: string;
+  healthRecordId: string;
+  fullName: string;
+  dateOfBirth: ISODateString;
+  gender: Gender | string;
+  citizenIdMasked: string | null;
+  phoneNumberMasked: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhoneMasked: string | null;
+  registrationDate: ISODateString;
+}
+
+export interface PatientRegisteredResponse {
+  patient: PatientSummaryResponse;
+  phoneSharedWithOtherPatient: boolean;
+}
+
+export interface UnmaskRequest {
+  attribute: PiiAttribute;
+}
+
+export interface UnmaskResponse {
+  attribute: PiiAttribute;
+  value: string;
+  displaySeconds: number;
+}
+
+
