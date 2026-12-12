@@ -97,9 +97,21 @@ describe("apiError", () => {
     expect(isAbortError(new Error("Other"))).toBe(false);
   });
 
-  it("retains merged Account and Paraclinical error code mappings", () => {
+  it("retains merged Account, Paraclinical, and Report error code mappings", () => {
     expect(ERROR_CODE_MESSAGES.ACC_012).toBeTruthy();
     expect(ERROR_CODE_MESSAGES.CLS_001).toBeTruthy();
+    expect(ERROR_CODE_MESSAGES.RPT_001).toBeTruthy();
+    expect(ERROR_CODE_MESSAGES.RPT_002).toBeTruthy();
+    expect(ERROR_CODE_MESSAGES.RPT_004).toBeTruthy();
+    expect(ERROR_CODE_MESSAGES.RPT_010).toBeTruthy();
+
+    const rptErr = parseBaseResponseError(404, {
+      status: 404,
+      success: false,
+      errorCode: "RPT_010",
+      message: " ",
+    });
+    expect(rptErr.message).toBe("Không tìm thấy bản ghi nhật ký này.");
   });
 });
 
