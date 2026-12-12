@@ -43,7 +43,7 @@ export default function NurseDashboardPage({
   user,
   onLogout,
   initialWorkspace = "inpatient",
-  initialInpatientTab = "beds",
+  initialInpatientTab = "vitals",
 }: NurseDashboardPageProps) {
   const navigate = useNavigate();
   const { user: sessionUser, logout } = useAuth();
@@ -63,9 +63,9 @@ export default function NurseDashboardPage({
   const [detailResetNonce, setDetailResetNonce] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [wardStatus, setWardStatus] = useState<WardWorkspaceStatus>({
-    connectionLabel: "Đang kết nối trực tiếp",
+    connectionLabel: "Đang kết nối...",
     connectionProblem: false,
-    unread: 2,
+    unread: 0,
     bellShake: false,
   });
 

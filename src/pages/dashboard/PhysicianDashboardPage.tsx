@@ -73,7 +73,7 @@ export default function PhysicianDashboardPage() {
   const [patientId, setPatientId] = useState("BN-2026-0901")
   const [workspace, setWorkspace] = useState<Workspace>("clinical")
   const [examOpen, setExamOpen] = useState(false)
-  const [inpatientTab, setInpatientTab] = useState<UnifiedWorkspaceTab>("beds")
+  const [inpatientTab, setInpatientTab] = useState<UnifiedWorkspaceTab>("vitals")
   const [soundEnabled, setSoundEnabled] = useState(true)
   const [clinicalDirty, setClinicalDirty] = useState(false)
   const [prescriptionDirty, setPrescriptionDirty] = useState(false)
@@ -85,9 +85,9 @@ export default function PhysicianDashboardPage() {
   const [pendingNavigation, setPendingNavigation] =
     useState<NavigationIntent | null>(null)
   const [wardStatus, setWardStatus] = useState<WardWorkspaceStatus>({
-    connectionLabel: "Đang kết nối trực tiếp",
+    connectionLabel: "Đang kết nối...",
     connectionProblem: false,
-    unread: 2,
+    unread: 0,
     bellShake: false,
   })
 

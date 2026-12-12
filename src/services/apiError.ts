@@ -1,7 +1,7 @@
 import type { BaseResponse } from "@/types/common";
 
 /**
- * Fallback Vietnamese messages aligned with Backend `AuthErrorCode`, `AccountErrorCode`, `SystemErrorCode`, and `ParaclinicalErrorCode`.
+ * Fallback Vietnamese messages aligned with Backend `AuthErrorCode`, `AccountErrorCode`, `SystemErrorCode`, `ParaclinicalErrorCode`, `VitalSignErrorCode`, and `AlertErrorCode`.
  */
 export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   // AuthErrorCode
@@ -80,6 +80,21 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
     "Khóa Idempotency-Key này đã được dùng cho một yêu cầu chỉ định khác.",
   CLS_023:
     "Phiếu chỉ định chưa có đủ kết quả nên chưa thể xác nhận đã xem kết quả.",
+
+  // VitalSignErrorCode & AlertErrorCode
+  VIT_001: "Không tìm thấy phiếu sinh hiệu.",
+  VIT_002: "Giá trị sinh hiệu vượt ngoài ngưỡng sinh lý hợp lệ.",
+  VIT_005: "Huyết áp tâm thu phải lớn hơn huyết áp tâm trương.",
+  VIT_006:
+    "Không tìm thấy bệnh nhân nội trú trong phạm vi khoa phụ trách.",
+  VIT_007: "Bệnh nhân hiện không ở trạng thái đang điều trị nội trú.",
+  VIT_008: "Thời điểm đo sinh hiệu không được ở trong tương lai.",
+  VIT_009: "Vui lòng nhập ít nhất một chỉ số sinh hiệu.",
+  VIT_010: "Phiếu sinh hiệu này đã được hủy trước đó.",
+  VIT_011:
+    "Không thể hủy phiếu sinh hiệu khi bệnh nhân không còn đang điều trị.",
+  ALT_001:
+    "Không tìm thấy cảnh báo y tế hoặc cảnh báo không thuộc khoa phụ trách.",
 };
 
 const HTTP_STATUS_MESSAGES: Readonly<Record<number, string>> = {
