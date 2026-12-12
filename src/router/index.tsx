@@ -62,7 +62,15 @@ const patientRoutes: RouteObject[] = [
 /** 4. Admin & Governance Routes (Quản trị viên) */
 const adminRoutes: RouteObject[] = [
   { path: PATHS.DASHBOARD.ADMIN, element: <AdminDashboardPage /> },
-  { path: PATHS.ADMIN.ACCOUNTS, element: <AccountsPage /> },
+  { path: PATHS.ADMIN.ACCOUNTS, element: <AccountsPage initialTab="staff" /> },
+  {
+    path: PATHS.ADMIN.STAFF_ACCOUNTS,
+    element: <AccountsPage initialTab="staff" />,
+  },
+  {
+    path: PATHS.ADMIN.PATIENT_ACCOUNTS,
+    element: <AccountsPage initialTab="patient" />,
+  },
   { path: PATHS.ADMIN.STAFF_MFA, element: <StaffMfaPage /> },
 ];
 

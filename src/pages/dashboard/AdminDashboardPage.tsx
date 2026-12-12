@@ -27,8 +27,6 @@ import Pagination from "@/components/ui/Pagination"
 import TextInput from "@/components/ui/TextInput"
 import { useAuth } from "@/hooks/useAuth"
 import { PATHS } from "@/router/paths"
-import type { AuthUser } from "@/types/account"
-import { DEMO_USERS } from "@/utils/demoUsers"
 import { getLoginPathForRole } from "@/utils/session"
 
 const CLINICS = [
@@ -132,16 +130,12 @@ function isReportTab(tab: AdminTabId): tab is ReportId {
 
 export default function AdminDashboardPage() {
   const navigate = useNavigate()
-  const { user: sessionUser, logout } = useAuth()
-  const user: AuthUser =
-    sessionUser && sessionUser.role === "admin"
-      ? sessionUser
-      : DEMO_USERS.admin.user
+  const { user, logout } = useAuth()
 
   const onLogout = async () => {
     try {
       await logout()
-      navigate(getLoginPathForRole(user.role), { replace: true })
+      navigate(getLoginPathForRole(user?.role ?? "admin"), { replace: true })
     } catch {
       // AuthProvider displays the error toast when server logout confirmation fails.
     }
@@ -271,6 +265,8 @@ export default function AdminDashboardPage() {
     },
   ]
 
+  if (!user || user.role !== "admin") return null
+
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-text-primary">
       <TopNav
@@ -293,7 +289,9 @@ export default function AdminDashboardPage() {
               {ADMIN_GROUPS.map((group) => {
                 const GroupIcon = group.icon
                 const isActive = activeGroup.id === group.id
-                return (
+                if (!user || user.role !== "admin") return null
+
+  return (
                   <button
                     key={group.id}
                     type="button"
@@ -331,7 +329,9 @@ export default function AdminDashboardPage() {
           >
             {activeGroup.items.map((item) => {
               const isSelected = tab === item.id
-              return (
+              if (!user || user.role !== "admin") return null
+
+  return (
                 <button
                   key={item.id}
                   type="button"
@@ -358,7 +358,9 @@ export default function AdminDashboardPage() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {operationKpis.map((s) => {
               const KpiIcon = s.icon
-              return (
+              if (!user || user.role !== "admin") return null
+
+  return (
                 <ReportKpi
                   key={s.label}
                   compact
@@ -405,7 +407,9 @@ export default function AdminDashboardPage() {
               <tbody>
                 {paginatedClinics.map((c) => {
                   const pct = Math.round((c.current / c.capacity) * 100)
-                  return (
+                  if (!user || user.role !== "admin") return null
+
+  return (
                     <tr key={c.name} className={`group ${TR_HOVER}`}>
                       <td className={`${TD} font-medium text-text-primary`}>
                         {c.name}
@@ -496,7 +500,9 @@ export default function AdminDashboardPage() {
               <tbody>
                 {paginatedBeds.map((b) => {
                   const pct = Math.round((b.occupied / b.total) * 100)
-                  return (
+                  if (!user || user.role !== "admin") return null
+
+  return (
                     <tr key={b.ward} className={`group ${TR_HOVER}`}>
                       <td className={`${TD} font-medium text-text-primary`}>
                         {b.ward}

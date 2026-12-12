@@ -98,7 +98,11 @@ describe("apiError", () => {
   });
 
   it("retains merged Account and Paraclinical error code mappings", () => {
-    expect(ERROR_CODE_MESSAGES.ACC_012).toBeTruthy();
+    for (let i = 1; i <= 15; i++) {
+      const code = `ACC_${String(i).padStart(3, "0")}`;
+      expect(ERROR_CODE_MESSAGES[code]).toBeTruthy();
+    }
+    expect(ERROR_CODE_MESSAGES.PAT_001).toBeTruthy();
     expect(ERROR_CODE_MESSAGES.CLS_001).toBeTruthy();
   });
 });
