@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AdminMfaResetModal from "./AdminMfaResetModal";
 import IdentityManagement from "./IdentityManagement";
+import StaffProfileModal from "./StaffProfileModal";
 import TemporaryPasswordModal from "./TemporaryPasswordModal";
 
 vi.mock("react-dom", async (importOriginal) => {
@@ -113,6 +114,48 @@ describe("AdminMfaResetModal", () => {
     expect(html).toContain("5 mã khôi phục còn lại");
     expect(html).not.toContain("Prototype chấm dứt các phiên");
     expect(html).not.toContain("/8");
+  });
+});
+
+describe("StaffProfileModal", () => {
+  beforeEach(() => {
+    vi.stubGlobal("document", { body: {} });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("renders optional department label for ADMIN without assigned departments and locks inputs during initial load", () => {
+    const html = renderToStaticMarkup(
+      <StaffProfileModal
+        staffId="stf_admin_001"
+        initialAccount={{
+          staffId: "stf_admin_001",
+          fullName: "Quản trị viên Hệ thống",
+          dateOfBirth: "1990-01-01",
+          gender: "MALE",
+          address: "227 Nguyễn Văn Cừ, Q.5, TP.HCM",
+          phoneNumberMasked: "*******999",
+          citizenIdMasked: "********1234",
+          role: "ADMIN",
+          departmentCodes: [],
+          status: "ACTIVE",
+          mustChangePassword: false,
+          mfaEnrolled: true,
+          recoveryCodesRemaining: 8,
+          lastLoginAt: null,
+          createdAt: "2026-01-01T00:00:00Z",
+        }}
+        onClose={vi.fn()}
+        onUpdated={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain("stf_admin_001");
+    expect(html).toContain("(tùy chọn)");
+    expect(html).toContain("Đang đồng bộ dữ liệu mới nhất");
+    expect(html).toContain("disabled");
   });
 });
 

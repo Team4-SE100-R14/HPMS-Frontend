@@ -289,9 +289,7 @@ export default function AdminDashboardPage() {
               {ADMIN_GROUPS.map((group) => {
                 const GroupIcon = group.icon
                 const isActive = activeGroup.id === group.id
-                if (!user || user.role !== "admin") return null
-
-  return (
+                return (
                   <button
                     key={group.id}
                     type="button"
@@ -329,9 +327,7 @@ export default function AdminDashboardPage() {
           >
             {activeGroup.items.map((item) => {
               const isSelected = tab === item.id
-              if (!user || user.role !== "admin") return null
-
-  return (
+              return (
                 <button
                   key={item.id}
                   type="button"
@@ -358,9 +354,7 @@ export default function AdminDashboardPage() {
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {operationKpis.map((s) => {
               const KpiIcon = s.icon
-              if (!user || user.role !== "admin") return null
-
-  return (
+              return (
                 <ReportKpi
                   key={s.label}
                   compact
@@ -407,9 +401,7 @@ export default function AdminDashboardPage() {
               <tbody>
                 {paginatedClinics.map((c) => {
                   const pct = Math.round((c.current / c.capacity) * 100)
-                  if (!user || user.role !== "admin") return null
-
-  return (
+                  return (
                     <tr key={c.name} className={`group ${TR_HOVER}`}>
                       <td className={`${TD} font-medium text-text-primary`}>
                         {c.name}
@@ -500,9 +492,7 @@ export default function AdminDashboardPage() {
               <tbody>
                 {paginatedBeds.map((b) => {
                   const pct = Math.round((b.occupied / b.total) * 100)
-                  if (!user || user.role !== "admin") return null
-
-  return (
+                  return (
                     <tr key={b.ward} className={`group ${TR_HOVER}`}>
                       <td className={`${TD} font-medium text-text-primary`}>
                         {b.ward}

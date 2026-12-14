@@ -63,33 +63,48 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
     };
   }, []);
 
-  const lookupPatient = useCallback(async (patientCode: string) => {
-    const trimmed = patientCode.trim();
-    if (!trimmed) return;
+  const lookupPatient = useCallback(
+    async (
+      patientCode: string,
+      options?: { clearCurrent?: boolean },
+    ) => {
+      const trimmed = patientCode.trim();
+      if (!trimmed) return;
 
-    abortRef.current?.abort();
-    const controller = new AbortController();
-    abortRef.current = controller;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
 
-    setLoading(true);
-    setError("");
-    setActiveCode(trimmed);
-
-    try {
-      const result = await adminAccountService.getPatientAccount(trimmed, {
-        signal: controller.signal,
-      });
-      setPatient(result);
-    } catch (err) {
-      if (isAbortError(err)) return;
-      setPatient(null);
-      setError(getErrorMessage(err));
-    } finally {
-      if (!controller.signal.aborted) {
-        setLoading(false);
+      if (options?.clearCurrent !== false) {
+        setPatient(null);
+        setLockOpen(false);
+        setUnlockOpen(false);
+        setResetPwConfirmOpen(false);
+        setMfaResetTarget(null);
+        setTempPasswordModal(null);
       }
-    }
-  }, []);
+
+      setLoading(true);
+      setError("");
+      setActiveCode(trimmed);
+
+      try {
+        const result = await adminAccountService.getPatientAccount(trimmed, {
+          signal: controller.signal,
+        });
+        setPatient(result);
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setPatient(null);
+        setError(getErrorMessage(err));
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      }
+    },
+    [],
+  );
 
   const handleSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -104,6 +119,11 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
     setPatient(null);
     setError("");
     setNotice(null);
+    setLockOpen(false);
+    setUnlockOpen(false);
+    setResetPwConfirmOpen(false);
+    setMfaResetTarget(null);
+    setTempPasswordModal(null);
     setLoading(false);
   };
 
@@ -293,7 +313,7 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
                   <Button
                     type="button"
                     variant="secondary"
-                    disabled={!hasLoginAccount}
+                    disabled={!hasLoginAccount || loading}
                     onClick={() => setUnlockOpen(true)}
                   >
                     <LockOpen className="h-4 w-4" />
@@ -303,7 +323,7 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
                   <Button
                     type="button"
                     variant="destructive"
-                    disabled={!hasLoginAccount}
+                    disabled={!hasLoginAccount || loading}
                     onClick={() => setLockOpen(true)}
                   >
                     <Lock className="h-4 w-4" />
@@ -314,7 +334,7 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
                 <Button
                   type="button"
                   variant="secondary"
-                  disabled={!hasLoginAccount}
+                  disabled={!hasLoginAccount || loading}
                   onClick={() => setResetPwConfirmOpen(true)}
                 >
                   <RotateCcw className="h-4 w-4" />
@@ -324,7 +344,7 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
                 <Button
                   type="button"
                   variant="secondary"
-                  disabled={!hasLoginAccount}
+                  disabled={!hasLoginAccount || loading}
                   onClick={() =>
                     setMfaResetTarget({
                       type: "patient",
@@ -351,15 +371,14 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
           fullName={patient.fullName}
           onClose={() => setLockOpen(false)}
           onConfirm={async (reason) => {
-            await adminAccountService.lockPatientAccount(
-              patient.patientCode,
-              reason,
-            );
+            const targetCode = patient.patientCode;
+            const targetName = patient.fullName;
+            await adminAccountService.lockPatientAccount(targetCode, reason);
             setLockOpen(false);
             setNotice(
-              `Đã khóa tài khoản bệnh nhân ${patient.fullName} (${patient.patientCode}). Toàn bộ phiên đã bị thu hồi.`,
+              `Đã khóa tài khoản bệnh nhân ${targetName} (${targetCode}). Toàn bộ phiên đã bị thu hồi.`,
             );
-            await lookupPatient(patient.patientCode);
+            await lookupPatient(targetCode, { clearCurrent: false });
           }}
         />
       )}
@@ -371,12 +390,14 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
           confirmLabel="Xác nhận mở khóa"
           onClose={() => setUnlockOpen(false)}
           onConfirm={async () => {
-            await adminAccountService.unlockPatientAccount(patient.patientCode);
+            const targetCode = patient.patientCode;
+            const targetName = patient.fullName;
+            await adminAccountService.unlockPatientAccount(targetCode);
             setUnlockOpen(false);
             setNotice(
-              `Đã mở khóa tài khoản bệnh nhân ${patient.fullName} (${patient.patientCode}).`,
+              `Đã mở khóa tài khoản bệnh nhân ${targetName} (${targetCode}).`,
             );
-            await lookupPatient(patient.patientCode);
+            await lookupPatient(targetCode, { clearCurrent: false });
           }}
         />
       )}
@@ -390,38 +411,38 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
           confirmVariant="danger"
           onClose={() => setResetPwConfirmOpen(false)}
           onConfirm={async () => {
-            const response = await adminAccountService.resetPatientPassword(
-              patient.patientCode,
-            );
+            const targetCode = patient.patientCode;
+            const targetName = patient.fullName;
+            const response =
+              await adminAccountService.resetPatientPassword(targetCode);
             setResetPwConfirmOpen(false);
             setTempPasswordModal({
               patientCode: response.patientCode,
-              fullName: patient.fullName,
+              fullName: targetName,
               temporaryPassword: response.temporaryPassword,
             });
             setNotice(
-              `Đã cấp mật khẩu tạm thời mới cho bệnh nhân ${patient.fullName} (${patient.patientCode}).`,
+              `Đã cấp mật khẩu tạm thời mới cho bệnh nhân ${targetName} (${targetCode}).`,
             );
-            await lookupPatient(patient.patientCode);
+            await lookupPatient(targetCode, { clearCurrent: false });
           }}
         />
       )}
 
-      {mfaResetTarget && patient && (
+      {mfaResetTarget && (
         <AdminMfaResetModal
           actor={actor}
           target={mfaResetTarget}
           onClose={() => setMfaResetTarget(null)}
           onConfirm={async (reason) => {
-            await adminAccountService.resetPatientMfa(
-              patient.patientCode,
-              reason,
-            );
+            const targetCode = mfaResetTarget.code;
+            const targetName = mfaResetTarget.fullName;
+            await adminAccountService.resetPatientMfa(targetCode, reason);
             setMfaResetTarget(null);
             setNotice(
-              `Đã đặt lại xác thực 2 bước (MFA) cho bệnh nhân ${patient.fullName} (${patient.patientCode}). Bệnh nhân sẽ phải thiết lập lại MFA ở lần đăng nhập kế tiếp.`,
+              `Đã đặt lại xác thực 2 bước (MFA) cho bệnh nhân ${targetName} (${targetCode}). Bệnh nhân sẽ phải thiết lập lại MFA ở lần đăng nhập kế tiếp.`,
             );
-            await lookupPatient(patient.patientCode);
+            await lookupPatient(targetCode, { clearCurrent: false });
           }}
         />
       )}

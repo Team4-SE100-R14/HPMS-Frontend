@@ -326,5 +326,28 @@ describe("buildStaffUpdatePayload", () => {
       departmentCodes: ["DEP_OUTPATIENT"],
     });
   });
+
+  it("omits departmentCodes when editing an ADMIN profile with empty departments", () => {
+    const adminAccount: StaffAccountResponse = {
+      ...SAMPLE_STAFF,
+      staffId: "stf_admin_001",
+      role: "ADMIN",
+      departmentCodes: [],
+    };
+    const patch = buildStaffUpdatePayload(adminAccount, {
+      fullName: "Quản trị viên Hệ thống (mới)",
+      dateOfBirth: adminAccount.dateOfBirth,
+      gender: adminAccount.gender,
+      address: adminAccount.address,
+      phoneNumber: "",
+      citizenId: "",
+      clearCitizenId: false,
+      departmentCodes: [],
+    });
+
+    expect(patch).toEqual({
+      fullName: "Quản trị viên Hệ thống (mới)",
+    });
+  });
 });
 

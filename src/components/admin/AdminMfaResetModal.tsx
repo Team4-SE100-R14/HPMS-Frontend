@@ -71,6 +71,7 @@ export default function AdminMfaResetModal({
         titleId={titleId}
         title="Đặt lại xác thực đa yếu tố (Administrative MFA Reset)"
         onClose={onClose}
+        disabled={busy}
       />
       <form onSubmit={submit}>
         <div className="space-y-5 p-6">

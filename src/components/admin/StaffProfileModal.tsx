@@ -145,15 +145,21 @@ export function StaffProfileModal({
     if (!trimmedAddress || trimmedAddress.length > 255) {
       nextErrors.address = "Địa chỉ không được để trống và tối đa 255 ký tự.";
     }
-    if (departmentCodes.length === 0) {
+    if (
+      departmentCodes.length === 0 &&
+      (pendingPatch?.departmentCodes !== undefined ||
+        record.departmentCodes.length > 0)
+    ) {
       nextErrors.departmentCodes = "Phải chọn ít nhất một khoa/phòng.";
     }
     return nextErrors;
   };
 
+  const formLocked = busy || loadingDetail;
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (busy || !pendingPatch) return;
+    if (formLocked || !pendingPatch) return;
 
     const clientErrors = validateClient();
     if (Object.keys(clientErrors).length > 0) {
@@ -278,7 +284,7 @@ export function StaffProfileModal({
                 id="edit-staff-name"
                 data-initial-focus
                 required
-                disabled={busy}
+                disabled={formLocked}
                 value={fullName}
                 onChange={(e) => {
                   setFullName(e.target.value);
@@ -302,7 +308,7 @@ export function StaffProfileModal({
                 id="edit-staff-dob"
                 type="date"
                 required
-                disabled={busy}
+                disabled={formLocked}
                 value={dateOfBirth}
                 onChange={(e) => {
                   setDateOfBirth(e.target.value);
@@ -325,7 +331,7 @@ export function StaffProfileModal({
               <select
                 id="edit-staff-gender"
                 value={gender}
-                disabled={busy}
+                disabled={formLocked}
                 onChange={(e) => setGender(e.target.value as Gender)}
                 className={`${FILTER_CONTROL} text-xs`}
               >
@@ -341,7 +347,7 @@ export function StaffProfileModal({
               </FieldLabel>
               <TextInput
                 id="edit-staff-phone"
-                disabled={busy}
+                disabled={formLocked}
                 inputMode="numeric"
                 maxLength={10}
                 value={phoneNumber}
@@ -366,7 +372,7 @@ export function StaffProfileModal({
               </FieldLabel>
               <TextInput
                 id="edit-staff-cccd"
-                disabled={busy || clearCitizenId}
+                disabled={formLocked || clearCitizenId}
                 inputMode="numeric"
                 maxLength={12}
                 value={citizenId}
@@ -382,7 +388,7 @@ export function StaffProfileModal({
                 <label className="mt-1.5 flex cursor-pointer items-center gap-2 text-xs text-text-secondary">
                   <input
                     type="checkbox"
-                    disabled={busy}
+                    disabled={formLocked}
                     checked={clearCitizenId}
                     onChange={(e) => {
                       setClearCitizenId(e.target.checked);
@@ -410,7 +416,7 @@ export function StaffProfileModal({
               <TextInput
                 id="edit-staff-address"
                 required
-                disabled={busy}
+                disabled={formLocked}
                 maxLength={255}
                 value={address}
                 onChange={(e) => {
@@ -429,8 +435,11 @@ export function StaffProfileModal({
           </div>
 
           <div>
-            <FieldLabel required>
-              Khoa / Phòng được phân công (chọn ít nhất 1)
+            <FieldLabel required={record.departmentCodes.length > 0}>
+              Khoa / Phòng được phân công{" "}
+              {record.departmentCodes.length > 0
+                ? "(chọn ít nhất 1)"
+                : "(tùy chọn)"}
             </FieldLabel>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {HOSPITAL_DEPARTMENTS.map((dept) => {
@@ -446,7 +455,7 @@ export function StaffProfileModal({
                   >
                     <input
                       type="checkbox"
-                      disabled={busy}
+                      disabled={formLocked}
                       checked={checked}
                       onChange={() => {
                         toggleDepartment(dept.code);
@@ -508,7 +517,7 @@ export function StaffProfileModal({
             >
               Đóng
             </Button>
-            <Button type="submit" disabled={busy || !pendingPatch}>
+            <Button type="submit" disabled={formLocked || !pendingPatch}>
               {busy ? "Đang lưu…" : "Lưu thay đổi"}
             </Button>
           </div>

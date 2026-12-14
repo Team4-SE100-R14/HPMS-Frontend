@@ -67,10 +67,10 @@ export interface IdentityManagementProps {
 }
 
 interface StaffSummaryStats {
-  total: number;
-  active: number;
-  locked: number;
-  clinical: number;
+  total: number | null;
+  active: number | null;
+  locked: number | null;
+  clinical: number | null;
 }
 
 interface TempPasswordDialogState {
@@ -151,6 +151,7 @@ export default function IdentityManagement({
     const timer = globalThis.setTimeout(() => {
       setLoading(true);
       setListError("");
+      setPage(1);
       setDebouncedQuery(trimmed);
     }, 300);
     return () => globalThis.clearTimeout(timer);
@@ -173,43 +174,60 @@ export default function IdentityManagement({
     const controller = new AbortController();
 
     async function loadStats() {
-      try {
-        const [allRes, activeRes, lockedRes, doctorRes, nurseRes] =
-          await Promise.all([
-            adminAccountService.listStaffAccounts(
-              { page: 0, size: 1 },
-              { signal: controller.signal },
-            ),
-            adminAccountService.listStaffAccounts(
-              { status: "ACTIVE", page: 0, size: 1 },
-              { signal: controller.signal },
-            ),
-            adminAccountService.listStaffAccounts(
-              { status: "LOCKED", page: 0, size: 1 },
-              { signal: controller.signal },
-            ),
-            adminAccountService.listStaffAccounts(
-              { role: "DOCTOR", page: 0, size: 1 },
-              { signal: controller.signal },
-            ),
-            adminAccountService.listStaffAccounts(
-              { role: "NURSE", page: 0, size: 1 },
-              { signal: controller.signal },
-            ),
-          ]);
-        if (controller.signal.aborted) return;
-        setStats({
-          total: allRes.pagination.totalElements,
-          active: activeRes.pagination.totalElements,
-          locked: lockedRes.pagination.totalElements,
-          clinical:
-            doctorRes.pagination.totalElements +
-            nurseRes.pagination.totalElements,
-        });
-      } catch (err) {
-        if (isAbortError(err)) return;
+      const results = await Promise.allSettled([
+        adminAccountService.listStaffAccounts(
+          { page: 0, size: 1 },
+          { signal: controller.signal },
+        ),
+        adminAccountService.listStaffAccounts(
+          { status: "ACTIVE", page: 0, size: 1 },
+          { signal: controller.signal },
+        ),
+        adminAccountService.listStaffAccounts(
+          { status: "LOCKED", page: 0, size: 1 },
+          { signal: controller.signal },
+        ),
+        adminAccountService.listStaffAccounts(
+          { role: "DOCTOR", page: 0, size: 1 },
+          { signal: controller.signal },
+        ),
+        adminAccountService.listStaffAccounts(
+          { role: "NURSE", page: 0, size: 1 },
+          { signal: controller.signal },
+        ),
+      ]);
+      if (controller.signal.aborted) return;
+
+      const [allRes, activeRes, lockedRes, doctorRes, nurseRes] = results;
+      const total =
+        allRes.status === "fulfilled"
+          ? allRes.value.pagination.totalElements
+          : null;
+      const active =
+        activeRes.status === "fulfilled"
+          ? activeRes.value.pagination.totalElements
+          : null;
+      const locked =
+        lockedRes.status === "fulfilled"
+          ? lockedRes.value.pagination.totalElements
+          : null;
+      const clinical =
+        doctorRes.status === "fulfilled" && nurseRes.status === "fulfilled"
+          ? doctorRes.value.pagination.totalElements +
+            nurseRes.value.pagination.totalElements
+          : null;
+
+      if (
+        total === null &&
+        active === null &&
+        locked === null &&
+        clinical === null
+      ) {
         setStats(null);
+        return;
       }
+
+      setStats({ total, active, locked, clinical });
     }
 
     void loadStats();
@@ -221,6 +239,7 @@ export default function IdentityManagement({
     const controller = new AbortController();
 
     async function loadStaffAccounts() {
+      let redirected = false;
       try {
         const result = await adminAccountService.listStaffAccounts(
           {
@@ -234,6 +253,16 @@ export default function IdentityManagement({
           { signal: controller.signal },
         );
         if (controller.signal.aborted) return;
+        if (result.items.length === 0 && page > 1) {
+          const nextPage = Math.max(1, result.pagination.totalPages);
+          if (nextPage < page) {
+            redirected = true;
+            setLoading(true);
+            setListError("");
+            setPage(nextPage);
+            return;
+          }
+        }
         setAccountsList(result.items);
         setPagination(result.pagination);
         setListError("");
@@ -241,7 +270,7 @@ export default function IdentityManagement({
         if (isAbortError(err)) return;
         setListError(getErrorMessage(err));
       } finally {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && !redirected) {
           setLoading(false);
         }
       }
@@ -269,13 +298,6 @@ export default function IdentityManagement({
   const isSelfAccount = (account: StaffAccountResponse): boolean => {
     if (currentUser && currentUser.id === account.staffId) return true;
     if (currentMe?.username && currentMe.username === account.staffId) {
-      return true;
-    }
-    if (
-      currentMe?.fullName &&
-      account.role === "ADMIN" &&
-      currentMe.fullName === account.fullName
-    ) {
       return true;
     }
     return false;
@@ -375,7 +397,7 @@ export default function IdentityManagement({
               <ReportKpi
                 compact
                 label="Tổng nhân sự"
-                value={stats ? String(stats.total) : "—"}
+                value={stats?.total != null ? String(stats.total) : "—"}
                 tone="blue"
                 note="Hồ sơ nhân viên toàn viện"
                 icon={<Users className="h-4 w-4" />}
@@ -383,7 +405,7 @@ export default function IdentityManagement({
               <ReportKpi
                 compact
                 label="Bác sĩ & Điều dưỡng"
-                value={stats ? String(stats.clinical) : "—"}
+                value={stats?.clinical != null ? String(stats.clinical) : "—"}
                 tone="green"
                 note="Nhân sự khối lâm sàng"
                 icon={<Stethoscope className="h-4 w-4" />}
@@ -391,7 +413,7 @@ export default function IdentityManagement({
               <ReportKpi
                 compact
                 label="Đang hoạt động"
-                value={stats ? String(stats.active) : "—"}
+                value={stats?.active != null ? String(stats.active) : "—"}
                 tone="green"
                 note="Tài khoản đang kích hoạt"
                 icon={<ShieldCheck className="h-4 w-4" />}
@@ -399,14 +421,16 @@ export default function IdentityManagement({
               <ReportKpi
                 compact
                 label="Đang tạm khóa"
-                value={stats ? String(stats.locked) : "—"}
-                tone={stats && stats.locked > 0 ? "amber" : "blue"}
+                value={stats?.locked != null ? String(stats.locked) : "—"}
+                tone={
+                  stats?.locked != null && stats.locked > 0 ? "amber" : "blue"
+                }
                 note={
-                  stats
+                  stats?.locked != null
                     ? stats.locked > 0
                       ? "Tài khoản bị khóa đăng nhập"
                       : "Không có tài khoản bị khóa"
-                    : "Đang tải thống kê"
+                    : "Không tải được thống kê"
                 }
                 icon={<Lock className="h-4 w-4" />}
               />
@@ -419,10 +443,7 @@ export default function IdentityManagement({
                   <TextInput
                     type="text"
                     value={query}
-                    onChange={(e) => {
-                      setQuery(e.target.value);
-                      setPage(1);
-                    }}
+                    onChange={(e) => setQuery(e.target.value)}
                     placeholder="Tìm mã NV, họ tên, SĐT (10 số), CCCD (12 số)..."
                     className="h-10 py-2 pl-9 pr-3 text-xs"
                   />

@@ -53,6 +53,7 @@ export function StaffMfaPage() {
     const timer = globalThis.setTimeout(() => {
       setLoading(true);
       setError("");
+      setPage(1);
       setDebouncedQuery(trimmed);
     }, 300);
     return () => globalThis.clearTimeout(timer);
@@ -74,6 +75,7 @@ export function StaffMfaPage() {
     const controller = new AbortController();
 
     async function loadStaffMfaList() {
+      let redirected = false;
       try {
         const result = await adminAccountService.listStaffAccounts(
           {
@@ -84,6 +86,16 @@ export function StaffMfaPage() {
           { signal: controller.signal },
         );
         if (controller.signal.aborted) return;
+        if (result.items.length === 0 && page > 1) {
+          const nextPage = Math.max(1, result.pagination.totalPages);
+          if (nextPage < page) {
+            redirected = true;
+            setLoading(true);
+            setError("");
+            setPage(nextPage);
+            return;
+          }
+        }
         setStaffList(result.items);
         setPagination(result.pagination);
         setError("");
@@ -91,7 +103,7 @@ export function StaffMfaPage() {
         if (isAbortError(err)) return;
         setError(getErrorMessage(err));
       } finally {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && !redirected) {
           setLoading(false);
         }
       }
@@ -106,13 +118,6 @@ export function StaffMfaPage() {
   const isSelfAccount = (account: StaffAccountResponse): boolean => {
     if (user.id === account.staffId) return true;
     if (currentMe?.username && currentMe.username === account.staffId) {
-      return true;
-    }
-    if (
-      currentMe?.fullName &&
-      account.role === "ADMIN" &&
-      currentMe.fullName === account.fullName
-    ) {
       return true;
     }
     return false;
@@ -204,10 +209,7 @@ export function StaffMfaPage() {
             <input
               id="staff-mfa-query"
               value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setPage(1);
-              }}
+              onChange={(event) => setQuery(event.target.value)}
               placeholder="Nhập họ tên, mã nhân viên, SĐT (10 số) hoặc CCCD (12 số)"
               className="w-full rounded-lg border border-border-subtle bg-canvas px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary"
             />
