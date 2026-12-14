@@ -97,9 +97,13 @@ describe("apiError", () => {
     expect(isAbortError(new Error("Other"))).toBe(false);
   });
 
-  it("retains merged Account and Paraclinical error code mappings", () => {
+  it("retains merged Account, Paraclinical, Patient, and Encounter error code mappings", () => {
     expect(ERROR_CODE_MESSAGES.ACC_012).toBeTruthy();
     expect(ERROR_CODE_MESSAGES.CLS_001).toBeTruthy();
+    expect(ERROR_CODE_MESSAGES.PAT_002).toContain("CCCD");
+    expect(ERROR_CODE_MESSAGES.PAT_010).toBeTruthy();
+    expect(ERROR_CODE_MESSAGES.ENC_001).toBeTruthy();
+    expect(ERROR_CODE_MESSAGES.ENC_006).toContain("bác sĩ");
   });
 
   it("maps VitalSignErrorCode (VIT_001..VIT_011) and AlertErrorCode (ALT_001)", () => {

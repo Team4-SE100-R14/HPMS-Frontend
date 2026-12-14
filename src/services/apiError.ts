@@ -1,7 +1,7 @@
 import type { BaseResponse } from "@/types/common";
 
 /**
- * Fallback Vietnamese messages aligned with Backend `AuthErrorCode`, `AccountErrorCode`, `SystemErrorCode`, `ParaclinicalErrorCode`, `VitalSignErrorCode`, and `AlertErrorCode`.
+ * Fallback Vietnamese messages aligned with Backend `AuthErrorCode`, `AccountErrorCode`, `SystemErrorCode`, `ParaclinicalErrorCode`, `PatientErrorCode`, `EncounterErrorCode`, `VitalSignErrorCode`, and `AlertErrorCode`.
  */
 export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   // AuthErrorCode
@@ -80,6 +80,44 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
     "Khóa Idempotency-Key này đã được dùng cho một yêu cầu chỉ định khác.",
   CLS_023:
     "Phiếu chỉ định chưa có đủ kết quả nên chưa thể xác nhận đã xem kết quả.",
+
+  // PatientErrorCode
+  PAT_001: "Không tìm thấy hồ sơ bệnh nhân.",
+  PAT_002: "Số CCCD đã được sử dụng cho bệnh nhân khác.",
+  PAT_006: "Bạn không có quyền xem thông tin định danh đầy đủ của bệnh nhân này.",
+  PAT_007: "Bệnh nhân chưa có giá trị cho thông tin này.",
+  PAT_008:
+    "Không thể hiển thị thông tin lúc này. Vui lòng thử lại sau hoặc liên hệ Quản trị viên.",
+  PAT_009: "Số thẻ BHYT đã được sử dụng cho bệnh nhân khác.",
+  PAT_010:
+    "Chỉ tìm theo một trong các tiêu chí: số CCCD, số điện thoại, hoặc họ tên kèm ngày sinh.",
+  PAT_011:
+    "Hệ thống đang bận do nhiều lượt đăng ký cùng lúc. Vui lòng thử lại sau ít phút.",
+  PAT_013:
+    "Bạn không có quyền xem hồ sơ sức khỏe ngoài tài khoản đã đăng ký.",
+  PAT_014:
+    "Tài khoản chưa được liên kết với hồ sơ bệnh nhân. Vui lòng liên hệ bệnh viện.",
+  PAT_015:
+    "Không tìm thấy lượt khám đã hoàn tất này trong hồ sơ của bạn.",
+  PAT_016:
+    "Không tìm thấy kết quả cận lâm sàng này trong hồ sơ của bạn.",
+
+  // EncounterErrorCode
+  ENC_001:
+    "Bệnh nhân đã có một lượt khám đang chờ hoặc đang thực hiện. Vui lòng hoàn tất lượt khám đó trước.",
+  ENC_002:
+    "Bệnh nhân chưa có hồ sơ sức khỏe nên chưa thể tiếp nhận. Vui lòng liên hệ Quản trị viên.",
+  ENC_003:
+    "Khoa tiếp nhận hiện không khả dụng. Vui lòng liên hệ Quản trị viên.",
+  ENC_004:
+    "Hệ thống đang bận do nhiều lượt tiếp nhận cùng lúc. Vui lòng thử lại sau ít phút.",
+  ENC_005: "Bạn không có quyền xem hàng đợi của khoa này.",
+  ENC_006: "Bệnh nhân này đã được bác sĩ khác tiếp nhận.",
+  ENC_007: "Lượt khám này không còn ở trạng thái chờ khám.",
+  ENC_008:
+    "Bạn đang khám một bệnh nhân khác. Vui lòng hoàn tất lượt khám đó trước khi gọi bệnh nhân mới.",
+  ENC_009:
+    "Tài khoản chưa có hồ sơ nhân viên y tế nên chưa thể khám bệnh. Vui lòng liên hệ Quản trị viên.",
 
   // VitalSignErrorCode & AlertErrorCode
   VIT_001: "Không tìm thấy phiếu sinh hiệu.",

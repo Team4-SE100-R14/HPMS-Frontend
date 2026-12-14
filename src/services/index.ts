@@ -10,9 +10,28 @@ export {
 } from "./apiError";
 export { authService, clearMfaSetupCache } from "./authService";
 export {
+  DEPARTMENT_EMERGENCY_CODE,
+  DEPARTMENT_OUTPATIENT_CODE,
+  ENCOUNTER_CALL_EVENT,
+  ENCOUNTER_QUEUED_EVENT,
+  encounterService,
+  formatDepartmentLabel,
+  formatWaitSince,
+  isEmergencyQueueItem,
+  removeQueueItem,
+  sortWaitingQueue,
+  upsertQueueItem,
+  validateCreateEncounterInput,
+  type SubscribeQueueEventsOptions,
+  type WaitingQueuePageResult,
+  type WaitingQueueQueryParams,
+} from "./encounterService";
+export {
+  buildQuantitativeMetricsResult,
   inferParaclinicalContentType,
   PARACLINICAL_ORDER_COMPLETED_EVENT,
   paraclinicalService,
+  type QuantitativeMetricsBuildResult,
   type UploadAttachmentOptions,
   type UploadProgress,
   type WorklistPageResult,
@@ -43,6 +62,15 @@ export {
   type VitalsHistoryPageResult,
   type VitalsHistoryQuery,
 } from "./monitoringService";
+export {
+  formatPatientGender,
+  patientIntakeService,
+  validatePatientRegistration,
+  validatePatientSearch,
+  type PatientRegistrationFormInput,
+  type PatientSearchInput,
+  type PatientSearchMode,
+} from "./patientIntakeService";
 export { httpClient, type HttpRequestOptions, type QueryParamValue } from "./httpClient";
 export {
   connectSse,
