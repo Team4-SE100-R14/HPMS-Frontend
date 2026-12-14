@@ -112,6 +112,27 @@ export {
   type ProgressNotesQuery,
   type WaitingQueueQuery,
 } from "./inpatientCareService";
+  applyPortalTabFetchError,
+  applyPortalTabFetchSuccess,
+  applyPortalTabPageChange,
+  applyPortalTabRefresh,
+  createInitialPortalTabSlice,
+  DEFAULT_PORTAL_PAGE_SIZE,
+  formatParaclinicalServiceType,
+  formatPortalDate,
+  formatPortalDateTime,
+  formatPortalFileSize,
+  formatPortalGender,
+  formatPortalStatus,
+  getAllergySeverityMeta,
+  getUnmaskableProfileAttributes,
+  isSafePortalDownloadUrl,
+  patientPortalService,
+  PORTAL_UNMASK_ATTRIBUTES,
+  type PortalPageQuery,
+  type PortalPageResult,
+  type PortalTabSlice,
+} from "./patientPortalService";
 export { httpClient, type HttpRequestOptions, type QueryParamValue } from "./httpClient";
 export {
   connectSse,
