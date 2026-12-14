@@ -231,6 +231,7 @@ export default function NurseDashboardPage({
               user={effectiveUser}
               activeTab={inpatientTab}
               onTabChange={setInpatientTab}
+              onRevealWorkspace={() => setWorkspace("inpatient")}
               resetDetailNonce={detailResetNonce}
               soundEnabled={soundEnabled}
               onStatusChange={updateWardStatus}

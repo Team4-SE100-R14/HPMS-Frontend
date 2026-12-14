@@ -1,4 +1,5 @@
-import { useState, type FormEvent, type ReactNode } from "react"
+import { useEffect, useState, type FormEvent, type ReactNode } from "react"
+import { createPortal } from "react-dom"
 import Button from "@/components/ui/Button"
 import {
   Activity,
@@ -24,6 +25,7 @@ import {
   MAX_VOID_REASON_LENGTH,
   MIN_VOID_REASON_LENGTH,
   parseVitalFormAndValidate,
+  resolveEffectiveMeasuredAtLocal,
   toDateTimeLocalValue,
   validateVoidReason,
   VITAL_PARAMETER_META,
@@ -148,6 +150,7 @@ function VitalEntryFormInner({
   const [measuredAtLocal, setMeasuredAtLocal] = useState(() =>
     toDateTimeLocalValue(),
   )
+  const [measuredAtTouched, setMeasuredAtTouched] = useState(false)
   const [consciousnessLevel, setConsciousnessLevel] = useState<
     ConsciousnessLevel | ""
   >("")
@@ -169,9 +172,30 @@ function VitalEntryFormInner({
     (param) => values[param].trim() === "",
   )
 
+  useEffect(() => {
+    if (measuredAtTouched) return
+    const syncClock = () => {
+      setMeasuredAtLocal(toDateTimeLocalValue())
+    }
+    const timer = window.setInterval(syncClock, 15_000)
+    const onVisibilityOrFocus = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        syncClock()
+      }
+    }
+    window.addEventListener("focus", onVisibilityOrFocus)
+    document.addEventListener("visibilitychange", onVisibilityOrFocus)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener("focus", onVisibilityOrFocus)
+      document.removeEventListener("visibilitychange", onVisibilityOrFocus)
+    }
+  }, [measuredAtTouched])
+
   const handleReset = () => {
     setValues(EMPTY_STRING_VALUES)
     setMeasuredAtLocal(toDateTimeLocalValue())
+    setMeasuredAtTouched(false)
     setConsciousnessLevel("")
     setSupplementalOxygen(false)
     setFieldErrors({})
@@ -183,10 +207,18 @@ function VitalEntryFormInner({
     event.preventDefault()
     if (!canRecord || submitting) return
 
+    const effectiveMeasuredAtLocal = resolveEffectiveMeasuredAtLocal(
+      measuredAtLocal,
+      measuredAtTouched,
+    )
+    if (!measuredAtTouched) {
+      setMeasuredAtLocal(effectiveMeasuredAtLocal)
+    }
+
     const validation = parseVitalFormAndValidate(
       {
         inpatientId: patient.inpatientId,
-        measuredAtLocal,
+        measuredAtLocal: effectiveMeasuredAtLocal,
         values,
         consciousnessLevel,
         supplementalOxygen,
@@ -292,16 +324,24 @@ function VitalEntryFormInner({
             <fieldset disabled={submitting} className="space-y-4 disabled:opacity-70">
               <div>
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                  <label
-                    className="text-sm font-semibold text-text-secondary"
-                    htmlFor="monitoring-measured-at"
-                  >
-                    Thời điểm đo <span className="text-red-600">*</span>
-                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label
+                      className="text-sm font-semibold text-text-secondary"
+                      htmlFor="monitoring-measured-at"
+                    >
+                      Thời điểm đo <span className="text-red-600">*</span>
+                    </label>
+                    <span className="rounded-full bg-subsurface px-2 py-0.5 text-[11px] font-medium text-text-muted">
+                      {measuredAtTouched
+                        ? "Giờ nhập thủ công"
+                        : "Tự cập nhật giờ hiện tại"}
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
                       setMeasuredAtLocal(toDateTimeLocalValue())
+                      setMeasuredAtTouched(false)
                       setTimeError(null)
                     }}
                     className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border-subtle bg-subsurface px-2.5 py-1 text-xs font-semibold text-brand-deep transition-colors hover:bg-brand-surface"
@@ -317,6 +357,7 @@ function VitalEntryFormInner({
                   value={measuredAtLocal}
                   onChange={(event) => {
                     setMeasuredAtLocal(event.target.value)
+                    setMeasuredAtTouched(true)
                     setTimeError(null)
                   }}
                   className={timeError ? "border-red-400 bg-red-50" : ""}
@@ -1239,9 +1280,9 @@ export function VitalBanners({
 }) {
   if (banners.length === 0) return null
 
-  return (
+  const bannerNode = (
     <div
-      className="fixed right-5 top-20 z-50 flex w-96 max-w-[calc(100vw-2.5rem)] flex-col gap-2"
+      className="fixed right-5 top-20 z-[var(--z-sse-alert)] flex w-96 max-w-[calc(100vw-2.5rem)] flex-col gap-2"
       aria-live="assertive"
     >
       {banners.map((alert) => {
@@ -1318,4 +1359,8 @@ export function VitalBanners({
       })}
     </div>
   )
+
+  return typeof document !== "undefined"
+    ? createPortal(bannerNode, document.body)
+    : bannerNode
 }

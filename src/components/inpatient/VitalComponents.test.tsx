@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { resolveSelectedInpatient } from "@/hooks/useWardMonitoring";
 import type {
   AdmittedPatientResponse,
   InpatientVitalsContextResponse,
@@ -119,6 +120,19 @@ describe("FE #34 Vital Signs & Alerts UI", () => {
     for (const forbidden of FORBIDDEN_DEMO_STRINGS) {
       expect(chartHtml).not.toContain(forbidden);
     }
+
+    const errorChartHtml = renderToStaticMarkup(
+      <VitalChart
+        records={[SAMPLE_VITALS_ACTIVE]}
+        error="Không thể tải dữ liệu sinh hiệu của bệnh nhân."
+        onRetry={() => {}}
+      />,
+    );
+    expect(errorChartHtml).toContain(
+      "Không thể tải dữ liệu sinh hiệu của bệnh nhân.",
+    );
+    expect(errorChartHtml).toContain("Thử tải lại");
+    expect(errorChartHtml).not.toContain("<circle");
   });
 
   it("renders VitalEntrySection with BE limits, AVPU, O2 support, and no fake note field", () => {
@@ -134,6 +148,7 @@ describe("FE #34 Vital Signs & Alerts UI", () => {
     );
 
     expect(html).toContain("Nhập phiếu sinh hiệu");
+    expect(html).toContain("Tự cập nhật giờ hiện tại");
     expect(html).toContain("Lấy giờ hiện tại");
     expect(html).toContain("Tri giác (AVPU)");
     expect(html).toContain("Đang thở oxy hỗ trợ");
@@ -209,6 +224,32 @@ describe("FE #34 Vital Signs & Alerts UI", () => {
     expect(bannerHtml).toContain("NGUY HIỂM · ĐỎ");
     expect(bannerHtml).toContain("Nguyễn Văn An (BN-26-9001)");
     expect(bannerHtml).toContain("Phiếu sinh hiệu nguồn đã được hủy");
+    expect(bannerHtml).toContain("z-[var(--z-sse-alert)]");
+  });
+
+  it("synthesizes selected patient from context when a newly admitted patient fires a RED alert before list refresh", () => {
+    const newlyAdmittedContext: InpatientVitalsContextResponse = {
+      inpatientId: "inp_new_999",
+      patientCode: "BN-26-9999",
+      patientFullName: "Trần Thị Mới Nhập",
+      departmentCode: "DEP_EMERGENCY",
+      roomNumber: "101",
+      bedId: "Bed-101A",
+      admittedAt: "2026-12-12T10:00:00Z",
+      limits: [],
+      latestVitals: null,
+    };
+
+    const resolved = resolveSelectedInpatient(
+      [SAMPLE_PATIENT],
+      "inp_new_999",
+      newlyAdmittedContext,
+    );
+    expect(resolved).toMatchObject({
+      inpatientId: "inp_new_999",
+      patientCode: "BN-26-9999",
+      patientFullName: "Trần Thị Mới Nhập",
+    });
   });
 
   it("renders UnifiedInpatientWorkspace without any demo simulation panel or seed alerts", () => {

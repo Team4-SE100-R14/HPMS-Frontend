@@ -328,6 +328,7 @@ export default function PhysicianDashboardPage() {
               user={user}
               activeTab={inpatientTab}
               onTabChange={setInpatientTab}
+              onRevealWorkspace={() => openWorkspace("inpatient", "vitals")}
               soundEnabled={soundEnabled}
               onStatusChange={updateWardStatus}
             />

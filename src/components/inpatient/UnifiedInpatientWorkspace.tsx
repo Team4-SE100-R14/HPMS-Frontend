@@ -70,6 +70,7 @@ export interface UnifiedInpatientWorkspaceProps {
   initialTab?: UnifiedWorkspaceTab
   activeTab?: UnifiedWorkspaceTab
   onTabChange?: (tab: UnifiedWorkspaceTab) => void
+  onRevealWorkspace?: () => void
   resetDetailNonce?: number
   soundEnabled?: boolean
   onStatusChange?: (status: WardWorkspaceStatus) => void
@@ -110,6 +111,7 @@ export default function UnifiedInpatientWorkspace({
   initialTab = "vitals",
   activeTab: controlledTab,
   onTabChange,
+  onRevealWorkspace,
   resetDetailNonce = 0,
   soundEnabled = true,
   onStatusChange,
@@ -265,11 +267,14 @@ export default function UnifiedInpatientWorkspace({
   const openPatientVitals = useCallback(
     (inpatientId: string) => {
       setDetailRecordId(null)
+      setWardFilter("")
+      setSearch("")
       monitoring.selectInpatient(inpatientId)
+      onRevealWorkspace?.()
       if (onTabChange) onTabChange("vitals")
       else setLocalTab("vitals")
     },
-    [monitoring, onTabChange],
+    [monitoring, onRevealWorkspace, onTabChange],
   )
 
   // Bed board handlers preserved for FE #36
@@ -377,12 +382,22 @@ export default function UnifiedInpatientWorkspace({
     : undefined
 
   const activeInpatient = monitoring.selectedInpatient
-  const latestVitals = monitoring.context?.latestVitals ?? null
   const activeContextForSelected =
     activeInpatient &&
     monitoring.context?.inpatientId === activeInpatient.inpatientId
       ? monitoring.context
       : null
+  const latestVitals = activeContextForSelected?.latestVitals ?? null
+  const activeChartRecords = activeInpatient
+    ? monitoring.chartRecords.filter(
+        (item) => item.inpatientId === activeInpatient.inpatientId,
+      )
+    : []
+  const activeHistoryItems = activeInpatient
+    ? monitoring.historyItems.filter(
+        (item) => item.inpatientId === activeInpatient.inpatientId,
+      )
+    : []
 
   return (
     <main className="mx-auto max-w-[1600px] p-4 md:p-6 lg:p-8">
@@ -433,9 +448,22 @@ export default function UnifiedInpatientWorkspace({
                   records={
                     matchedDetailInpatient.inpatientId ===
                     monitoring.selectedInpatientId
-                      ? monitoring.chartRecords
+                      ? activeChartRecords
                       : []
                   }
+                  loading={
+                    matchedDetailInpatient.inpatientId ===
+                    monitoring.selectedInpatientId
+                      ? monitoring.historyLoading
+                      : false
+                  }
+                  error={
+                    matchedDetailInpatient.inpatientId ===
+                    monitoring.selectedInpatientId
+                      ? monitoring.historyError
+                      : null
+                  }
+                  onRetry={() => void monitoring.refreshAll()}
                 />
               </div>
             ) : (
@@ -769,9 +797,16 @@ export default function UnifiedInpatientWorkspace({
               {/* Right Workspace: Selected Inpatient Vitals */}
               <div className="space-y-5">
                 {!activeInpatient ? (
-                  <section className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-                    Hãy chọn một bệnh nhân đang điều trị ở danh sách bên trái để xem bối cảnh ngưỡng sinh lý, biểu đồ xu hướng và nhập phiếu sinh hiệu.
-                  </section>
+                  monitoring.selectedInpatientId &&
+                  (monitoring.inpatientsLoading || monitoring.contextLoading) ? (
+                    <section className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+                      Đang tải hồ sơ sinh hiệu của bệnh nhân...
+                    </section>
+                  ) : (
+                    <section className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+                      Hãy chọn một bệnh nhân đang điều trị ở danh sách bên trái để xem bối cảnh ngưỡng sinh lý, biểu đồ xu hướng và nhập phiếu sinh hiệu.
+                    </section>
+                  )
                 ) : (
                   <>
                     {/* Patient Context & Latest Vitals Summary */}
@@ -794,19 +829,21 @@ export default function UnifiedInpatientWorkspace({
                           </p>
                         </div>
 
-                        {latestVitals && (
-                          <div className="text-left sm:text-right">
-                            <span className="text-xs font-semibold text-slate-500">
-                              Phiếu hợp lệ gần nhất:{" "}
-                              <strong className="font-mono text-cyan-800">
-                                {latestVitals.vitalsCode}
-                              </strong>
-                            </span>
-                            <p className="text-xs text-slate-500">
-                              Đo lúc {formatMonitoringDateTime(latestVitals.measuredAt)}
-                            </p>
-                          </div>
-                        )}
+                        {!monitoring.contextLoading &&
+                          !monitoring.contextError &&
+                          latestVitals && (
+                            <div className="text-left sm:text-right">
+                              <span className="text-xs font-semibold text-slate-500">
+                                Phiếu hợp lệ gần nhất:{" "}
+                                <strong className="font-mono text-cyan-800">
+                                  {latestVitals.vitalsCode}
+                                </strong>
+                              </span>
+                              <p className="text-xs text-slate-500">
+                                Đo lúc {formatMonitoringDateTime(latestVitals.measuredAt)}
+                              </p>
+                            </div>
+                          )}
                       </div>
 
                       {monitoring.contextError ? (
@@ -882,12 +919,14 @@ export default function UnifiedInpatientWorkspace({
                     />
 
                     <VitalChart
-                      records={monitoring.chartRecords}
+                      records={activeChartRecords}
                       loading={monitoring.historyLoading}
+                      error={monitoring.historyError}
+                      onRetry={() => void monitoring.refreshAll()}
                     />
 
                     <VitalHistoryCard
-                      items={monitoring.historyItems}
+                      items={activeHistoryItems}
                       meta={monitoring.historyMeta}
                       loading={monitoring.historyLoading}
                       error={monitoring.historyError}

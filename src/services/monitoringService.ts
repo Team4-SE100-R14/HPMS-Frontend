@@ -419,6 +419,21 @@ export function toDateTimeLocalValue(date?: Date): string {
   );
 }
 
+/**
+ * Resolve the effective `measuredAtLocal` string on submit: if the user did not manually edit
+ * the time field, refresh to current wall-clock time so stale open tabs do not submit backfill timestamps.
+ */
+export function resolveEffectiveMeasuredAtLocal(
+  measuredAtLocal: string,
+  touched: boolean,
+  now?: Date,
+): string {
+  if (touched) {
+    return measuredAtLocal;
+  }
+  return toDateTimeLocalValue(now);
+}
+
 export function fromDateTimeLocalToIso(value: string): string | null {
   const trimmed = value.trim();
   if (!trimmed) return null;

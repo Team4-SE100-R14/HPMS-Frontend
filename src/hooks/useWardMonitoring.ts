@@ -74,6 +74,30 @@ function playAlertTone(): void {
   }
 }
 
+export function resolveSelectedInpatient(
+  inpatients: readonly AdmittedPatientResponse[],
+  selectedInpatientId: string | null,
+  context: InpatientVitalsContextResponse | null,
+): AdmittedPatientResponse | null {
+  if (!selectedInpatientId) return null;
+  const matched = inpatients.find(
+    (item) => item.inpatientId === selectedInpatientId,
+  );
+  if (matched) return matched;
+  if (context && context.inpatientId === selectedInpatientId) {
+    return {
+      inpatientId: context.inpatientId,
+      patientCode: context.patientCode,
+      patientFullName: context.patientFullName,
+      departmentCode: context.departmentCode,
+      roomNumber: context.roomNumber,
+      bedId: context.bedId,
+      admittedAt: context.admittedAt,
+    };
+  }
+  return null;
+}
+
 export function useWardMonitoring({
   enabled,
   soundEnabled,
@@ -120,7 +144,10 @@ export function useWardMonitoring({
   const [resyncing, setResyncing] = useState(false);
   const [bellShake, setBellShake] = useState(false);
 
+  const inpatientsRef = useRef<AdmittedPatientResponse[]>(inpatients);
+  const inpatientsRefreshInFlightRef = useRef<Promise<void> | null>(null);
   const selectedInpatientIdRef = useRef<string | null>(selectedInpatientId);
+  const contextRef = useRef<InpatientVitalsContextResponse | null>(context);
   const includeVoidedRef = useRef(includeVoided);
   const historyPageRef = useRef(historyPage);
   const soundEnabledRef = useRef(soundEnabled);
@@ -129,11 +156,19 @@ export function useWardMonitoring({
   const subscriptionRef = useRef<SseSubscription | null>(null);
   const bellTimerRef = useRef<number | null>(null);
   const patientRequestControllerRef = useRef<AbortController | null>(null);
-  const skipNextPatientEffectRef = useRef(false);
+  const skipNextPatientEffectKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    inpatientsRef.current = inpatients;
+  }, [inpatients]);
 
   useEffect(() => {
     selectedInpatientIdRef.current = selectedInpatientId;
   }, [selectedInpatientId]);
+
+  useEffect(() => {
+    contextRef.current = context;
+  }, [context]);
 
   useEffect(() => {
     includeVoidedRef.current = includeVoided;
@@ -178,6 +213,9 @@ export function useWardMonitoring({
       inpatientId: string,
       opts?: { includeVoided?: boolean; page?: number; silent?: boolean },
     ) => {
+      if (selectedInpatientIdRef.current !== inpatientId) {
+        return;
+      }
       patientRequestControllerRef.current?.abort();
       const controller = new AbortController();
       patientRequestControllerRef.current = controller;
@@ -211,7 +249,12 @@ export function useWardMonitoring({
             : Promise.resolve(null),
         ]);
 
-        if (controller.signal.aborted) return;
+        if (
+          controller.signal.aborted ||
+          selectedInpatientIdRef.current !== inpatientId
+        ) {
+          return;
+        }
 
         setContext(ctx);
         setHistoryItems(historyResult.items);
@@ -235,10 +278,26 @@ export function useWardMonitoring({
           return next;
         });
       } catch (err) {
-        if (controller.signal.aborted || isAbortError(err)) return;
+        if (
+          controller.signal.aborted ||
+          isAbortError(err) ||
+          selectedInpatientIdRef.current !== inpatientId
+        ) {
+          return;
+        }
         const message = getErrorMessage(
           err,
           "Không thể tải dữ liệu sinh hiệu của bệnh nhân.",
+        );
+        setContext((prev) =>
+          silent && prev?.inpatientId === inpatientId ? prev : null,
+        );
+        setHistoryItems((prev) =>
+          silent && prev[0]?.inpatientId === inpatientId ? prev : [],
+        );
+        setHistoryMeta((prev) => (silent ? prev : null));
+        setChartRecords((prev) =>
+          silent && prev[0]?.inpatientId === inpatientId ? prev : [],
         );
         setContextError(message);
         setHistoryError(message);
@@ -271,6 +330,87 @@ export function useWardMonitoring({
     [],
   );
 
+  const applyInpatientsList = useCallback(
+    (list: AdmittedPatientResponse[]) => {
+      inpatientsRef.current = list;
+      setInpatients(list);
+      setInpatientsLoading(false);
+
+      const currentSelected = selectedInpatientIdRef.current;
+      const stillExists =
+        currentSelected !== null &&
+        list.some((item) => item.inpatientId === currentSelected);
+
+      if (!currentSelected) {
+        const nextSelected = list[0]?.inpatientId ?? null;
+        if (nextSelected) {
+          selectedInpatientIdRef.current = nextSelected;
+          setSelectedInpatientId(nextSelected);
+        }
+        return;
+      }
+
+      if (!stillExists) {
+        // If the selected patient is already hydrated or actively loading via context (e.g. from an alert click while list catches up), keep them; otherwise fall back safely.
+        if (
+          contextRef.current?.inpatientId === currentSelected ||
+          patientRequestControllerRef.current !== null
+        ) {
+          return;
+        }
+        if (list.length === 0) {
+          selectedInpatientIdRef.current = null;
+          setSelectedInpatientId(null);
+          setContext(null);
+          setContextError(null);
+          setHistoryItems([]);
+          setHistoryMeta(null);
+          setHistoryError(null);
+          setChartRecords([]);
+        }
+      }
+    },
+    [],
+  );
+
+  const loadInpatients = useCallback(
+    async (signal?: AbortSignal, silent = false) => {
+      if (inpatientsRefreshInFlightRef.current && silent) {
+        return inpatientsRefreshInFlightRef.current;
+      }
+
+      const task = (async () => {
+        if (!silent) {
+          setInpatientsLoading(true);
+        }
+        setInpatientsError(null);
+        try {
+          const list = await monitoringService.listAdmittedPatients(signal);
+          if (signal?.aborted) return;
+          applyInpatientsList(list);
+        } catch (err) {
+          if (signal?.aborted || isAbortError(err)) return;
+          setInpatientsError(
+            getErrorMessage(
+              err,
+              "Không thể tải danh sách bệnh nhân nội trú.",
+            ),
+          );
+          setInpatientsLoading(false);
+        }
+      })();
+
+      if (silent) {
+        inpatientsRefreshInFlightRef.current = task.finally(() => {
+          inpatientsRefreshInFlightRef.current = null;
+        });
+        return inpatientsRefreshInFlightRef.current;
+      }
+      return task;
+    },
+    [applyInpatientsList],
+  );
+
   const loadInpatientsAndAlerts = useCallback(
     async (signal?: AbortSignal) => {
       setInpatientsLoading(true);
@@ -286,25 +426,7 @@ export function useWardMonitoring({
       if (signal?.aborted) return;
 
       if (inpatientsRes.status === "fulfilled") {
-        const list = inpatientsRes.value;
-        setInpatients(list);
-        setInpatientsLoading(false);
-        const currentSelected = selectedInpatientIdRef.current;
-        const stillExists =
-          currentSelected !== null &&
-          list.some((item) => item.inpatientId === currentSelected);
-        if (!stillExists) {
-          const nextSelected = list[0]?.inpatientId ?? null;
-          setSelectedInpatientId(nextSelected);
-          if (!nextSelected) {
-            setContext(null);
-            setContextError(null);
-            setHistoryItems([]);
-            setHistoryMeta(null);
-            setHistoryError(null);
-            setChartRecords([]);
-          }
-        }
+        applyInpatientsList(inpatientsRes.value);
       } else if (!isAbortError(inpatientsRes.reason)) {
         setInpatientsError(
           getErrorMessage(
@@ -328,7 +450,7 @@ export function useWardMonitoring({
         setAlertsLoading(false);
       }
     },
-    [],
+    [applyInpatientsList],
   );
 
   useEffect(() => {
@@ -347,10 +469,12 @@ export function useWardMonitoring({
 
   useEffect(() => {
     if (!enabled || !selectedInpatientId) return;
-    if (skipNextPatientEffectRef.current) {
-      skipNextPatientEffectRef.current = false;
+    const effectKey = `${selectedInpatientId}:${historyPage}`;
+    if (skipNextPatientEffectKeyRef.current === effectKey) {
+      skipNextPatientEffectKeyRef.current = null;
       return;
     }
+    skipNextPatientEffectKeyRef.current = null;
     const targetId = selectedInpatientId;
     let active = true;
     void Promise.resolve().then(() => {
@@ -383,6 +507,13 @@ export function useWardMonitoring({
           setDismissedBannerIds((prev) =>
             prev.filter((id) => id !== incoming.alertId),
           );
+          if (
+            !inpatientsRef.current.some(
+              (item) => item.inpatientId === incoming.inpatientId,
+            )
+          ) {
+            void loadInpatients(undefined, true);
+          }
           if (incoming.severity === "RED" || event.payload.raisesPriority) {
             pulseBell();
           }
@@ -443,10 +574,16 @@ export function useWardMonitoring({
           break;
         }
 
+        case "BED_UPDATED": {
+          void loadInpatients(undefined, true);
+          break;
+        }
+
         case "RESYNC": {
           setResyncing(true);
           const activeId = selectedInpatientIdRef.current;
           void Promise.all([
+            loadInpatients(undefined, true),
             loadUnacknowledgedAlerts(undefined, true),
             activeId ? loadPatientData(activeId, { silent: true }) : Promise.resolve(),
           ]).finally(() => {
@@ -458,12 +595,9 @@ export function useWardMonitoring({
           });
           break;
         }
-
-        case "BED_UPDATED":
-          break;
       }
     },
-    [loadPatientData, loadUnacknowledgedAlerts, pulseBell],
+    [loadInpatients, loadPatientData, loadUnacknowledgedAlerts, pulseBell],
   );
 
   useEffect(() => {
@@ -487,6 +621,7 @@ export function useWardMonitoring({
           setResyncing(true);
           const activeId = selectedInpatientIdRef.current;
           void Promise.all([
+            loadInpatients(undefined, true),
             loadUnacknowledgedAlerts(undefined, true),
             activeId ? loadPatientData(activeId, { silent: true }) : Promise.resolve(),
           ]).finally(() => {
@@ -510,21 +645,50 @@ export function useWardMonitoring({
       subscription.close();
       subscriptionRef.current = null;
     };
-  }, [enabled, handleStreamEvent, loadPatientData, loadUnacknowledgedAlerts]);
+  }, [enabled, handleStreamEvent, loadInpatients, loadPatientData, loadUnacknowledgedAlerts]);
 
-  const selectInpatient = useCallback((inpatientId: string) => {
-    setSelectedInpatientId(inpatientId);
-    setHistoryPageState(0);
-    setSuppressedNotice(null);
-  }, []);
+  const selectInpatient = useCallback(
+    (inpatientId: string) => {
+      const missingFromList = !inpatientsRef.current.some(
+        (item) => item.inpatientId === inpatientId,
+      );
+      if (missingFromList) {
+        void loadInpatients(undefined, true);
+      }
+
+      if (inpatientId === selectedInpatientIdRef.current) {
+        return;
+      }
+
+      patientRequestControllerRef.current?.abort();
+      selectedInpatientIdRef.current = inpatientId;
+      historyPageRef.current = 0;
+      skipNextPatientEffectKeyRef.current = null;
+      setSelectedInpatientId(inpatientId);
+      setContext(null);
+      setContextError(null);
+      setHistoryItems([]);
+      setHistoryMeta(null);
+      setHistoryError(null);
+      setChartRecords([]);
+      setContextLoading(true);
+      setHistoryLoading(true);
+      setHistoryPageState(0);
+      setSuppressedNotice(null);
+    },
+    [loadInpatients],
+  );
 
   const setIncludeVoided = useCallback((next: boolean) => {
+    historyPageRef.current = 0;
     setIncludeVoidedState(next);
     setHistoryPageState(0);
   }, []);
 
   const setHistoryPage = useCallback((page: number) => {
-    setHistoryPageState(Math.max(0, page));
+    const nextPage = Math.max(0, page);
+    historyPageRef.current = nextPage;
+    setHistoryPageState(nextPage);
   }, []);
 
   const submitVitals = useCallback(
@@ -537,14 +701,17 @@ export function useWardMonitoring({
           ...prev,
           [saved.inpatientId]: vitalSignsToSnapshot(saved),
         }));
-        if (historyPageRef.current !== 0) {
-          skipNextPatientEffectRef.current = true;
-          setHistoryPageState(0);
+        if (selectedInpatientIdRef.current === saved.inpatientId) {
+          if (historyPageRef.current !== 0) {
+            historyPageRef.current = 0;
+            skipNextPatientEffectKeyRef.current = `${saved.inpatientId}:0`;
+            setHistoryPageState(0);
+          }
+          await loadPatientData(saved.inpatientId, {
+            includeVoided: includeVoidedRef.current,
+            page: 0,
+          });
         }
-        await loadPatientData(saved.inpatientId, {
-          includeVoided: includeVoidedRef.current,
-          page: 0,
-        });
         return saved;
       } finally {
         setSubmittingVitals(false);
@@ -556,11 +723,48 @@ export function useWardMonitoring({
   const submitVoidVitals = useCallback(
     async (vitalsId: string, reason: string): Promise<VitalSignsResponse> => {
       const voided = await monitoringService.voidVitals(vitalsId, { reason });
-      const activeId = selectedInpatientIdRef.current ?? voided.inpatientId;
-      await Promise.all([
-        loadPatientData(activeId),
-        loadUnacknowledgedAlerts(),
-      ]);
+      const activeId = selectedInpatientIdRef.current;
+      const alertsPromise = loadUnacknowledgedAlerts(undefined, true);
+
+      if (activeId && activeId === voided.inpatientId) {
+        const page = historyPageRef.current;
+        const incVoided = includeVoidedRef.current;
+        if (!incVoided && page > 0) {
+          const check = await monitoringService.getVitalsHistory(activeId, {
+            includeVoided: false,
+            page,
+            size: 10,
+          });
+          if (selectedInpatientIdRef.current !== activeId) {
+            await alertsPromise;
+            return voided;
+          }
+          if (check.items.length === 0) {
+            const fallbackPage =
+              check.meta.totalPages > 0
+                ? Math.max(0, check.meta.totalPages - 1)
+                : 0;
+            historyPageRef.current = fallbackPage;
+            skipNextPatientEffectKeyRef.current = `${activeId}:${fallbackPage}`;
+            setHistoryPageState(fallbackPage);
+            await Promise.all([
+              loadPatientData(activeId, {
+                includeVoided: false,
+                page: fallbackPage,
+              }),
+              alertsPromise,
+            ]);
+            return voided;
+          }
+        }
+        if (selectedInpatientIdRef.current === activeId) {
+          await Promise.all([loadPatientData(activeId), alertsPromise]);
+        } else {
+          await alertsPromise;
+        }
+      } else {
+        await alertsPromise;
+      }
       return voided;
     },
     [loadPatientData, loadUnacknowledgedAlerts],
@@ -604,9 +808,8 @@ export function useWardMonitoring({
   }, [alerts, dismissedBannerIds]);
 
   const selectedInpatient = useMemo(
-    () =>
-      inpatients.find((item) => item.inpatientId === selectedInpatientId) ?? null,
-    [inpatients, selectedInpatientId],
+    () => resolveSelectedInpatient(inpatients, selectedInpatientId, context),
+    [context, inpatients, selectedInpatientId],
   );
 
   const wardStatus: WardWorkspaceStatus = useMemo(() => {

@@ -13,6 +13,8 @@ import {
   MONITORING_SSE_EVENTS,
   monitoringService,
   parseVitalFormAndValidate,
+  resolveEffectiveMeasuredAtLocal,
+  toDateTimeLocalValue,
   validateVoidReason,
 } from "./monitoringService";
 import { resetTokenStoreForTests, setSession } from "./tokenStore";
@@ -638,5 +640,20 @@ describe("monitoring validation & snapshot helpers", () => {
     expect(alert.status).toBe("TRIGGERED");
     expect(alert.eventSequence).toBe(9);
     expect(alert.sourceVoided).toBe(false);
+  });
+
+  it("refreshes untouched measuredAtLocal to current time on submit while preserving manual backfill edits", () => {
+    const staleOpenTabTime = "2026-12-10T08:00:00";
+    const submitNow = new Date(2026, 11, 10, 9, 30, 5);
+
+    expect(
+      resolveEffectiveMeasuredAtLocal(staleOpenTabTime, false, submitNow),
+    ).toBe(toDateTimeLocalValue(submitNow));
+
+    expect(
+      resolveEffectiveMeasuredAtLocal("2026-12-10T08:45:00", true, submitNow),
+    ).toBe("2026-12-10T08:45:00");
+
+    expect(resolveEffectiveMeasuredAtLocal("", true, submitNow)).toBe("");
   });
 });

@@ -1,3 +1,4 @@
+import Button from "@/components/ui/Button"
 import { formatMonitoringShortTime } from "@/services/monitoringService"
 import type { VitalSignsResponse } from "@/types/monitoring"
 
@@ -81,9 +82,13 @@ function formatMetricPointValue(
 export default function VitalChart({
   records = [],
   loading = false,
+  error = null,
+  onRetry,
 }: {
   records?: VitalSignsResponse[]
   loading?: boolean
+  error?: string | null
+  onRetry?: () => void
 }) {
   const validRecords = [...records]
     .filter((item) => !item.voided)
@@ -114,7 +119,19 @@ export default function VitalChart({
         </div>
       </div>
 
-      {loading ? (
+      {error ? (
+        <div
+          role="alert"
+          className="mt-5 flex flex-col items-center justify-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-8 text-center text-sm text-red-700"
+        >
+          <p>{error}</p>
+          {onRetry && (
+            <Button variant="secondary" onClick={onRetry}>
+              Thử tải lại
+            </Button>
+          )}
+        </div>
+      ) : loading ? (
         <div className="mt-5 flex h-44 items-center justify-center rounded-lg border border-border-subtle bg-canvas text-sm text-text-muted">
           Đang tải dữ liệu xu hướng sinh hiệu...
         </div>
@@ -167,8 +184,14 @@ export default function VitalChart({
                 const coords: { x: number; y: number; value: number; label: string }[] =
                   []
                 validRecords.forEach((record, index) => {
-                  const val = record[metric.key]
-                  if (typeof val !== "number" || Number.isNaN(val)) return
+                  const rawVal: unknown = record[metric.key]
+                  const val =
+                    typeof rawVal === "number"
+                      ? rawVal
+                      : typeof rawVal === "string" && rawVal.trim() !== ""
+                        ? Number(rawVal)
+                        : Number.NaN
+                  if (!Number.isFinite(val)) return
                   const x =
                     validRecords.length === 1
                       ? 372
