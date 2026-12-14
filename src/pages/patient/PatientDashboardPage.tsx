@@ -632,16 +632,7 @@ export default function PatientDashboardPage({
         return;
       }
       if (typeof window !== "undefined") {
-        const opened = window.open(
-          response.url.trim(),
-          "_blank",
-          "noopener,noreferrer",
-        );
-        if (!opened) {
-          setDownloadError(
-            `Trình duyệt đã chặn cửa sổ mở tệp "${fileName}". Vui lòng cho phép pop-up và thử lại.`,
-          );
-        }
+        window.open(response.url.trim(), "_blank", "noopener,noreferrer");
       }
     } catch (error) {
       if (
@@ -666,14 +657,15 @@ export default function PatientDashboardPage({
   };
 
   const handleTabChange = (tabId: PortalTab) => {
+    if (tabId === activeTab) return;
     if (tabId === "outpatient") {
-      setOutpatientState((prev) => ({ ...prev, loading: true, error: "" }));
+      setOutpatientState(applyPortalTabRefresh);
     } else if (tabId === "inpatient") {
-      setInpatientState((prev) => ({ ...prev, loading: true, error: "" }));
+      setInpatientState(applyPortalTabRefresh);
     } else if (tabId === "medications") {
-      setMedicationsState((prev) => ({ ...prev, loading: true, error: "" }));
+      setMedicationsState(applyPortalTabRefresh);
     } else {
-      setResultsState((prev) => ({ ...prev, loading: true, error: "" }));
+      setResultsState(applyPortalTabRefresh);
     }
     setLocalTab(tabId);
     setSearchParams(
