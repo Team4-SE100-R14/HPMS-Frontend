@@ -110,7 +110,7 @@ export const router = createBrowserRouter([
         element: (
           <NurseDashboardPage
             initialWorkspace="inpatient"
-            initialInpatientTab="beds"
+            initialInpatientTab="vitals"
           />
         ),
       },

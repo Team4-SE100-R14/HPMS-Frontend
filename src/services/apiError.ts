@@ -1,7 +1,7 @@
 import type { BaseResponse } from "@/types/common";
 
 /**
- * Fallback Vietnamese messages aligned with Backend `AuthErrorCode`, `AccountErrorCode`, `SystemErrorCode`, and `ParaclinicalErrorCode`.
+ * Fallback Vietnamese messages aligned with Backend `AuthErrorCode`, `AccountErrorCode`, `SystemErrorCode`, `ParaclinicalErrorCode`, `PatientErrorCode`, `EncounterErrorCode`, `VitalSignErrorCode`, and `AlertErrorCode`.
  */
 export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   // AuthErrorCode
@@ -44,9 +44,6 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   ACC_013: "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.",
   ACC_014: "Hệ thống tạm thời không thể xử lý yêu cầu này. Vui lòng thử lại sau.",
   ACC_015: "Bệnh nhân chưa có tài khoản đăng nhập.",
-
-  // PatientErrorCode
-  PAT_001: "Không tìm thấy hồ sơ bệnh nhân.",
 
   // SystemErrorCode
   SYS_001: "Đã xảy ra lỗi hệ thống không mong muốn. Vui lòng thử lại sau.",
@@ -97,6 +94,59 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
     "Khóa Idempotency-Key này đã được dùng cho một yêu cầu chỉ định khác.",
   CLS_023:
     "Phiếu chỉ định chưa có đủ kết quả nên chưa thể xác nhận đã xem kết quả.",
+
+  // PatientErrorCode
+  PAT_001: "Không tìm thấy hồ sơ bệnh nhân.",
+  PAT_002: "Số CCCD đã được sử dụng cho bệnh nhân khác.",
+  PAT_006: "Bạn không có quyền xem thông tin định danh đầy đủ của bệnh nhân này.",
+  PAT_007: "Bệnh nhân chưa có giá trị cho thông tin này.",
+  PAT_008:
+    "Không thể hiển thị thông tin lúc này. Vui lòng thử lại sau hoặc liên hệ Quản trị viên.",
+  PAT_009: "Số thẻ BHYT đã được sử dụng cho bệnh nhân khác.",
+  PAT_010:
+    "Chỉ tìm theo một trong các tiêu chí: số CCCD, số điện thoại, hoặc họ tên kèm ngày sinh.",
+  PAT_011:
+    "Hệ thống đang bận do nhiều lượt đăng ký cùng lúc. Vui lòng thử lại sau ít phút.",
+  PAT_013:
+    "Bạn không có quyền xem hồ sơ sức khỏe ngoài tài khoản đã đăng ký.",
+  PAT_014:
+    "Tài khoản chưa được liên kết với hồ sơ bệnh nhân. Vui lòng liên hệ bệnh viện.",
+  PAT_015:
+    "Không tìm thấy lượt khám đã hoàn tất này trong hồ sơ của bạn.",
+  PAT_016:
+    "Không tìm thấy kết quả cận lâm sàng này trong hồ sơ của bạn.",
+
+  // EncounterErrorCode
+  ENC_001:
+    "Bệnh nhân đã có một lượt khám đang chờ hoặc đang thực hiện. Vui lòng hoàn tất lượt khám đó trước.",
+  ENC_002:
+    "Bệnh nhân chưa có hồ sơ sức khỏe nên chưa thể tiếp nhận. Vui lòng liên hệ Quản trị viên.",
+  ENC_003:
+    "Khoa tiếp nhận hiện không khả dụng. Vui lòng liên hệ Quản trị viên.",
+  ENC_004:
+    "Hệ thống đang bận do nhiều lượt tiếp nhận cùng lúc. Vui lòng thử lại sau ít phút.",
+  ENC_005: "Bạn không có quyền xem hàng đợi của khoa này.",
+  ENC_006: "Bệnh nhân này đã được bác sĩ khác tiếp nhận.",
+  ENC_007: "Lượt khám này không còn ở trạng thái chờ khám.",
+  ENC_008:
+    "Bạn đang khám một bệnh nhân khác. Vui lòng hoàn tất lượt khám đó trước khi gọi bệnh nhân mới.",
+  ENC_009:
+    "Tài khoản chưa có hồ sơ nhân viên y tế nên chưa thể khám bệnh. Vui lòng liên hệ Quản trị viên.",
+
+  // VitalSignErrorCode & AlertErrorCode
+  VIT_001: "Không tìm thấy phiếu sinh hiệu.",
+  VIT_002: "Giá trị sinh hiệu vượt ngoài ngưỡng sinh lý hợp lệ.",
+  VIT_005: "Huyết áp tâm thu phải lớn hơn huyết áp tâm trương.",
+  VIT_006:
+    "Không tìm thấy bệnh nhân nội trú trong phạm vi khoa phụ trách.",
+  VIT_007: "Bệnh nhân hiện không ở trạng thái đang điều trị nội trú.",
+  VIT_008: "Thời điểm đo sinh hiệu không được ở trong tương lai.",
+  VIT_009: "Vui lòng nhập ít nhất một chỉ số sinh hiệu.",
+  VIT_010: "Phiếu sinh hiệu này đã được hủy trước đó.",
+  VIT_011:
+    "Không thể hủy phiếu sinh hiệu khi bệnh nhân không còn đang điều trị.",
+  ALT_001:
+    "Không tìm thấy cảnh báo y tế hoặc cảnh báo không thuộc khoa phụ trách.",
 };
 
 const HTTP_STATUS_MESSAGES: Readonly<Record<number, string>> = {

@@ -1,69 +1,76 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, X } from "@/components/ui/Icon";
-import type { AuthUser } from "@/types/account";
 import {
-  INTAKE_EVENT,
-  INTAKE_STORAGE_KEY,
-  destinationLabel,
-  readIntakeQueue,
-  type IntakeEncounter,
-} from "@/utils/intakeQueue";
+  encounterService,
+  formatDepartmentLabel,
+  isEmergencyQueueItem,
+} from "@/services/encounterService";
+import { getAccessToken } from "@/services/tokenStore";
+import type { AuthUser } from "@/types/account";
+import type { QueueItemResponse } from "@/types/consultation";
 
-// Simulates the SSE arrival notification (<= 1.0 s) shown on emergency consoles.
-export default function EmergencyArrivalBanner({ user }: { user: AuthUser }) {
-  const [arrivals, setArrivals] = useState<IntakeEncounter[]>([]);
+export interface EmergencyArrivalBannerProps {
+  user?: AuthUser;
+  arrivals?: QueueItemResponse[];
+  onDismiss?: (encounterId: string) => void;
+}
+
+/**
+ * Real-time SSE toast stack alerting clinicians and receptionists when an EMERGENCY encounter joins the queue.
+ */
+export default function EmergencyArrivalBanner({
+  arrivals: controlledArrivals,
+  onDismiss,
+}: EmergencyArrivalBannerProps) {
+  const [standaloneArrivals, setStandaloneArrivals] = useState<
+    QueueItemResponse[]
+  >([]);
+  const seenIdsRef = useRef<Set<string>>(new Set());
+
+  const isControlled = controlledArrivals !== undefined;
 
   useEffect(() => {
-    const push = (encounter: IntakeEncounter | undefined) => {
-      if (!encounter || encounter.acuity !== "EMERGENCY") return;
-      setArrivals((current) =>
-        current.some((item) => item.id === encounter.id)
-          ? current
-          : [encounter, ...current].slice(0, 3),
-      );
-    };
-    const onEvent = (event: Event) => {
-      const detail = (event as CustomEvent).detail as
-        { type?: string; encounterId?: string } | undefined;
-      if (detail?.type !== "emergency-arrival") return;
-      const encounter = readIntakeQueue().find(
-        (item) => item.id === detail.encounterId,
-      );
-      if (encounter?.createdBy !== user.name) push(encounter);
-    };
-    const onStorage = (event: StorageEvent) => {
-      if (event.key !== INTAKE_STORAGE_KEY || !event.newValue) return;
-      try {
-        const oldParsed = JSON.parse(event.oldValue || "{}") as {
-          items?: IntakeEncounter[];
-        };
-        const newParsed = JSON.parse(event.newValue) as {
-          items?: IntakeEncounter[];
-        };
-        const known = new Set<string>(
-          (oldParsed.items || []).map((item) => item.id),
-        );
-        const next = newParsed.items || [];
-        next.filter((item) => !known.has(item.id)).forEach(push);
-      } catch {
-        /* Ignore malformed storage payloads. */
-      }
-    };
-    window.addEventListener(INTAKE_EVENT, onEvent);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      window.removeEventListener(INTAKE_EVENT, onEvent);
-      window.removeEventListener("storage", onStorage);
-    };
-  }, [user.name]);
+    if (isControlled || !getAccessToken()) {
+      return;
+    }
 
-  if (!arrivals.length) return null;
+    const subscription = encounterService.subscribeQueueEvents({
+      onQueued: (incoming) => {
+        if (!isEmergencyQueueItem(incoming)) return;
+        if (seenIdsRef.current.has(incoming.encounterId)) return;
+        seenIdsRef.current.add(incoming.encounterId);
+        setStandaloneArrivals((current) =>
+          current.some((item) => item.encounterId === incoming.encounterId)
+            ? current
+            : [incoming, ...current].slice(0, 3),
+        );
+      },
+    });
+
+    return () => {
+      subscription.close();
+    };
+  }, [isControlled]);
+
+  const activeArrivals = isControlled ? controlledArrivals : standaloneArrivals;
+
+  const handleDismiss = (encounterId: string) => {
+    if (isControlled) {
+      onDismiss?.(encounterId);
+    } else {
+      setStandaloneArrivals((current) =>
+        current.filter((item) => item.encounterId !== encounterId),
+      );
+    }
+  };
+
+  if (!activeArrivals.length) return null;
 
   return (
     <div className="pointer-events-none fixed right-4 top-16 z-[var(--z-sse-alert)] flex w-full max-w-sm flex-col gap-2">
-      {arrivals.map((encounter) => (
+      {activeArrivals.map((encounter) => (
         <div
-          key={encounter.id}
+          key={encounter.encounterId}
           role="alert"
           className="animate-fade-in pointer-events-auto rounded-2xl border-2 border-sptt-red-border bg-sptt-red-bg p-4 shadow-clinical-lg"
         >
@@ -77,30 +84,27 @@ export default function EmergencyArrivalBanner({ user }: { user: AuthUser }) {
             </span>
             <div className="min-w-0 flex-1">
               <p className="font-heading text-sm font-bold text-sptt-red">
-                Bệnh nhân CẤP CỨU mới (Ưu tiên 1)
+                Bệnh nhân CẤP CỨU mới (Ưu tiên {encounter.priorityLevel})
               </p>
               <p className="mt-1 font-heading text-sm font-semibold text-text-primary">
-                {encounter.hoTen} ·{" "}
-                <span className="font-mono">{encounter.maBenhNhan}</span>
+                {encounter.patientName} ·{" "}
+                <span className="font-mono">{encounter.patientId}</span>
               </p>
               <p className="mt-0.5 text-xs text-text-secondary">
-                {encounter.lyDoKham}
+                {encounter.chiefComplaint}
               </p>
               <p className="mt-1.5 font-mono text-xs tabular-nums text-text-muted">
-                {destinationLabel(encounter)} · Tiếp nhận tức thì
+                {formatDepartmentLabel(encounter.departmentCode)} · STT #
+                {String(encounter.queueNumber).padStart(2, "0")}
               </p>
             </div>
             <button
               type="button"
               aria-label="Đóng thông báo"
-              onClick={() =>
-                setArrivals((current) =>
-                  current.filter((item) => item.id !== encounter.id),
-                )
-              }
-              className="cursor-pointer rounded-md p-1 text-text-muted transition-colors hover:bg-critical/10 hover:text-sptt-red"
+              onClick={() => handleDismiss(encounter.encounterId)}
+              className="cursor-pointer rounded-md p-1 text-text-muted hover:bg-surface/60"
             >
-              <X aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
+              <X aria-hidden="true" className="h-4 w-4" />
             </button>
           </div>
         </div>
