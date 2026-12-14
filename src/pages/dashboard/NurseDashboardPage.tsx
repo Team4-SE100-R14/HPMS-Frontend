@@ -10,6 +10,7 @@ import { TopNav } from "@/components/layout/TopNav";
 import Button from "@/components/ui/Button";
 import { Bed, Bell, ClipboardList, Volume2 } from "@/components/ui/Icon";
 import { useAuth } from "@/hooks/useAuth";
+import useIntakeQueue from "@/hooks/useIntakeQueue";
 import type { AuthUser } from "@/types/account";
 import { getDemoUser } from "@/utils/demoUsers";
 import { getLoginPathForRole } from "@/utils/session";
@@ -68,6 +69,7 @@ export default function NurseDashboardPage({
     unread: 2,
     bellShake: false,
   });
+  const intakeQueue = useIntakeQueue();
 
   if (
     prevInitialWorkspace !== initialWorkspace ||
@@ -157,7 +159,11 @@ export default function NurseDashboardPage({
         }
       />
 
-      <EmergencyArrivalBanner user={effectiveUser} />
+      <EmergencyArrivalBanner
+        user={effectiveUser}
+        arrivals={intakeQueue.recentEmergencyArrivals}
+        onDismiss={intakeQueue.dismissEmergencyArrival}
+      />
 
       <div className="flex min-h-[calc(100vh-3.5rem)]">
         <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 self-start overflow-y-auto border-r border-border-subtle bg-surface p-4 lg:block">
@@ -239,7 +245,7 @@ export default function NurseDashboardPage({
 
           {workspace === "intake" && (
             <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
-              <IntakeQueueBoard user={effectiveUser} />
+              <IntakeQueueBoard user={effectiveUser} queueState={intakeQueue} />
             </main>
           )}
         </div>

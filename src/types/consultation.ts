@@ -128,3 +128,64 @@ export type {
   EncounterSnapshot,
 } from "@/utils/clinicalWorkflow";
 
+// ==============================================================================
+// Reception & Outpatient Queue API Contracts (UC-ADM-03)
+// ==============================================================================
+
+export interface CreateEncounterRequest {
+  patientId: string;
+  chiefComplaint: string;
+  acuityCategory: AcuityCategory;
+}
+
+export interface EncounterQueuedResponse {
+  encounterId: string;
+  patientId: string;
+  departmentCode: string;
+  departmentName: string;
+  acuityCategory: AcuityCategory;
+  priorityLevel: number;
+  queueNumber: number;
+  status: EncounterStatus | string;
+  createdAt: ISODateTimeString;
+  notifyFailed: boolean;
+}
+
+export interface QueueItemResponse {
+  encounterId: string;
+  patientId: string;
+  patientName: string;
+  patientAge: number;
+  patientGender: string;
+  chiefComplaint: string;
+  priorityLevel: number;
+  queueNumber: number;
+  queueDate: string;
+  departmentCode: string;
+  status: EncounterStatus | string;
+  createdAt: ISODateTimeString;
+}
+
+export interface CalledEncounterResponse {
+  encounterId: string;
+  status: EncounterStatus | string;
+  patientId: string;
+  departmentCode: string;
+  queueNumber: number;
+  doctor: {
+    staffId: string;
+    fullName: string;
+  };
+  startedAt: ISODateTimeString;
+  notifyFailed: boolean;
+}
+
+export interface EncounterCalledEvent {
+  encounterId: string;
+  departmentCode: string;
+  queueNumber: number;
+  doctorName: string;
+  calledAt: ISODateTimeString;
+}
+
+
