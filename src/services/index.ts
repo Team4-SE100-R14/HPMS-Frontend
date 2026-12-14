@@ -112,6 +112,7 @@ export {
   type ProgressNotesQuery,
   type WaitingQueueQuery,
 } from "./inpatientCareService";
+export {
   applyPortalTabFetchError,
   applyPortalTabFetchSuccess,
   applyPortalTabPageChange,
