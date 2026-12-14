@@ -45,6 +45,7 @@ export default function DischargeModal({
       title="Hoàn tất xuất viện"
       eyebrow="Kết thúc điều trị nội trú"
       onClose={onClose}
+      dismissible={!submitting}
       wide
       footer={
         <>

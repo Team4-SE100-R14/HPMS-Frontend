@@ -87,6 +87,7 @@ export default function AllocationDialog({
       title="Xác nhận xếp giường"
       eyebrow="Xếp giường nội trú"
       onClose={onClose}
+      dismissible={!submitting}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={submitting}>

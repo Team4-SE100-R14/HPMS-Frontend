@@ -237,6 +237,7 @@ export default function UnifiedInpatientWorkspace({
   }, [monitoring.alerts])
 
   const openDialog = (next: Dialog | null) => {
+    if (dialogSubmitting && next === null) return
     setDialogError("")
     setDialogSubmitting(false)
     setDialog(next)

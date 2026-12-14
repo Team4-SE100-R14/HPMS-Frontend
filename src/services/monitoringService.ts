@@ -369,7 +369,12 @@ function parseMonitoringSsePayload(
       const rawReadings = Array.isArray(rawCard.readings)
         ? rawCard.readings.filter(isObjectRecord).map((r) => ({
             parameter: typeof r.parameter === "string" ? r.parameter : "",
-            value: typeof r.value === "string" ? r.value : null,
+            value:
+              typeof r.value === "string"
+                ? r.value
+                : typeof r.value === "number" && Number.isFinite(r.value)
+                  ? String(r.value)
+                  : null,
             level: typeof r.level === "string" ? r.level : "MISSING",
           }))
         : [];

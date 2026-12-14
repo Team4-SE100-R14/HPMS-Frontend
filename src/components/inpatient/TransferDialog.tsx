@@ -94,6 +94,7 @@ export default function TransferDialog({
       title="Chuyển giường điều trị"
       eyebrow="Điều phối nội trú cùng khoa"
       onClose={onClose}
+      dismissible={!submitting}
       wide
       footer={
         <>

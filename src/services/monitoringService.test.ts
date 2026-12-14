@@ -458,7 +458,10 @@ describe("monitoringService SSE stream", () => {
                 patientCode: "BN-26-9001",
                 patientName: "Nguyễn Văn An",
                 measuredAt: "2026-12-10T10:04:00Z",
-                readings: [{ parameter: "SPO2", value: "87", level: "RED" }],
+                readings: [
+                  { parameter: "SPO2", value: 87, level: "RED" },
+                  { parameter: "TEMPERATURE", value: "37.2", level: "NORMAL" },
+                ],
               },
             },
           )}\n\n`,
@@ -502,6 +505,10 @@ describe("monitoringService SSE stream", () => {
           bedId: "Bed-302A",
           bedStatus: "OCCUPIED",
           cardStatus: "RED",
+          readings: [
+            { parameter: "SPO2", value: "87", level: "RED" },
+            { parameter: "TEMPERATURE", value: "37.2", level: "NORMAL" },
+          ],
         },
       },
     });

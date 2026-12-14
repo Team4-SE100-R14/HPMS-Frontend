@@ -9,10 +9,12 @@ export function SecurityDialogHeader({
   title,
   titleId,
   onClose,
+  disabled = false,
 }: {
   title: string;
   titleId: string;
   onClose: () => void;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex items-start gap-3 border-b border-border-subtle px-6 py-5">
@@ -28,8 +30,9 @@ export function SecurityDialogHeader({
       <button
         type="button"
         onClick={onClose}
+        disabled={disabled}
         aria-label="Đóng hộp thoại"
-        className="cursor-pointer rounded-md p-1.5 text-text-muted transition-colors hover:bg-subsurface hover:text-text-primary"
+        className="cursor-pointer rounded-md p-1.5 text-text-muted transition-colors hover:bg-subsurface hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-40"
       >
         <X aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
       </button>

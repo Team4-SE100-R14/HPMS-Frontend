@@ -5,7 +5,7 @@
  * ==============================================================================
  */
 
-import type { ISODateTimeString } from "./common";
+import type { ISODateString, ISODateTimeString, PaginationMeta } from "./common";
 import type { MedicalStaff, UserAccount } from "./auth";
 
 /**
@@ -21,7 +21,10 @@ export type AuditActionType =
   | "LOCK"
   | "AUTO_LOCK"
   | "DELETE"
-  | "EXPORT";
+  | "EXPORT"
+  | "UNMASK"
+  | "RESET_MFA"
+  | "SYSTEM_WARNING";
 
 /**
  * Audit outcome classification.
@@ -114,5 +117,55 @@ export interface SystemAuditLog {
   outcome: AuditOutcome;
   changeDiff?: Record<string, unknown> | string | null;
   createdAt: ISODateTimeString;
+}
+
+/**
+ * System audit log list item returned by `GET /api/v1/reports/audit-logs`.
+ * Matches backend `com.hpms.dto.response.report.AuditLogItem`.
+ */
+export interface AuditLogItem {
+  logId: string;
+  timestamp: ISODateTimeString;
+  actorUserId: string | null;
+  actorUsername: string | null;
+  actorStaffId: string | null;
+  actionType: AuditActionType;
+  dataEntity: string;
+  targetId: string | null;
+  outcome: AuditOutcome;
+  hasDetail: boolean;
+}
+
+/**
+ * System audit log detail returned by `GET /api/v1/reports/audit-logs/{logId}`.
+ * Matches backend `com.hpms.dto.response.report.AuditLogDetail`.
+ */
+export interface AuditLogDetail {
+  entry: AuditLogItem;
+  changeDiff: unknown | null;
+}
+
+/**
+ * Query parameters for searching audit logs.
+ */
+export interface AuditLogSearchQuery {
+  from: ISODateString;
+  to: ISODateString;
+  actor?: string;
+  actionType?: AuditActionType | "";
+  dataEntity?: string;
+  targetId?: string;
+  outcome?: AuditOutcome | "";
+  page?: number;
+  size?: number;
+}
+
+/**
+ * Paginated result from searching audit logs.
+ */
+export interface AuditLogSearchResult {
+  items: AuditLogItem[];
+  pagination: PaginationMeta;
+  message?: string | null;
 }
 

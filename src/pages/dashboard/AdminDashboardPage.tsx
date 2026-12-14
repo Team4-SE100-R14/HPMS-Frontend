@@ -27,8 +27,6 @@ import Pagination from "@/components/ui/Pagination"
 import TextInput from "@/components/ui/TextInput"
 import { useAuth } from "@/hooks/useAuth"
 import { PATHS } from "@/router/paths"
-import type { AuthUser } from "@/types/account"
-import { DEMO_USERS } from "@/utils/demoUsers"
 import { getLoginPathForRole } from "@/utils/session"
 
 const CLINICS = [
@@ -132,16 +130,12 @@ function isReportTab(tab: AdminTabId): tab is ReportId {
 
 export default function AdminDashboardPage() {
   const navigate = useNavigate()
-  const { user: sessionUser, logout } = useAuth()
-  const user: AuthUser =
-    sessionUser && sessionUser.role === "admin"
-      ? sessionUser
-      : DEMO_USERS.admin.user
+  const { user, logout } = useAuth()
 
   const onLogout = async () => {
     try {
       await logout()
-      navigate(getLoginPathForRole(user.role), { replace: true })
+      navigate(getLoginPathForRole(user?.role ?? "admin"), { replace: true })
     } catch {
       // AuthProvider displays the error toast when server logout confirmation fails.
     }
@@ -270,6 +264,8 @@ export default function AdminDashboardPage() {
         "Số lượng bác sĩ đang trong ca trực hoạt động (Active Shift) tính theo phân ca trực nhật",
     },
   ]
+
+  if (!user || user.role !== "admin") return null
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-text-primary">

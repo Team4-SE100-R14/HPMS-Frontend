@@ -172,6 +172,7 @@ export default function AdmissionModal({
       title="Chỉ định nhập viện nội trú"
       eyebrow="Nội trú"
       onClose={onClose}
+      dismissible={!submitting}
       wide
       footer={
         <>

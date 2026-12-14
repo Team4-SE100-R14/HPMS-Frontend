@@ -7,6 +7,7 @@ export default function DialogShell({
   title,
   eyebrow,
   onClose,
+  dismissible = true,
   children,
   footer,
   wide = false,
@@ -15,6 +16,7 @@ export default function DialogShell({
   title: string
   eyebrow: string
   onClose: () => void
+  dismissible?: boolean
   children: ReactNode
   footer: ReactNode
   wide?: boolean
@@ -23,6 +25,7 @@ export default function DialogShell({
     <Modal
       titleId={`${id}-title`}
       onClose={onClose}
+      dismissible={dismissible}
       widthClass={wide ? "max-w-3xl" : "max-w-xl"}
     >
       <div className="flex items-center justify-between border-b border-border-subtle px-6 py-5">
@@ -40,8 +43,11 @@ export default function DialogShell({
         <button
           type="button"
           aria-label="Đóng"
-          onClick={onClose}
-          className="cursor-pointer rounded-lg p-2 text-text-muted transition-colors hover:bg-subsurface hover:text-text-primary"
+          disabled={!dismissible}
+          onClick={() => {
+            if (dismissible) onClose()
+          }}
+          className="cursor-pointer rounded-lg p-2 text-text-muted transition-colors hover:bg-subsurface hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-45"
         >
           <NamedIcon name="close" />
         </button>
