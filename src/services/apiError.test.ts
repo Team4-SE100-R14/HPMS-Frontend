@@ -97,9 +97,17 @@ describe("apiError", () => {
     expect(isAbortError(new Error("Other"))).toBe(false);
   });
 
-  it("retains merged Account, Paraclinical, and Report error code mappings", () => {
-    expect(ERROR_CODE_MESSAGES.ACC_012).toBeTruthy();
+  it("retains merged Account, Paraclinical, Patient, Encounter, and Report error code mappings", () => {
+    for (let i = 1; i <= 15; i++) {
+      const code = `ACC_${String(i).padStart(3, "0")}`;
+      expect(ERROR_CODE_MESSAGES[code]).toBeTruthy();
+    }
+    expect(ERROR_CODE_MESSAGES.PAT_001).toBeTruthy();
     expect(ERROR_CODE_MESSAGES.CLS_001).toBeTruthy();
+    expect(ERROR_CODE_MESSAGES.PAT_002).toContain("CCCD");
+    expect(ERROR_CODE_MESSAGES.PAT_010).toBeTruthy();
+    expect(ERROR_CODE_MESSAGES.ENC_001).toBeTruthy();
+    expect(ERROR_CODE_MESSAGES.ENC_006).toContain("bác sĩ");
     expect(ERROR_CODE_MESSAGES.RPT_001).toBeTruthy();
     expect(ERROR_CODE_MESSAGES.RPT_002).toBeTruthy();
     expect(ERROR_CODE_MESSAGES.RPT_004).toBeTruthy();
@@ -112,6 +120,33 @@ describe("apiError", () => {
       message: " ",
     });
     expect(rptErr.message).toBe("Không tìm thấy bản ghi nhật ký này.");
+  });
+
+  it("maps VitalSignErrorCode (VIT_001..VIT_011) and AlertErrorCode (ALT_001)", () => {
+    const codes = [
+      "VIT_001",
+      "VIT_002",
+      "VIT_005",
+      "VIT_006",
+      "VIT_007",
+      "VIT_008",
+      "VIT_009",
+      "VIT_010",
+      "VIT_011",
+      "ALT_001",
+    ] as const;
+
+    for (const code of codes) {
+      expect(ERROR_CODE_MESSAGES[code]).toBeTruthy();
+      const err = parseBaseResponseError(422, {
+        status: 422,
+        success: false,
+        errorCode: code,
+        message: "   ",
+      });
+      expect(err.errorCode).toBe(code);
+      expect(err.message).toBe(ERROR_CODE_MESSAGES[code]);
+    }
   });
 });
 

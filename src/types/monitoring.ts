@@ -133,3 +133,186 @@ export interface ResolveAlertPayload {
   resolutionNote?: string;
 }
 
+// ==============================================================================
+// Real Monitoring & SSE Contracts (/api/v1/monitoring/**)
+// ==============================================================================
+
+export type VitalParameterName =
+  | "PULSE_RATE"
+  | "TEMPERATURE"
+  | "SYSTOLIC_BP"
+  | "DIASTOLIC_BP"
+  | "RESPIRATORY_RATE"
+  | "SPO2";
+
+export type VitalLevelName = "NORMAL" | "YELLOW" | "RED" | "MISSING";
+
+export type VitalCompletenessStatus = "COMPLETE" | "INCOMPLETE_VITAL_SIGNS";
+
+export type MedicalAlertSeverity = "RED" | "YELLOW";
+
+export type MedicalAlertStatus = "TRIGGERED" | "ACKNOWLEDGED" | "RESOLVED";
+
+export interface AdmittedPatientResponse {
+  inpatientId: string;
+  patientCode: string;
+  patientFullName: string;
+  departmentCode: string;
+  roomNumber: string | null;
+  bedId: string | null;
+  admittedAt: ISODateTimeString;
+}
+
+export interface ParameterLimitResponse {
+  parameter: VitalParameterName;
+  unit: string;
+  min: number | string;
+  max: number | string;
+}
+
+export interface VitalSignsResponse {
+  vitalsId: string;
+  vitalsCode: string;
+  inpatientId: string;
+  measuredAt: ISODateTimeString;
+  recordedAt: ISODateTimeString;
+  recordedByStaffId: string;
+  pulseRate: number | null;
+  temperature: number | null;
+  systolicBp: number | null;
+  diastolicBp: number | null;
+  respiratoryRate: number | null;
+  spo2: number | null;
+  consciousnessLevel: ConsciousnessLevel | null;
+  supplementalOxygen: boolean | null;
+  completeness: VitalCompletenessStatus;
+  missingParameters: VitalParameterName[];
+  voided: boolean;
+  voidedAt: ISODateTimeString | null;
+  voidedByStaffId: string | null;
+  voidReason: string | null;
+}
+
+export interface InpatientVitalsContextResponse {
+  inpatientId: string;
+  patientCode: string;
+  patientFullName: string;
+  departmentCode: string;
+  roomNumber: string | null;
+  bedId: string | null;
+  admittedAt: ISODateTimeString;
+  limits: ParameterLimitResponse[];
+  latestVitals: VitalSignsResponse | null;
+}
+
+export interface RecordVitalsRequest {
+  inpatientId: string;
+  measuredAt: ISODateTimeString;
+  pulseRate?: number | null;
+  temperature?: number | null;
+  systolicBp?: number | null;
+  diastolicBp?: number | null;
+  respiratoryRate?: number | null;
+  spo2?: number | null;
+  consciousnessLevel?: ConsciousnessLevel | null;
+  supplementalOxygen?: boolean | null;
+}
+
+export interface VoidVitalsRequest {
+  reason: string;
+}
+
+export interface AlertParameterResponse {
+  parameter: VitalParameterName;
+  value: number | null;
+  level: VitalLevelName;
+}
+
+export interface MedicalAlertResponse {
+  alertId: string;
+  alertCode: string;
+  severity: MedicalAlertSeverity;
+  status: MedicalAlertStatus;
+  vitalsId: string;
+  inpatientId: string;
+  patientCode: string;
+  patientName: string;
+  department: string;
+  location: string;
+  detectedAt: ISODateTimeString;
+  eventSequence: number | null;
+  acknowledgedAt: ISODateTimeString | null;
+  acknowledgedByStaffId: string | null;
+  parameters: AlertParameterResponse[];
+  sourceVoided: boolean;
+}
+
+export interface ClinicalAlertEvent {
+  sequence: number;
+  alertId: string;
+  alertCode: string;
+  severity: MedicalAlertSeverity;
+  vitalsId: string;
+  inpatientId: string;
+  patientCode: string;
+  patientName: string;
+  department: string;
+  room: string;
+  bed: string;
+  location: string;
+  detectedAt: ISODateTimeString;
+  raisesPriority: boolean;
+  parameters: AlertParameterResponse[];
+}
+
+export interface AlertAcknowledgedEvent {
+  alertId: string;
+  alertCode: string;
+  department: string;
+  acknowledgedAt: ISODateTimeString;
+  acknowledgedByStaffId: string;
+}
+
+export interface VitalsUpdatedEvent {
+  vitalsId: string;
+  inpatientId: string;
+  department: string;
+  room: string;
+  bed: string;
+  measuredAt: ISODateTimeString;
+  readings: AlertParameterResponse[];
+  suppressed: VitalParameterName[];
+}
+
+export interface VitalsVoidedEvent {
+  vitalsId: string;
+  inpatientId: string;
+  department: string;
+  room: string;
+  bed: string;
+  voidedAt: ISODateTimeString;
+  alertIds: string[];
+  current: {
+    vitalsId: string;
+    measuredAt: ISODateTimeString;
+    readings: AlertParameterResponse[];
+  } | null;
+}
+
+export interface BedUpdatedEvent {
+  department: string;
+  card: Record<string, unknown>;
+}
+
+export interface AlertResyncEvent {
+  reason: string;
+}
+
+export type MonitoringStreamEvent =
+  | { type: "CLINICAL_ALERT"; id?: string; payload: ClinicalAlertEvent }
+  | { type: "ALERT_ACKNOWLEDGED"; id?: string; payload: AlertAcknowledgedEvent }
+  | { type: "VITALS_UPDATED"; id?: string; payload: VitalsUpdatedEvent }
+  | { type: "VITALS_VOIDED"; id?: string; payload: VitalsVoidedEvent }
+  | { type: "BED_UPDATED"; id?: string; payload: BedUpdatedEvent }
+  | { type: "RESYNC"; id?: string; payload: AlertResyncEvent };
+

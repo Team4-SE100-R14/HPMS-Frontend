@@ -39,6 +39,8 @@ export const PATHS = {
     OPERATIONS: "/admin/operations",
     /** Account provisioning, directory and admin-only password reset. */
     ACCOUNTS: "/admin/accounts",
+    STAFF_ACCOUNTS: "/admin/staff-accounts",
+    PATIENT_ACCOUNTS: "/admin/patient-accounts",
     STAFF_MFA: "/admin/staff-mfa",
   },
 

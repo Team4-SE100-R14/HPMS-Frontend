@@ -88,3 +88,10 @@ export const HOSPITAL_DEPARTMENTS: readonly HospitalDepartmentMeta[] = [
   },
 ];
 
+const DEPARTMENT_NAME_BY_CODE: Readonly<Record<string, string>> =
+  Object.fromEntries(HOSPITAL_DEPARTMENTS.map((dept) => [dept.code, dept.name]));
+
+export function getDepartmentName(code: string): string {
+  return DEPARTMENT_NAME_BY_CODE[code] ?? code;
+}
+

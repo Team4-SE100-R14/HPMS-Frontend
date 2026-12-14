@@ -1,5 +1,7 @@
 import { useState, type ReactNode } from "react"
+import { formatMonitoringDateTime } from "@/services/monitoringService"
 import type { UserRole } from "@/types/account"
+import type { VitalSignsResponse } from "@/types/monitoring"
 import {
   canAddNote,
   canDischarge,
@@ -36,6 +38,7 @@ export default function InpatientRecordPage({
   initialTab = "Diễn biến bệnh",
   vitalSection,
   vitalSnapshot,
+  vitalRecords = [],
   backLabel = "← Quay lại danh sách giường",
   onBack,
   onTransfer,
@@ -48,6 +51,7 @@ export default function InpatientRecordPage({
   initialTab?: RecordDetailTab
   vitalSection?: ReactNode
   vitalSnapshot?: RecordVitalSnapshot
+  vitalRecords?: VitalSignsResponse[]
   backLabel?: string
   onBack: () => void
   onTransfer: () => void
@@ -186,7 +190,10 @@ export default function InpatientRecordPage({
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-white px-6 py-3">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
               <NamedIcon name="activity" className="size-4 text-cyan-700" />
-              <span>Sinh hiệu gần nhất ({vitalSnapshot.measuredAt}):</span>
+              <span>
+                Sinh hiệu gần nhất (
+                {formatMonitoringDateTime(vitalSnapshot.measuredAt)}):
+              </span>
             </div>
             <div className="flex flex-wrap gap-2">
               {METRICS.map((item) => {
@@ -259,7 +266,7 @@ export default function InpatientRecordPage({
 
       {activeTab === "Diễn biến bệnh" ? (
         <div className="mt-6 space-y-6">
-          <VitalChart />
+          <VitalChart records={vitalRecords} />
 
           {treating && canAddNote(role) && (
             <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -365,7 +372,7 @@ export default function InpatientRecordPage({
         <div className="mt-6">
           {vitalSection ?? (
             <div className="space-y-6">
-              <VitalChart />
+              <VitalChart records={vitalRecords} />
             </div>
           )}
         </div>
