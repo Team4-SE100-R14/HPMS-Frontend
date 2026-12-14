@@ -260,4 +260,19 @@ describe("auditLogService", () => {
       expect(isAbortError(err)).toBe(true);
     }
   });
+
+  it("rejects blank logId locally with SYS_006 without calling fetch", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      auditLogService.getAuditLogDetail("   "),
+    ).rejects.toMatchObject({
+      name: "ApiError",
+      status: 400,
+      errorCode: "SYS_006",
+    } satisfies Partial<ApiError>);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

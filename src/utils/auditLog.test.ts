@@ -3,6 +3,7 @@ import { ApiError } from "@/services/apiError";
 import type { AuditActionType } from "@/types/analytics";
 import {
   AUDIT_ACTION_META,
+  AUDIT_ENTITY_OPTIONS,
   extractStructuredDiff,
   formatAuditActor,
   formatAuditError,
@@ -104,6 +105,20 @@ describe("auditLog utils", () => {
       after: { status: "LOCKED" },
     });
 
+    expect(
+      extractStructuredDiff({
+        before: { status: "ACTIVE" },
+        after: { status: "LOCKED" },
+        reason: "override",
+        note: "checked",
+      }),
+    ).toEqual({
+      kind: "beforeAfter",
+      before: { status: "ACTIVE" },
+      after: { status: "LOCKED" },
+      extra: { reason: "override", note: "checked" },
+    });
+
     const pairs = extractStructuredDiff({
       phone: "***",
       nested: {
@@ -153,6 +168,12 @@ describe("auditLog utils", () => {
         }),
       ),
     ).toBe("Ngày kết thúc không được lớn hơn ngày hôm nay.");
+  });
+
+  it("excludes non-existent auth.login entity from AUDIT_ENTITY_OPTIONS", () => {
+    expect(AUDIT_ENTITY_OPTIONS.some((item) => item.value === "auth.login")).toBe(
+      false,
+    );
   });
 });
 

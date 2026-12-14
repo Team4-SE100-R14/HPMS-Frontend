@@ -64,6 +64,8 @@ interface AuditFilterState {
   outcome: AuditOutcome | "";
 }
 
+const EMPTY_ITEMS: AuditLogItem[] = [];
+
 const ACTION_TONE_CLASSES: Readonly<Record<AuditActionTone, string>> = {
   critical: "border-critical-border bg-critical-bg text-critical-text",
   warning: "border-warning/30 bg-warning-bg text-warning",
@@ -83,6 +85,18 @@ function createDefaultFilters(): AuditFilterState {
     targetId: "",
     outcome: "",
   };
+}
+
+function areFiltersEqual(a: AuditFilterState, b: AuditFilterState): boolean {
+  return (
+    a.from === b.from &&
+    a.to === b.to &&
+    a.actor.trim() === b.actor.trim() &&
+    a.actionType === b.actionType &&
+    a.dataEntity === b.dataEntity &&
+    a.targetId.trim() === b.targetId.trim() &&
+    a.outcome === b.outcome
+  );
 }
 
 function buildRequestKey(
@@ -168,17 +182,24 @@ export function AuditDrawer({
     };
   }, [detailKey, initialDetail, item.logId]);
 
-  const isLoading =
-    initialDetail === undefined && detailState.settledKey !== detailKey;
-  const activeDetail =
-    initialDetail !== undefined ? initialDetail : detailState.detail;
+  const hasControlledDetail = initialDetail !== undefined;
+  const isSettled = hasControlledDetail || detailState.settledKey === detailKey;
+  const isLoading = !isSettled;
+  const activeDetail = hasControlledDetail
+    ? initialDetail
+    : isSettled
+      ? detailState.detail
+      : null;
+  const activeError =
+    !hasControlledDetail && isSettled ? detailState.error : null;
   const entry = activeDetail?.entry ?? item;
   const actor = formatAuditActor(entry);
   const actionMeta = getAuditActionMeta(entry.actionType);
   const entityLabel = getAuditEntityLabel(entry.dataEntity);
-  const structuredDiff = activeDetail
-    ? extractStructuredDiff(activeDetail.changeDiff)
-    : null;
+  const structuredDiff =
+    !isLoading && !activeError
+      ? extractStructuredDiff(activeDetail?.changeDiff ?? null)
+      : null;
 
   return (
     <Modal
@@ -300,10 +321,10 @@ export function AuditDrawer({
             </div>
           )}
 
-          {!isLoading && detailState.error && (
+          {!isLoading && activeError && (
             <Notice tone="error">
               <div className="space-y-2">
-                <p>{detailState.error}</p>
+                <p>{activeError}</p>
                 <Button
                   size="sm"
                   variant="secondary"
@@ -316,39 +337,51 @@ export function AuditDrawer({
             </Notice>
           )}
 
-          {!isLoading && !detailState.error && structuredDiff?.kind === "empty" && (
+          {!isLoading && !activeError && structuredDiff?.kind === "empty" && (
             <div className="rounded-xl border border-dashed border-border-strong bg-subsurface px-5 py-8 text-center text-sm text-text-muted">
               Bản ghi này không lưu kèm dữ liệu thay đổi (<code className="font-mono">changeDiff</code>).
             </div>
           )}
 
           {!isLoading &&
-            !detailState.error &&
+            !activeError &&
             structuredDiff?.kind === "beforeAfter" && (
-              <div className="grid overflow-hidden rounded-xl border border-border-subtle lg:grid-cols-2">
-                <div className="border-b border-border-subtle bg-critical-bg/50 p-4 lg:border-b-0 lg:border-r">
-                  <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-critical-text">
-                    <span className="h-2 w-2 rounded-full bg-critical" />
-                    Dữ liệu trước (giá trị cũ)
+              <div className="space-y-4">
+                <div className="grid overflow-hidden rounded-xl border border-border-subtle lg:grid-cols-2">
+                  <div className="border-b border-border-subtle bg-critical-bg/50 p-4 lg:border-b-0 lg:border-r">
+                    <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-critical-text">
+                      <span className="h-2 w-2 rounded-full bg-critical" />
+                      Dữ liệu trước (giá trị cũ)
+                    </div>
+                    <pre className="overflow-x-auto rounded-lg border border-border-subtle bg-canvas p-4 font-mono text-xs leading-6 text-text-primary">
+                      {formatJsonPretty(structuredDiff.before)}
+                    </pre>
                   </div>
-                  <pre className="overflow-x-auto rounded-lg border border-border-subtle bg-canvas p-4 font-mono text-xs leading-6 text-text-primary">
-                    {formatJsonPretty(structuredDiff.before)}
-                  </pre>
-                </div>
-                <div className="bg-normal-bg/50 p-4">
-                  <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-normal-deep">
-                    <span className="h-2 w-2 rounded-full bg-normal" />
-                    Dữ liệu sau (giá trị mới)
+                  <div className="bg-normal-bg/50 p-4">
+                    <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-normal-deep">
+                      <span className="h-2 w-2 rounded-full bg-normal" />
+                      Dữ liệu sau (giá trị mới)
+                    </div>
+                    <pre className="overflow-x-auto rounded-lg border border-border-subtle bg-canvas p-4 font-mono text-xs leading-6 text-text-primary">
+                      {formatJsonPretty(structuredDiff.after)}
+                    </pre>
                   </div>
-                  <pre className="overflow-x-auto rounded-lg border border-border-subtle bg-canvas p-4 font-mono text-xs leading-6 text-text-primary">
-                    {formatJsonPretty(structuredDiff.after)}
-                  </pre>
                 </div>
+                {structuredDiff.extra && (
+                  <div>
+                    <div className="mb-2 text-xs font-semibold text-text-secondary">
+                      Thông tin bổ sung
+                    </div>
+                    <pre className="overflow-x-auto rounded-xl border border-border-subtle bg-canvas p-4 font-mono text-xs leading-6 text-text-primary">
+                      {formatJsonPretty(structuredDiff.extra)}
+                    </pre>
+                  </div>
+                )}
               </div>
             )}
 
           {!isLoading &&
-            !detailState.error &&
+            !activeError &&
             structuredDiff?.kind === "fieldPairs" && (
               <div className="space-y-4">
                 <div className="overflow-x-auto rounded-xl border border-border-subtle">
@@ -389,7 +422,7 @@ export function AuditDrawer({
               </div>
             )}
 
-          {!isLoading && !detailState.error && structuredDiff?.kind === "json" && (
+          {!isLoading && !activeError && structuredDiff?.kind === "json" && (
             <pre className="overflow-x-auto rounded-xl border border-border-subtle bg-canvas p-4 font-mono text-xs leading-6 text-text-primary">
               {formatJsonPretty(structuredDiff.value)}
             </pre>
@@ -448,6 +481,16 @@ export default function AuditLogPage() {
     [appliedFilters.from, appliedFilters.to, todayIso],
   );
 
+  const {
+    from: appliedFrom,
+    to: appliedTo,
+    actor: appliedActor,
+    actionType: appliedActionType,
+    dataEntity: appliedDataEntity,
+    targetId: appliedTargetId,
+    outcome: appliedOutcome,
+  } = appliedFilters;
+
   const requestKey = buildRequestKey(
     appliedFilters,
     page,
@@ -466,13 +509,13 @@ export default function AuditLogPage() {
     auditLogService
       .searchAuditLogs(
         {
-          from: appliedFilters.from,
-          to: appliedFilters.to,
-          actor: appliedFilters.actor,
-          actionType: appliedFilters.actionType,
-          dataEntity: appliedFilters.dataEntity,
-          targetId: appliedFilters.targetId,
-          outcome: appliedFilters.outcome,
+          from: appliedFrom,
+          to: appliedTo,
+          actor: appliedActor,
+          actionType: appliedActionType,
+          dataEntity: appliedDataEntity,
+          targetId: appliedTargetId,
+          outcome: appliedOutcome,
           page: page - 1,
           size: pageSize,
         },
@@ -489,22 +532,46 @@ export default function AuditLogPage() {
       })
       .catch((err) => {
         if (!active || isAbortError(err)) return;
-        setListState((prev) => ({
-          ...prev,
+        setListState({
           settledKey: requestKey,
+          items: [],
+          pagination: {
+            page: 0,
+            size: pageSize,
+            totalElements: 0,
+            totalPages: 1,
+            hasNext: false,
+            hasPrevious: false,
+          },
           error: formatAuditError(err),
-        }));
+        });
       });
 
     return () => {
       active = false;
       controller.abort();
     };
-  }, [appliedDateError, appliedFilters, page, pageSize, requestKey]);
+  }, [
+    appliedDateError,
+    appliedFrom,
+    appliedTo,
+    appliedActor,
+    appliedActionType,
+    appliedDataEntity,
+    appliedTargetId,
+    appliedOutcome,
+    page,
+    pageSize,
+    requestKey,
+  ]);
 
   const isLoading =
     !appliedDateError && listState.settledKey !== requestKey;
-  const items = listState.items;
+  const isError = Boolean(listState.error);
+  const hasSettledOnce = listState.settledKey !== "";
+  const canDisplayCounts =
+    hasSettledOnce && !isLoading && !isError && !appliedDateError;
+  const items = isError ? EMPTY_ITEMS : listState.items;
   const pagination = listState.pagination;
 
   const successCountOnPage = useMemo(
@@ -536,7 +603,7 @@ export default function AuditLogPage() {
       nextDraft.to,
       todayIso,
     );
-    if (!nextDateError) {
+    if (!nextDateError && !areFiltersEqual(nextDraft, appliedFilters)) {
       setAppliedFilters(nextDraft);
       setPage(1);
     }
@@ -560,8 +627,6 @@ export default function AuditLogPage() {
     setReloadNonce((n) => n + 1);
   };
 
-  const hasSettledOnce = listState.settledKey !== "";
-
   return (
     <section>
       <div className="mb-5">
@@ -583,7 +648,7 @@ export default function AuditLogPage() {
           compact
           label="Sự kiện khớp bộ lọc"
           value={
-            hasSettledOnce || !isLoading
+            canDisplayCounts
               ? pagination.totalElements.toLocaleString("vi-VN")
               : "—"
           }
@@ -594,29 +659,27 @@ export default function AuditLogPage() {
         <ReportKpi
           compact
           label="Thành công (trang hiện tại)"
-          value={
-            hasSettledOnce || !isLoading ? String(successCountOnPage) : "—"
-          }
+          value={canDisplayCounts ? String(successCountOnPage) : "—"}
           tone="green"
-          note={`Trên ${items.length} bản ghi đang hiển thị`}
+          note={
+            canDisplayCounts
+              ? `Trên ${items.length} bản ghi đang hiển thị`
+              : "Trạng thái từ máy chủ"
+          }
           icon={<CheckCircle2 aria-hidden="true" className="size-4" />}
         />
         <ReportKpi
           compact
           label="Thất bại (trang hiện tại)"
-          value={
-            hasSettledOnce || !isLoading ? String(failureCountOnPage) : "—"
-          }
+          value={canDisplayCounts ? String(failureCountOnPage) : "—"}
           tone="red"
           note="Cần rà soát truy cập bất thường"
           icon={<AlertTriangle aria-hidden="true" className="size-4" />}
         />
         <ReportKpi
           compact
-          label="Hành động nhạy cảm"
-          value={
-            hasSettledOnce || !isLoading ? String(sensitiveCountOnPage) : "—"
-          }
+          label="Hành động nhạy cảm (trang hiện tại)"
+          value={canDisplayCounts ? String(sensitiveCountOnPage) : "—"}
           tone="amber"
           note="Append-Only · PII đã che"
           icon={<ShieldAlert aria-hidden="true" className="size-4" />}
@@ -759,11 +822,13 @@ export default function AuditLogPage() {
             <div className="flex h-10 items-center whitespace-nowrap rounded-lg bg-subsurface px-3 text-xs text-text-muted">
               Hiển thị:{" "}
               <strong className="mx-1 font-mono text-text-primary">
-                {items.length}
+                {canDisplayCounts ? items.length : "—"}
               </strong>
               /{" "}
               <strong className="ml-1 font-mono text-text-primary">
-                {pagination.totalElements.toLocaleString("vi-VN")}
+                {canDisplayCounts
+                  ? pagination.totalElements.toLocaleString("vi-VN")
+                  : "—"}
               </strong>{" "}
               sự kiện
             </div>
@@ -857,6 +922,15 @@ export default function AuditLogPage() {
                     className="px-4 py-12 text-center text-sm text-text-muted"
                   >
                     Đang tải dữ liệu nhật ký kiểm toán từ máy chủ...
+                  </td>
+                </tr>
+              ) : isError ? (
+                <tr>
+                  <td
+                    colSpan={8}
+                    className="px-4 py-12 text-center text-sm text-critical-text"
+                  >
+                    Không thể tải dữ liệu nhật ký kiểm toán. Vui lòng xem thông báo lỗi phía trên hoặc thử lại.
                   </td>
                 </tr>
               ) : items.length === 0 ? (

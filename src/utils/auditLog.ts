@@ -178,7 +178,6 @@ export const AUDIT_ENTITY_OPTIONS: ReadonlyArray<{
   { value: "report.icd_frequency", label: "Báo cáo tần suất ICD-10" },
   { value: "report.vital_trends", label: "Báo cáo diễn tiến sinh hiệu" },
   // Authentication
-  { value: "auth.login", label: "Đăng nhập" },
   { value: "auth.password", label: "Mật khẩu" },
   { value: "auth.password.change", label: "Đổi mật khẩu" },
   { value: "auth.mfa.enrollment", label: "Đăng ký MFA" },
@@ -231,7 +230,12 @@ export interface AuditDiffFieldRow {
 
 export type StructuredAuditDiff =
   | { kind: "empty" }
-  | { kind: "beforeAfter"; before: unknown; after: unknown }
+  | {
+      kind: "beforeAfter";
+      before: unknown;
+      after: unknown;
+      extra?: Record<string, unknown>;
+    }
   | {
       kind: "fieldPairs";
       rows: AuditDiffFieldRow[];
@@ -241,6 +245,14 @@ export type StructuredAuditDiff =
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function extractSiblingKeys(
+  obj: Record<string, unknown>,
+  omit: readonly string[],
+): Record<string, unknown> | undefined {
+  const entries = Object.entries(obj).filter(([key]) => !omit.includes(key));
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
 function collectFromToPairs(
@@ -276,20 +288,24 @@ export function extractStructuredDiff(changeDiff: unknown): StructuredAuditDiff 
       Object.prototype.hasOwnProperty.call(changeDiff, "before") &&
       Object.prototype.hasOwnProperty.call(changeDiff, "after")
     ) {
+      const extra = extractSiblingKeys(changeDiff, ["before", "after"]);
       return {
         kind: "beforeAfter",
         before: changeDiff.before,
         after: changeDiff.after,
+        ...(extra ? { extra } : {}),
       };
     }
     if (
       Object.prototype.hasOwnProperty.call(changeDiff, "old") &&
       Object.prototype.hasOwnProperty.call(changeDiff, "new")
     ) {
+      const extra = extractSiblingKeys(changeDiff, ["old", "new"]);
       return {
         kind: "beforeAfter",
         before: changeDiff.old,
         after: changeDiff.new,
+        ...(extra ? { extra } : {}),
       };
     }
 

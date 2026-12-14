@@ -57,6 +57,8 @@ describe("AuditLogPage", () => {
     expect(html).toContain("audit-target-id");
     expect(html).toContain("UNMASK");
     expect(html).toContain("RESET_MFA");
+    expect(html).toContain("Hành động nhạy cảm (trang hiện tại)");
+    expect(html).not.toContain("auth.login");
 
     for (const forbidden of FORBIDDEN_MOCK_STRINGS) {
       expect(html).not.toContain(forbidden);
@@ -115,6 +117,37 @@ describe("AuditLogPage", () => {
     expect(html).toContain("Chi tiết nhật ký #log_real_902");
     expect(html).toContain("Đặt lại MFA");
     expect(html).toContain("Bản ghi này không lưu kèm dữ liệu thay đổi");
+  });
+
+  it("renders empty diff state when initialDetail is null and shows sibling keys for before/after", () => {
+    vi.stubGlobal("document", { body: {} });
+    const nullDetailHtml = renderToStaticMarkup(
+      <AuditDrawer
+        item={SAMPLE_ITEM}
+        initialDetail={null}
+        onClose={() => {}}
+      />,
+    );
+    expect(nullDetailHtml).toContain("Bản ghi này không lưu kèm dữ liệu thay đổi");
+
+    const beforeAfterWithExtraHtml = renderToStaticMarkup(
+      <AuditDrawer
+        item={SAMPLE_ITEM}
+        initialDetail={{
+          entry: SAMPLE_ITEM,
+          changeDiff: {
+            before: { status: "ACTIVE" },
+            after: { status: "LOCKED" },
+            reason: "Vi phạm chính sách truy cập",
+          },
+        }}
+        onClose={() => {}}
+      />,
+    );
+    expect(beforeAfterWithExtraHtml).toContain("Dữ liệu trước");
+    expect(beforeAfterWithExtraHtml).toContain("Dữ liệu sau");
+    expect(beforeAfterWithExtraHtml).toContain("Thông tin bổ sung");
+    expect(beforeAfterWithExtraHtml).toContain("Vi phạm chính sách truy cập");
   });
 });
 

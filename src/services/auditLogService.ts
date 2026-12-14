@@ -5,6 +5,7 @@ import type {
   AuditLogSearchResult,
 } from "@/types/analytics";
 import type { PaginationMeta } from "@/types/common";
+import { ApiError } from "./apiError";
 import { httpClient } from "./httpClient";
 
 const AUDIT_LOGS_BASE = "/v1/reports/audit-logs";
@@ -93,8 +94,16 @@ export const auditLogService = {
     logId: string,
     options?: { signal?: AbortSignal },
   ): Promise<AuditLogDetail> {
+    const trimmedId = logId.trim();
+    if (!trimmedId) {
+      throw new ApiError({
+        status: 400,
+        errorCode: "SYS_006",
+        message: "Mã bản ghi nhật ký không hợp lệ.",
+      });
+    }
     return httpClient.get<AuditLogDetail>(
-      `${AUDIT_LOGS_BASE}/${encodeURIComponent(logId.trim())}`,
+      `${AUDIT_LOGS_BASE}/${encodeURIComponent(trimmedId)}`,
       {
         signal: options?.signal,
       },
