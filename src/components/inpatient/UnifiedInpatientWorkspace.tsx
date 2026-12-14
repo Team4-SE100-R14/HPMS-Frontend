@@ -2,11 +2,23 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react"
-import type { AuthUser } from "@/types/account"
+import Button from "@/components/ui/Button"
+import { RefreshCw } from "@/components/ui/Icon"
+import NamedIcon from "@/components/ui/NamedIcon"
+import { useToast } from "@/components/ui/useToast"
 import useInpatient from "@/hooks/useInpatient"
+import { useWardMonitoring } from "@/hooks/useWardMonitoring"
+import { getDetailedErrorMessage } from "@/services/apiError"
+import {
+  formatMonitoringDateTime,
+  formatParameterValue,
+  VITAL_PARAMETER_META,
+  VITAL_PARAMETER_ORDER,
+} from "@/services/monitoringService"
+import type { AuthUser } from "@/types/account"
+import type { VitalSignsResponse } from "@/types/monitoring"
 import {
   addProgressNote,
   allocateBed,
@@ -19,7 +31,6 @@ import {
   findBed,
   findRecord,
   markBedReady,
-  resetInpatientState,
   ROOMS,
   transferBed,
   type Bed,
@@ -28,9 +39,6 @@ import {
   type InpatientRecord,
   type OpResult,
 } from "@/utils/inpatient"
-import Button from "@/components/ui/Button"
-import NamedIcon from "@/components/ui/NamedIcon"
-import { useToast } from "@/components/ui/useToast"
 import AllocationDialog from "./AllocationDialog"
 import BedBoardPage from "./BedBoardPage"
 import DischargeModal from "./DischargeModal"
@@ -38,44 +46,31 @@ import InpatientRecordPage, {
   type RecordDetailTab,
 } from "./InpatientRecordPage"
 import TransferDialog from "./TransferDialog"
+import VitalChart from "./VitalChart"
 import {
   VitalAlertsPanel,
   VitalBanners,
-  VitalDemoPanel,
   VitalEntrySection,
+  VitalHistoryCard,
 } from "./VitalPanels"
 import {
-  assessment,
   canRecordVitals,
-  formatValue,
-  getCurrentTimestamp,
-  initialVitalAlerts,
-  initialVitalHistories,
-  initialVitalSnapshots,
-  METRICS,
-  nowInput,
-  resolveActiveAlerts,
+  classify,
+  levelClasses,
   resolveBedWithVitals,
-  statusFrom,
-  type Connection,
-  type Evaluation,
-  type Level,
-  type MetricKey,
   type RecordVitalSnapshot,
-  type VitalAlertItem,
-  type VitalBanner,
-  type VitalRecord,
   type VitalValues,
   type WardWorkspaceStatus,
 } from "./inpatientVitals"
 
-export type UnifiedWorkspaceTab = "beds" | "waiting" | "alerts"
+export type UnifiedWorkspaceTab = "vitals" | "alerts" | "beds" | "waiting"
 
 export interface UnifiedInpatientWorkspaceProps {
   user: AuthUser
   initialTab?: UnifiedWorkspaceTab
   activeTab?: UnifiedWorkspaceTab
   onTabChange?: (tab: UnifiedWorkspaceTab) => void
+  onRevealWorkspace?: () => void
   resetDetailNonce?: number
   soundEnabled?: boolean
   onStatusChange?: (status: WardWorkspaceStatus) => void
@@ -90,35 +85,47 @@ function isOpError(result: OpResult): result is { ok: false; error: string } {
   return !result.ok
 }
 
-const EMPTY_FORM: Record<MetricKey, string> = {
-  rr: "",
-  spo2: "",
-  pulse: "",
-  sys: "",
-  dia: "",
-  temp: "",
-}
-
 const SELECT =
   "h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-cyan-600"
 
 const TAB_ITEMS: { id: UnifiedWorkspaceTab; label: string }[] = [
-  { id: "beds", label: "Giường" },
-  { id: "waiting", label: "Chờ xếp giường" },
+  { id: "vitals", label: "Theo dõi sinh hiệu" },
   { id: "alerts", label: "Cảnh báo" },
+  { id: "beds", label: "Sơ đồ giường" },
+  { id: "waiting", label: "Chờ xếp giường" },
 ]
+
+function latestVitalsToValues(latest: VitalSignsResponse): VitalValues {
+  return {
+    rr: latest.respiratoryRate,
+    spo2: latest.spo2,
+    pulse: latest.pulseRate,
+    sys: latest.systolicBp,
+    dia: latest.diastolicBp,
+    temp: latest.temperature,
+  }
+}
 
 export default function UnifiedInpatientWorkspace({
   user,
-  initialTab = "beds",
+  initialTab = "vitals",
   activeTab: controlledTab,
   onTabChange,
+  onRevealWorkspace,
   resetDetailNonce = 0,
   soundEnabled = true,
   onStatusChange,
 }: UnifiedInpatientWorkspaceProps) {
   const rawState = useInpatient()
   const { show, node } = useToast()
+
+  const canMonitor = canRecordVitals(user.role)
+  const monitoring = useWardMonitoring({
+    enabled: canMonitor,
+    soundEnabled,
+    onToast: (message, variant) =>
+      show(message, variant === "error" ? "error" : "success"),
+  })
 
   const [localTab, setLocalTab] = useState<UnifiedWorkspaceTab>(initialTab)
   const activeTab = controlledTab ?? localTab
@@ -130,10 +137,11 @@ export default function UnifiedInpatientWorkspace({
 
   // Shared list filters
   const [department, setDepartment] = useState<Department | "">("")
+  const [wardFilter, setWardFilter] = useState("")
   const [room, setRoom] = useState("")
   const [search, setSearch] = useState("")
 
-  // Detail panel state
+  // Detail panel state (legacy bed board record drill-down for FE #36 compatibility)
   const [detailRecordId, setDetailRecordId] = useState<string | null>(null)
   const [detailTab, setDetailTab] =
     useState<RecordDetailTab>("Diễn biến bệnh")
@@ -151,93 +159,41 @@ export default function UnifiedInpatientWorkspace({
     setDetailRecordId(null)
   }
 
-  // Dialog state
+  // Dialog state (for Bed Board actions preserved for FE #36)
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [dialogError, setDialogError] = useState("")
 
-  // Vitals & alerts state keyed by recordId (single source of truth linked to InpatientState)
-  const [snapshots, setSnapshots] = useState<
-    Record<string, RecordVitalSnapshot>
-  >(initialVitalSnapshots)
-  const [histories, setHistories] = useState<Record<string, VitalRecord[]>>(
-    initialVitalHistories,
-  )
-  const [rawAlerts, setRawAlerts] = useState<VitalAlertItem[]>(() =>
-    initialVitalAlerts(rawState),
-  )
-  const [banners, setBanners] = useState<VitalBanner[]>([])
-  const [alertFilter, setAlertFilter] = useState<
-    "all" | "unread" | "red" | "yellow"
-  >("all")
-  const [flashingBedCode, setFlashingBedCode] = useState<string | null>(null)
-
-  // Vital entry form state
-  const [form, setForm] = useState<Record<MetricKey, string>>(EMPTY_FORM)
-  const [measuredAt, setMeasuredAt] = useState(() => nowInput(0))
-  const [currentTime, setCurrentTime] = useState(() => Date.now())
-  const [vitalNote, setVitalNote] = useState("")
-  const [touched, setTouched] = useState<Record<string, boolean>>({})
-  const [evaluation, setEvaluation] = useState<Evaluation | null>(null)
-  const [metric, setMetric] = useState<MetricKey>("spo2")
-  const [thresholdOpen, setThresholdOpen] = useState(false)
-
-  // Demo & SSE simulation controls
-  const [demoOpen, setDemoOpen] = useState(false)
-  const [simulatedMinutes, setSimulatedMinutes] = useState(0)
-  const [connection, setConnection] = useState<Connection>("connected")
-  const [retry, setRetry] = useState(1)
-  const [bellShake, setBellShake] = useState(false)
-  const [scenarioStep, setScenarioStep] = useState<Record<string, number>>({})
-  const triggerLog = useRef<
-    { patientId: string; key: MetricKey; level: Level; minute: number }[]
-  >([])
-  const patientState = useRef<Record<string, "normal" | "yellow" | "red">>({})
-  const alertSequence = useRef(1025)
-  const recordSequence = useRef(143)
-
   useEffect(() => {
-    const timer = window.setInterval(() => setCurrentTime(Date.now()), 30_000)
-    return () => window.clearInterval(timer)
-  }, [])
+    onStatusChange?.(monitoring.wardStatus)
+  }, [monitoring.wardStatus, onStatusChange])
 
-  // Merge InpatientState beds with live vital snapshots
+  // Bridge real monitoring snapshots onto bed records when identifiers align
+  const bedSnapshots = useMemo(() => {
+    const map: Record<string, RecordVitalSnapshot> = {}
+    for (const patient of monitoring.inpatients) {
+      const snap = monitoring.snapshotsByInpatient[patient.inpatientId]
+      if (!snap) continue
+      map[patient.inpatientId] = snap
+      for (const rec of rawState.records) {
+        if (
+          rec.id === patient.inpatientId ||
+          rec.patientCode === patient.patientCode ||
+          (rec.bedCode && rec.bedCode === patient.bedId)
+        ) {
+          map[rec.id] = snap
+        }
+      }
+    }
+    return map
+  }, [monitoring.inpatients, monitoring.snapshotsByInpatient, rawState.records])
+
   const effectiveState = useMemo(
     () => ({
       records: rawState.records,
-      beds: rawState.beds.map((bed) => resolveBedWithVitals(bed, snapshots)),
+      beds: rawState.beds.map((bed) => resolveBedWithVitals(bed, bedSnapshots)),
     }),
-    [rawState, snapshots],
+    [rawState, bedSnapshots],
   )
-
-  // Resolve alerts dynamically against InpatientState (ignores discharged, tracks bed transfers)
-  const activeAlerts = useMemo(
-    () => resolveActiveAlerts(rawAlerts, rawState),
-    [rawAlerts, rawState],
-  )
-
-  const unreadCount = useMemo(
-    () => activeAlerts.filter((item) => !item.acknowledged).length,
-    [activeAlerts],
-  )
-
-  const connectionLabel =
-    connection === "connected"
-      ? "Đang kết nối trực tiếp"
-      : connection === "lost"
-        ? `Mất kết nối - thử lại sau ${retry} giây`
-        : connection === "refreshing"
-          ? "Đang làm mới phiên..."
-          : "Đã kết nối lại"
-
-  useEffect(() => {
-    onStatusChange?.({
-      connectionLabel,
-      connectionProblem:
-        connection === "lost" || connection === "refreshing",
-      unread: unreadCount,
-      bellShake,
-    })
-  }, [bellShake, connection, connectionLabel, onStatusChange, unreadCount])
 
   const detailRecord = detailRecordId
     ? findRecord(effectiveState, detailRecordId)
@@ -250,6 +206,35 @@ export default function UnifiedInpatientWorkspace({
   const roomOptions = ROOMS.filter(
     (item) => !department || item.department === department,
   )
+
+  const wardDepartments = useMemo(() => {
+    return Array.from(
+      new Set(monitoring.inpatients.map((item) => item.departmentCode)),
+    ).filter(Boolean)
+  }, [monitoring.inpatients])
+
+  const filteredInpatients = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase("vi")
+    return monitoring.inpatients.filter((patient) => {
+      if (wardFilter && patient.departmentCode !== wardFilter) return false
+      if (!term) return true
+      return (
+        patient.patientFullName.toLocaleLowerCase("vi").includes(term) ||
+        patient.patientCode.toLocaleLowerCase("vi").includes(term) ||
+        (patient.bedId ?? "").toLocaleLowerCase("vi").includes(term) ||
+        (patient.roomNumber ?? "").toLocaleLowerCase("vi").includes(term) ||
+        patient.departmentCode.toLocaleLowerCase("vi").includes(term)
+      )
+    })
+  }, [monitoring.inpatients, search, wardFilter])
+
+  const alertCountByInpatient = useMemo(() => {
+    const map = new Map<string, number>()
+    for (const alert of monitoring.alerts) {
+      map.set(alert.inpatientId, (map.get(alert.inpatientId) ?? 0) + 1)
+    }
+    return map
+  }, [monitoring.alerts])
 
   const waitingRecords = useMemo(() => {
     const term = search.trim().toLocaleLowerCase("vi")
@@ -266,32 +251,6 @@ export default function UnifiedInpatientWorkspace({
     })
   }, [effectiveState.records, department, search])
 
-  const filteredAlerts = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase("vi")
-    return activeAlerts.filter((item) => {
-      const record = findRecord(effectiveState, item.recordId)
-      if (department && record?.department !== department) return false
-      if (room) {
-        const bed = findBed(effectiveState, item.bedCode)
-        if (bed?.room !== room) return false
-      }
-      if (
-        alertFilter !== "all" &&
-        !(alertFilter === "unread" && !item.acknowledged) &&
-        item.level !== alertFilter
-      ) {
-        return false
-      }
-      if (!term) return true
-      return (
-        item.bedCode.toLocaleLowerCase("vi").includes(term) ||
-        item.patientName.toLocaleLowerCase("vi").includes(term) ||
-        item.patientId.toLocaleLowerCase("vi").includes(term) ||
-        item.recordId.toLocaleLowerCase("vi").includes(term)
-      )
-    })
-  }, [activeAlerts, alertFilter, department, effectiveState, room, search])
-
   const openDialog = (next: Dialog | null) => {
     setDialogError("")
     setDialog(next)
@@ -301,79 +260,24 @@ export default function UnifiedInpatientWorkspace({
     (record: InpatientRecord, tab: RecordDetailTab = "Diễn biến bệnh") => {
       setDetailRecordId(record.id)
       setDetailTab(tab)
-      setEvaluation(null)
-      setForm(EMPTY_FORM)
-      setVitalNote("")
-      setTouched({})
-      setMeasuredAt(nowInput(simulatedMinutes))
     },
-    [simulatedMinutes],
+    [],
   )
 
-  const openRecordById = useCallback(
-    (recordId: string, tab: RecordDetailTab = "Sinh hiệu") => {
-      const target = findRecord(effectiveState, recordId)
-      if (!target) {
-        show("Không tìm thấy hồ sơ nội trú tương ứng.", "error")
-        return
-      }
-      openDetail(target, tab)
+  const openPatientVitals = useCallback(
+    (inpatientId: string) => {
+      setDetailRecordId(null)
+      setWardFilter("")
+      setSearch("")
+      monitoring.selectInpatient(inpatientId)
+      onRevealWorkspace?.()
+      if (onTabChange) onTabChange("vitals")
+      else setLocalTab("vitals")
     },
-    [effectiveState, openDetail, show],
+    [monitoring, onRevealWorkspace, onTabChange],
   )
 
-  const pulseBell = () => {
-    setBellShake(true)
-    if (soundEnabled) {
-      try {
-        const AudioContextClass =
-          window.AudioContext ||
-          (window as typeof window & { webkitAudioContext?: typeof AudioContext })
-            .webkitAudioContext
-        if (AudioContextClass) {
-          const context = new AudioContextClass()
-          const oscillator = context.createOscillator()
-          const gain = context.createGain()
-          oscillator.type = "sine"
-          oscillator.frequency.setValueAtTime(880, context.currentTime)
-          gain.gain.setValueAtTime(0.08, context.currentTime)
-          gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.32)
-          oscillator.connect(gain)
-          gain.connect(context.destination)
-          oscillator.start()
-          oscillator.stop(context.currentTime + 0.32)
-        }
-      } catch {
-        // Audio playback may be blocked by browser autoplay policy.
-      }
-    }
-    window.setTimeout(() => setBellShake(false), 900)
-  }
-
-  const pushBanner = (alert: VitalAlertItem, nowMs: number) => {
-    setBanners((items) =>
-      [
-        {
-          id: `${alert.id}-${nowMs}`,
-          recordId: alert.recordId,
-          bedCode: alert.bedCode,
-          patientName: alert.patientName,
-          level: alert.level,
-          message: `${alert.parameter} ${alert.value}`,
-          time: new Date(nowMs + simulatedMinutes * 60_000).toLocaleTimeString(
-            "vi-VN",
-            { hour: "2-digit", minute: "2-digit" },
-          ),
-        },
-        ...items,
-      ].slice(0, 4),
-    )
-    setFlashingBedCode(alert.bedCode)
-    window.setTimeout(() => setFlashingBedCode(null), 3500)
-    if (alert.level === "red") pulseBell()
-  }
-
-  // Inpatient handlers with strict permission verification
+  // Bed board handlers preserved for FE #36
   const handlePickEmptyBed = (bed: Bed) => {
     if (!canAllocate(user.role)) {
       show("Bạn không có quyền xếp giường (403).", "error")
@@ -442,9 +346,6 @@ export default function UnifiedInpatientWorkspace({
       return
     }
     setDialog(null)
-    setBanners((items) =>
-      items.filter((banner) => banner.recordId !== dischargedId),
-    )
     show(
       `Đã hoàn tất xuất viện. Bệnh án ${dischargedId} đã khóa và giường ${bedCode ?? ""} chuyển sang Bảo trì.`,
     )
@@ -456,377 +357,6 @@ export default function UnifiedInpatientWorkspace({
     if (!isOpError(result)) show("Đã lưu diễn biến bệnh và ký số thành công.")
     else show(result.error, "error")
     return result.ok
-  }
-
-  // Vital validation & recording
-  const vitalErrors = useMemo(() => {
-    const result: Partial<Record<MetricKey | "time", string>> = {}
-    const values = Object.fromEntries(
-      METRICS.map((item) => [
-        item.key,
-        form[item.key] === "" ? null : Number(form[item.key]),
-      ]),
-    ) as unknown as VitalValues
-    const bounds: Record<MetricKey, [number, number]> = {
-      rr: [8, 60],
-      spo2: [50, 100],
-      pulse: [30, 250],
-      sys: [50, 260],
-      dia: [30, 160],
-      temp: [30, 45],
-    }
-    METRICS.forEach(({ key }) => {
-      const value = values[key]
-      if (
-        value !== null &&
-        (value < bounds[key][0] ||
-          value > bounds[key][1] ||
-          (key !== "temp" && !Number.isInteger(value)))
-      ) {
-        result[key] = "Giá trị nằm ngoài giới hạn sinh lý cho phép."
-      }
-    })
-    if (
-      values.sys !== null &&
-      values.dia !== null &&
-      values.dia >= values.sys
-    ) {
-      result.sys = "Giá trị nằm ngoài giới hạn sinh lý cho phép."
-      result.dia = "Giá trị nằm ngoài giới hạn sinh lý cho phép."
-    }
-    if (!measuredAt) result.time = "Vui lòng nhập thời gian đo."
-    else if (
-      new Date(measuredAt).getTime() >
-      currentTime + simulatedMinutes * 60_000 + 30_000
-    ) {
-      result.time = "Thời gian đo không được lớn hơn thời điểm hiện tại."
-    }
-    return result
-  }, [currentTime, form, measuredAt, simulatedMinutes])
-
-  const createAlertFromEvaluation = (
-    target: InpatientRecord,
-    values: VitalValues,
-    result: ReturnType<typeof assessment>,
-    nowMs: number,
-  ) => {
-    const minute = simulatedMinutes
-    const violations = METRICS.filter(
-      (item) => result.levels[item.key] === result.result,
-    )
-    const previousState = patientState.current[target.patientCode]
-    const escalated = previousState === "yellow" && result.result === "red"
-    const retriggered =
-      previousState === "normal" &&
-      triggerLog.current.some((log) => log.patientId === target.patientCode)
-    const duplicate =
-      !escalated &&
-      violations.some((item) =>
-        triggerLog.current.some(
-          (log) =>
-            log.patientId === target.patientCode &&
-            log.key === item.key &&
-            log.level === result.result &&
-            minute - log.minute < 15,
-        ),
-      )
-
-    patientState.current[target.patientCode] = result.result
-    if (duplicate) {
-      return "Cảnh báo tương tự đã được tạo (< 15 phút) nên không tạo cảnh báo trùng. Số liệu mới vẫn được cập nhật trên màn hình."
-    }
-
-    const id = `CB-${alertSequence.current++}`
-    violations.forEach((item) =>
-      triggerLog.current.push({
-        patientId: target.patientCode,
-        key: item.key,
-        level: result.result,
-        minute,
-      }),
-    )
-    const item: VitalAlertItem = {
-      id,
-      recordId: target.id,
-      bedCode: target.bedCode ?? "—",
-      patientId: target.patientCode,
-      patientName: target.patientName,
-      level: result.result as "red" | "yellow",
-      parameter: violations.map((value) => value.label).join(", "),
-      value: violations
-        .map((value) => formatValue(value.key, values[value.key]))
-        .join(", "),
-      time: new Date(nowMs + simulatedMinutes * 60_000).toLocaleTimeString(
-        "vi-VN",
-        { hour: "2-digit", minute: "2-digit" },
-      ),
-      acknowledged: false,
-    }
-    setRawAlerts((items) => [item, ...items])
-    if (connection !== "lost") pushBanner(item, nowMs)
-    if (escalated) {
-      return `Chỉ số xấu đi từ Vàng sang Đỏ: bỏ qua thời gian chống trùng, đã tạo cảnh báo ĐỎ mới ${id} ngay lập tức.`
-    }
-    if (retriggered) {
-      return `Chỉ số đã trở về bình thường rồi vi phạm lại: đặt lại bộ đếm 15 phút và tạo cảnh báo mới ${id}.`
-    }
-    return `Đã tạo cảnh báo mới ${id} và phát tới toàn khoa.`
-  }
-
-  const handleSaveVitals = () => {
-    if (!canRecordVitals(user.role)) {
-      show("Bạn không có quyền nhập sinh hiệu (403).", "error")
-      return
-    }
-    setTouched(
-      Object.fromEntries(
-        [...METRICS.map((item) => item.key), "time"].map((key) => [key, true]),
-      ),
-    )
-    if (
-      !detailRecord ||
-      detailRecord.status !== "treating" ||
-      Object.keys(vitalErrors).length > 0
-    ) {
-      return
-    }
-
-    const values = Object.fromEntries(
-      METRICS.map((item) => [
-        item.key,
-        form[item.key] === "" ? null : Number(form[item.key]),
-      ]),
-    ) as unknown as VitalValues
-    const nowMs = getCurrentTimestamp()
-    const result = assessment(values)
-    let outcome = "Không tạo cảnh báo."
-    if (result.result === "normal") {
-      patientState.current[detailRecord.patientCode] = "normal"
-    } else {
-      outcome = createAlertFromEvaluation(detailRecord, values, result, nowMs)
-    }
-
-    const id = `SH-26-0${recordSequence.current++}`
-    const measuredTimeLabel = new Date(measuredAt).toLocaleTimeString("vi-VN", {
-      hour: "2-digit",
-      minute: "2-digit",
-    })
-    const newRecord: VitalRecord = {
-      id,
-      recordId: detailRecord.id,
-      time: new Date(measuredAt).toLocaleString("vi-VN", {
-        day: "2-digit",
-        month: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-      ...values,
-      recorder: user.name,
-      note: vitalNote.trim() || undefined,
-    }
-
-    const firstViolation = METRICS.find(
-      (item) => result.levels[item.key] === result.result,
-    )
-    const alertText =
-      result.result !== "normal" && firstViolation
-        ? `${firstViolation.short} ${formatValue(
-            firstViolation.key,
-            values[firstViolation.key],
-          )} - ${measuredTimeLabel}`
-        : undefined
-
-    setHistories((current) => ({
-      ...current,
-      [detailRecord.id]: [newRecord, ...(current[detailRecord.id] || [])],
-    }))
-    setSnapshots((current) => ({
-      ...current,
-      [detailRecord.id]: {
-        values,
-        measuredAt: measuredTimeLabel,
-        status: statusFrom(values),
-        alertText,
-      },
-    }))
-    setEvaluation({ values, ...result, outcome })
-    show(`Đã lưu phiếu sinh hiệu ${id}`)
-    setForm(EMPTY_FORM)
-    setVitalNote("")
-    setMeasuredAt(nowInput(simulatedMinutes))
-    setTouched({})
-  }
-
-  // Demo helpers linked to real InpatientState beds & records
-  const simulateAlert = (
-    bedCode: string,
-    level: "red" | "yellow",
-    forcePush = false,
-  ) => {
-    const bed = findBed(effectiveState, bedCode)
-    const record = bed?.recordId
-      ? findRecord(effectiveState, bed.recordId)
-      : effectiveState.records.find((r) => r.status === "treating")
-    if (!record || record.status !== "treating" || !record.bedCode) {
-      show(
-        `Giường ${bedCode} hiện không có người bệnh đang điều trị để phát cảnh báo.`,
-        "error",
-      )
-      return
-    }
-    const nowMs = getCurrentTimestamp()
-    const timeLabel = new Date(
-      nowMs + simulatedMinutes * 60_000,
-    ).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
-    const item: VitalAlertItem = {
-      id: `CB-${alertSequence.current++}`,
-      recordId: record.id,
-      bedCode: record.bedCode,
-      patientId: record.patientCode,
-      patientName: record.patientName,
-      level,
-      parameter: level === "red" ? "SpO2" : "Mạch / Nhịp thở",
-      value: level === "red" ? "88%" : "112 bpm / 22 lần/phút",
-      time: timeLabel,
-      acknowledged: false,
-    }
-    setRawAlerts((items) => [item, ...items])
-    setSnapshots((current) => {
-      const existing = current[record.id]?.values ?? {
-        rr: 18,
-        spo2: 96,
-        pulse: 82,
-        sys: 120,
-        dia: 80,
-        temp: 37.0,
-      }
-      const nextValues: VitalValues =
-        level === "red"
-          ? { ...existing, spo2: 88 }
-          : { ...existing, pulse: 112, rr: 22 }
-      return {
-        ...current,
-        [record.id]: {
-          values: nextValues,
-          measuredAt: timeLabel,
-          status: level,
-          alertText:
-            level === "red"
-              ? `SpO2 88% - ${timeLabel}`
-              : `Mạch 112 · NT 22 - ${timeLabel}`,
-        },
-      }
-    })
-    if (forcePush || connection !== "lost") pushBanner(item, nowMs)
-  }
-
-  const fillScenario = (scenario: string) => {
-    const targetRecord =
-      detailRecord && detailRecord.status === "treating"
-        ? detailRecord
-        : effectiveState.records.find((item) => item.id === "BA-26-0053") ??
-          effectiveState.records.find((item) => item.status === "treating")
-    if (targetRecord && (!detailRecord || detailTab !== "Sinh hiệu")) {
-      openDetail(targetRecord, "Sinh hiệu")
-    }
-    const values: Record<MetricKey, string> = {
-      rr: "16",
-      spo2: "98",
-      pulse: "78",
-      sys: "120",
-      dia: "80",
-      temp: "36.8",
-    }
-    if (scenario === "yellow") {
-      Object.assign(values, {
-        rr: "22",
-        spo2: "93",
-        pulse: "88",
-        sys: "125",
-        dia: "80",
-        temp: "37.0",
-      })
-    }
-    if (scenario === "red") {
-      Object.assign(values, {
-        rr: "24",
-        spo2: "88",
-        pulse: "135",
-        sys: "105",
-        dia: "70",
-        temp: "38.0",
-      })
-    }
-    if (scenario === "missing") {
-      Object.assign(values, {
-        rr: "",
-        spo2: "96",
-        pulse: "80",
-        sys: "",
-        dia: "",
-        temp: "",
-      })
-    }
-    if (scenario === "invalid") {
-      Object.assign(values, {
-        rr: "16",
-        spo2: "98",
-        pulse: "78",
-        sys: "80",
-        dia: "95",
-        temp: "46.5",
-      })
-    }
-    if (scenario === "oscillate") {
-      const step = scenarioStep.oscillate || 0
-      Object.assign(values, {
-        rr: "22",
-        pulse: String([110, 115, 118][step % 3]),
-      })
-      setScenarioStep((current) => ({ ...current, oscillate: step + 1 }))
-    }
-    if (scenario === "escalate") {
-      const step = scenarioStep.escalate || 0
-      Object.assign(
-        values,
-        step % 2 === 0
-          ? { rr: "22", spo2: "92" }
-          : { rr: "16", spo2: "89" },
-      )
-      setScenarioStep((current) => ({ ...current, escalate: step + 1 }))
-    }
-    if (scenario === "retrigger") {
-      const step = scenarioStep.retrigger || 0
-      Object.assign(
-        values,
-        step % 2 === 0
-          ? { rr: "16", spo2: "98", pulse: "78" }
-          : { rr: "22", spo2: "93", pulse: "110" },
-      )
-      setScenarioStep((current) => ({ ...current, retrigger: step + 1 }))
-    }
-    setForm(values)
-    setTouched({})
-    setEvaluation(null)
-  }
-
-  const resetMock = () => {
-    resetInpatientState()
-    setSnapshots(initialVitalSnapshots())
-    setHistories(initialVitalHistories())
-    setRawAlerts(initialVitalAlerts(rawState))
-    setBanners([])
-    setConnection("connected")
-    setSimulatedMinutes(0)
-    triggerLog.current = []
-    patientState.current = {}
-    alertSequence.current = 1025
-    recordSequence.current = 143
-    setEvaluation(null)
-    setForm(EMPTY_FORM)
-    setMeasuredAt(nowInput(0))
-    setDetailRecordId(null)
-    show("Đã đặt lại dữ liệu nội trú & sinh hiệu về mặc định.")
   }
 
   const handleTabKeyDown = (
@@ -842,6 +372,33 @@ export default function UnifiedInpatientWorkspace({
     setActiveTab(TAB_ITEMS[nextIndex].id)
   }
 
+  const matchedDetailInpatient = detailRecord
+    ? monitoring.inpatients.find(
+        (item) =>
+          item.inpatientId === detailRecord.id ||
+          item.patientCode === detailRecord.patientCode ||
+          (detailRecord.bedCode && item.bedId === detailRecord.bedCode),
+      )
+    : undefined
+
+  const activeInpatient = monitoring.selectedInpatient
+  const activeContextForSelected =
+    activeInpatient &&
+    monitoring.context?.inpatientId === activeInpatient.inpatientId
+      ? monitoring.context
+      : null
+  const latestVitals = activeContextForSelected?.latestVitals ?? null
+  const activeChartRecords = activeInpatient
+    ? monitoring.chartRecords.filter(
+        (item) => item.inpatientId === activeInpatient.inpatientId,
+      )
+    : []
+  const activeHistoryItems = activeInpatient
+    ? monitoring.historyItems.filter(
+        (item) => item.inpatientId === activeInpatient.inpatientId,
+      )
+    : []
+
   return (
     <main className="mx-auto max-w-[1600px] p-4 md:p-6 lg:p-8">
       {detailRecord ? (
@@ -851,7 +408,13 @@ export default function UnifiedInpatientWorkspace({
           bed={findBed(effectiveState, detailRecord.bedCode)}
           role={user.role}
           initialTab={detailTab}
-          vitalSnapshot={snapshots[detailRecord.id]}
+          vitalSnapshot={bedSnapshots[detailRecord.id]}
+          vitalRecords={
+            matchedDetailInpatient &&
+            matchedDetailInpatient.inpatientId === monitoring.selectedInpatientId
+              ? monitoring.chartRecords
+              : []
+          }
           backLabel="← Quay lại Nội trú & giường bệnh"
           onBack={() => setDetailRecordId(null)}
           onTransfer={() =>
@@ -862,60 +425,71 @@ export default function UnifiedInpatientWorkspace({
           }
           onAddNote={handleAddNote}
           vitalSection={
-            <VitalEntrySection
-              record={detailRecord}
-              canEdit={canRecordVitals(user.role)}
-              form={form}
-              setForm={setForm}
-              measuredAt={measuredAt}
-              setMeasuredAt={setMeasuredAt}
-              note={vitalNote}
-              setNote={setVitalNote}
-              touched={touched}
-              setTouched={setTouched}
-              errors={vitalErrors}
-              evaluation={evaluation}
-              histories={histories[detailRecord.id] || []}
-              metric={metric}
-              setMetric={setMetric}
-              thresholdOpen={thresholdOpen}
-              setThresholdOpen={setThresholdOpen}
-              onSave={handleSaveVitals}
-              onClear={() => {
-                setForm(EMPTY_FORM)
-                setVitalNote("")
-                setTouched({})
-                setEvaluation(null)
-              }}
-            />
+            matchedDetailInpatient ? (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cyan-200 bg-cyan-50 p-4">
+                  <div>
+                    <p className="text-sm font-bold text-cyan-950">
+                      Theo dõi sinh hiệu trực tuyến trên máy chủ
+                    </p>
+                    <p className="text-xs text-cyan-800">
+                      Bệnh nhân {matchedDetailInpatient.patientFullName} ({matchedDetailInpatient.patientCode}) đang điều trị tại {matchedDetailInpatient.departmentCode}.
+                    </p>
+                  </div>
+                  <Button
+                    onClick={() =>
+                      openPatientVitals(matchedDetailInpatient.inpatientId)
+                    }
+                  >
+                    Mở bảng nhập &amp; lịch sử sinh hiệu
+                  </Button>
+                </div>
+                <VitalChart
+                  records={
+                    matchedDetailInpatient.inpatientId ===
+                    monitoring.selectedInpatientId
+                      ? activeChartRecords
+                      : []
+                  }
+                  loading={
+                    matchedDetailInpatient.inpatientId ===
+                    monitoring.selectedInpatientId
+                      ? monitoring.historyLoading
+                      : false
+                  }
+                  error={
+                    matchedDetailInpatient.inpatientId ===
+                    monitoring.selectedInpatientId
+                      ? monitoring.historyError
+                      : null
+                  }
+                  onRetry={() => void monitoring.refreshAll()}
+                />
+              </div>
+            ) : (
+              <VitalChart records={[]} />
+            )
           }
         />
       ) : (
         <div className="space-y-6">
-          {/* Header & Capacity Summary */}
+          {/* Header & Live Monitoring Summary */}
           <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-brand-deep">
-                Nội trú · Sinh hiệu · Điều phối giường
+                Nội trú · Sinh hiệu · Cảnh báo trực tuyến
               </p>
               <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-slate-900">
-                Nội trú &amp; giường bệnh
+                Theo dõi nội trú &amp; sinh hiệu
               </h1>
               <p className="mt-1 text-sm text-slate-500">
-                Quản lý giường, hàng chờ xếp giường, hồ sơ nội trú, sinh hiệu và
-                cảnh báo tại cùng một không gian
+                Nhập và hủy phiếu sinh hiệu theo thời gian thực, nhận cảnh báo đỏ/vàng qua luồng SSE
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
-                Trống: <span className="text-sm">{counts.empty}</span>
-              </span>
-              <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700">
-                Đang sử dụng:{" "}
-                <span className="text-sm">{counts.occupied}</span>
-              </span>
-              <span className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-600">
-                Bảo trì: <span className="text-sm">{counts.maintenance}</span>
+              <span className="rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1.5 text-xs font-bold text-cyan-800">
+                Đang điều trị:{" "}
+                <span className="text-sm">{monitoring.inpatients.length}</span>
               </span>
               <button
                 type="button"
@@ -923,26 +497,40 @@ export default function UnifiedInpatientWorkspace({
                 className="cursor-pointer rounded-full border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 transition-colors hover:bg-red-100"
               >
                 Cảnh báo chưa xác nhận:{" "}
-                <span className="text-sm">{unreadCount}</span>
+                <span className="text-sm">{monitoring.alerts.length}</span>
               </button>
+              <Button
+                variant="secondary"
+                disabled={monitoring.resyncing || monitoring.inpatientsLoading}
+                onClick={() => void monitoring.refreshAll()}
+                className="inline-flex items-center gap-1.5 !px-3 !py-1.5 text-xs"
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={`h-3.5 w-3.5 ${monitoring.resyncing ? "animate-spin" : ""}`}
+                />
+                Làm mới
+              </Button>
             </div>
           </div>
 
-          {/* Unified Filters + Workspace Tabs */}
+          {/* Unified Tabs & Filters */}
           <div className="rounded-xl border border-slate-200 bg-white shadow-sm">
             <div
               className="flex overflow-x-auto border-b border-slate-200 px-4"
               role="tablist"
-              aria-label="Phân khu Nội trú và giường bệnh"
+              aria-label="Phân khu Nội trú và theo dõi sinh hiệu"
             >
               {TAB_ITEMS.map((tab, index) => {
                 const selected = activeTab === tab.id
                 const badge =
-                  tab.id === "waiting"
-                    ? waitingRecords.length
+                  tab.id === "vitals"
+                    ? monitoring.inpatients.length
                     : tab.id === "alerts"
-                      ? unreadCount
-                      : counts.total
+                      ? monitoring.alerts.length
+                      : tab.id === "waiting"
+                        ? waitingRecords.length
+                        : counts.total
                 return (
                   <button
                     key={tab.id}
@@ -963,7 +551,7 @@ export default function UnifiedInpatientWorkspace({
                     <span>{tab.label}</span>
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                        tab.id === "alerts" && unreadCount > 0
+                        tab.id === "alerts" && monitoring.alerts.length > 0
                           ? "bg-red-600 text-white"
                           : selected
                             ? "bg-cyan-50 text-cyan-800"
@@ -977,72 +565,411 @@ export default function UnifiedInpatientWorkspace({
               })}
             </div>
 
-            <div className="flex flex-col gap-3 p-3 md:flex-row">
-              <select
-                aria-label="Lọc theo khoa"
-                value={department}
-                onChange={(event) => {
-                  const nextDept = event.target.value as Department | ""
-                  setDepartment(nextDept)
-                  if (
-                    room &&
-                    nextDept &&
-                    !ROOMS.some(
-                      (item) =>
-                        item.name === room && item.department === nextDept,
-                    )
-                  ) {
-                    setRoom("")
-                  }
-                }}
-                className={SELECT}
-              >
-                <option value="">Tất cả khoa</option>
-                {DEPARTMENTS.map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
-              <select
-                aria-label="Lọc theo phòng"
-                value={room}
-                onChange={(event) => setRoom(event.target.value)}
-                className={SELECT}
-              >
-                <option value="">Tất cả phòng / khu</option>
-                {roomOptions.map((item) => (
-                  <option key={item.name}>{item.name}</option>
-                ))}
-              </select>
-              <div className="relative flex-1 md:max-w-md">
-                <NamedIcon
-                  name="search"
-                  className="absolute left-3 top-2.5 size-5 text-slate-400"
-                />
-                <input
-                  aria-label="Tìm theo tên bệnh nhân, mã bệnh nhân hoặc mã giường"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Tìm theo mã giường, tên hoặc mã bệnh nhân..."
-                  className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-cyan-600 focus:bg-white focus:ring-3 focus:ring-cyan-100"
-                />
-              </div>
-              {(department || room || search) && (
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setDepartment("")
-                    setRoom("")
-                    setSearch("")
-                  }}
-                  className="text-xs text-slate-600"
+            {activeTab === "vitals" ? (
+              <div className="flex flex-col gap-3 p-3 md:flex-row">
+                <select
+                  aria-label="Lọc theo khoa điều trị"
+                  value={wardFilter}
+                  onChange={(event) => setWardFilter(event.target.value)}
+                  className={SELECT}
                 >
-                  Xóa bộ lọc
-                </Button>
-              )}
-            </div>
+                  <option value="">Tất cả khoa phụ trách</option>
+                  {wardDepartments.map((deptCode) => (
+                    <option key={deptCode} value={deptCode}>
+                      {deptCode}
+                    </option>
+                  ))}
+                </select>
+                <div className="relative flex-1 md:max-w-md">
+                  <NamedIcon
+                    name="search"
+                    className="absolute left-3 top-2.5 size-5 text-slate-400"
+                  />
+                  <input
+                    aria-label="Tìm bệnh nhân nội trú"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Tìm tên bệnh nhân, mã BN, phòng hoặc mã giường..."
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-cyan-600 focus:bg-white focus:ring-3 focus:ring-cyan-100"
+                  />
+                </div>
+                {(wardFilter || search) && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setWardFilter("")
+                      setSearch("")
+                    }}
+                    className="text-xs text-slate-600"
+                  >
+                    Xóa bộ lọc
+                  </Button>
+                )}
+              </div>
+            ) : activeTab !== "alerts" ? (
+              <div className="flex flex-col gap-3 p-3 md:flex-row">
+                <select
+                  aria-label="Lọc theo khoa"
+                  value={department}
+                  onChange={(event) => {
+                    const nextDept = event.target.value as Department | ""
+                    setDepartment(nextDept)
+                    if (
+                      room &&
+                      nextDept &&
+                      !ROOMS.some(
+                        (item) =>
+                          item.name === room && item.department === nextDept,
+                      )
+                    ) {
+                      setRoom("")
+                    }
+                  }}
+                  className={SELECT}
+                >
+                  <option value="">Tất cả khoa</option>
+                  {DEPARTMENTS.map((item) => (
+                    <option key={item}>{item}</option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Lọc theo phòng"
+                  value={room}
+                  onChange={(event) => setRoom(event.target.value)}
+                  className={SELECT}
+                >
+                  <option value="">Tất cả phòng / khu</option>
+                  {roomOptions.map((item) => (
+                    <option key={item.name}>{item.name}</option>
+                  ))}
+                </select>
+                <div className="relative flex-1 md:max-w-md">
+                  <NamedIcon
+                    name="search"
+                    className="absolute left-3 top-2.5 size-5 text-slate-400"
+                  />
+                  <input
+                    aria-label="Tìm theo tên bệnh nhân, mã bệnh nhân hoặc mã giường"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Tìm theo mã giường, tên hoặc mã bệnh nhân..."
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-cyan-600 focus:bg-white focus:ring-3 focus:ring-cyan-100"
+                  />
+                </div>
+                {(department || room || search) && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setDepartment("")
+                      setRoom("")
+                      setSearch("")
+                    }}
+                    className="text-xs text-slate-600"
+                  >
+                    Xóa bộ lọc
+                  </Button>
+                )}
+              </div>
+            ) : null}
           </div>
 
           {/* Tab Panels */}
+          {activeTab === "vitals" && (
+            <div
+              role="tabpanel"
+              id="unified-panel-vitals"
+              aria-labelledby="unified-tab-vitals"
+              className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[340px_minmax(0,1fr)]"
+            >
+              {/* Left Sidebar: Admitted Patients */}
+              <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div className="border-b border-slate-200 px-4 py-3.5">
+                  <h2 className="font-display text-sm font-bold text-slate-900">
+                    Bệnh nhân đang điều trị ({filteredInpatients.length})
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Chọn bệnh nhân để ghi nhận và theo dõi sinh hiệu
+                  </p>
+                </div>
+
+                {monitoring.inpatientsError ? (
+                  <div className="space-y-3 p-5 text-center">
+                    <p className="text-sm text-red-700">
+                      {monitoring.inpatientsError}
+                    </p>
+                    <Button
+                      variant="secondary"
+                      onClick={() => void monitoring.refreshAll()}
+                    >
+                      Thử tải lại
+                    </Button>
+                  </div>
+                ) : monitoring.inpatientsLoading ? (
+                  <div className="p-6 text-center text-sm text-slate-500">
+                    Đang tải danh sách bệnh nhân nội trú...
+                  </div>
+                ) : filteredInpatients.length === 0 ? (
+                  <div className="p-6 text-center text-sm text-slate-500">
+                    Không có bệnh nhân nội trú nào phù hợp trong phạm vi khoa phụ trách.
+                  </div>
+                ) : (
+                  <ul className="max-h-[42rem] divide-y divide-slate-200 overflow-y-auto">
+                    {filteredInpatients.map((patient) => {
+                      const selected =
+                        patient.inpatientId === monitoring.selectedInpatientId
+                      const snapshot =
+                        monitoring.snapshotsByInpatient[patient.inpatientId]
+                      const patientAlerts =
+                        alertCountByInpatient.get(patient.inpatientId) ?? 0
+
+                      return (
+                        <li key={patient.inpatientId}>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              monitoring.selectInpatient(patient.inpatientId)
+                            }
+                            aria-current={selected ? "true" : undefined}
+                            className={`w-full cursor-pointer px-4 py-3.5 text-left transition-colors ${
+                              selected
+                                ? "bg-cyan-50/90 ring-1 ring-inset ring-cyan-200"
+                                : "hover:bg-slate-50"
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="truncate font-heading text-sm font-bold text-slate-900">
+                                  {patient.patientFullName}
+                                </p>
+                                <p className="mt-0.5 font-mono text-xs font-semibold text-cyan-800">
+                                  {patient.patientCode}
+                                </p>
+                              </div>
+                              {patientAlerts > 0 && (
+                                <span className="shrink-0 rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                                  {patientAlerts} CB
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                              <span>
+                                {[
+                                  patient.departmentCode,
+                                  patient.roomNumber
+                                    ? `P.${patient.roomNumber}`
+                                    : null,
+                                  patient.bedId,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </span>
+                              {snapshot && (
+                                <span
+                                  className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                                    snapshot.status === "red"
+                                      ? levelClasses.red
+                                      : snapshot.status === "yellow"
+                                        ? levelClasses.yellow
+                                        : snapshot.status === "incomplete"
+                                          ? levelClasses.missing
+                                          : levelClasses.normal
+                                  }`}
+                                >
+                                  {snapshot.status === "red"
+                                    ? "Đỏ"
+                                    : snapshot.status === "yellow"
+                                      ? "Vàng"
+                                      : snapshot.status === "incomplete"
+                                        ? "Thiếu"
+                                        : "Ổn định"}
+                                </span>
+                              )}
+                            </div>
+                          </button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </section>
+
+              {/* Right Workspace: Selected Inpatient Vitals */}
+              <div className="space-y-5">
+                {!activeInpatient ? (
+                  monitoring.selectedInpatientId &&
+                  (monitoring.inpatientsLoading || monitoring.contextLoading) ? (
+                    <section className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+                      Đang tải hồ sơ sinh hiệu của bệnh nhân...
+                    </section>
+                  ) : (
+                    <section className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
+                      Hãy chọn một bệnh nhân đang điều trị ở danh sách bên trái để xem bối cảnh ngưỡng sinh lý, biểu đồ xu hướng và nhập phiếu sinh hiệu.
+                    </section>
+                  )
+                ) : (
+                  <>
+                    {/* Patient Context & Latest Vitals Summary */}
+                    <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+                      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="font-display text-xl font-bold text-slate-900">
+                              {activeInpatient.patientFullName}
+                            </h2>
+                            <span className="rounded-full bg-cyan-50 px-2.5 py-0.5 font-mono text-xs font-bold text-cyan-800">
+                              {activeInpatient.patientCode}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs text-slate-500">
+                            {activeInpatient.departmentCode} · Phòng{" "}
+                            {activeInpatient.roomNumber ?? "Chưa xếp"} · Giường{" "}
+                            {activeInpatient.bedId ?? "Chưa xếp"} · Nhập viện:{" "}
+                            {formatMonitoringDateTime(activeInpatient.admittedAt)}
+                          </p>
+                        </div>
+
+                        {!monitoring.contextLoading &&
+                          !monitoring.contextError &&
+                          latestVitals && (
+                            <div className="text-left sm:text-right">
+                              <span className="text-xs font-semibold text-slate-500">
+                                Phiếu hợp lệ gần nhất:{" "}
+                                <strong className="font-mono text-cyan-800">
+                                  {latestVitals.vitalsCode}
+                                </strong>
+                              </span>
+                              <p className="text-xs text-slate-500">
+                                Đo lúc {formatMonitoringDateTime(latestVitals.measuredAt)}
+                              </p>
+                            </div>
+                          )}
+                      </div>
+
+                      {monitoring.contextError ? (
+                        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                          {monitoring.contextError}
+                        </div>
+                      ) : monitoring.contextLoading && !activeContextForSelected ? (
+                        <div className="mt-4 text-xs text-slate-500">
+                          Đang tải chỉ số gần nhất và giới hạn sinh lý...
+                        </div>
+                      ) : latestVitals ? (
+                        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                          {(() => {
+                            const values = latestVitalsToValues(latestVitals)
+                            const mapKey: Record<
+                              (typeof VITAL_PARAMETER_ORDER)[number],
+                              keyof VitalValues
+                            > = {
+                              RESPIRATORY_RATE: "rr",
+                              SPO2: "spo2",
+                              PULSE_RATE: "pulse",
+                              SYSTOLIC_BP: "sys",
+                              DIASTOLIC_BP: "dia",
+                              TEMPERATURE: "temp",
+                            }
+                            return VITAL_PARAMETER_ORDER.map((parameter) => {
+                              const key = mapKey[parameter]
+                              const val = values[key]
+                              const level = classify(key, val)
+                              const meta = VITAL_PARAMETER_META[parameter]
+                              return (
+                                <div
+                                  key={parameter}
+                                  className={`rounded-lg border px-3 py-2 ${levelClasses[level]}`}
+                                >
+                                  <div className="text-[11px] font-medium opacity-80">
+                                    {meta.label}
+                                  </div>
+                                  <div className="mt-0.5 font-mono text-sm font-bold">
+                                    {val === null
+                                      ? "Thiếu"
+                                      : formatParameterValue(parameter, val)}
+                                  </div>
+                                </div>
+                              )
+                            })
+                          })()}
+                        </div>
+                      ) : (
+                        <p className="mt-4 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-500">
+                          Bệnh nhân chưa có phiếu sinh hiệu hợp lệ nào.
+                        </p>
+                      )}
+                    </section>
+
+                    <VitalEntrySection
+                      patient={activeInpatient}
+                      context={activeContextForSelected}
+                      canRecord={canMonitor}
+                      submitting={monitoring.submittingVitals}
+                      suppressedParameters={
+                        monitoring.suppressedNotice?.inpatientId ===
+                        activeInpatient.inpatientId
+                          ? monitoring.suppressedNotice.parameters
+                          : undefined
+                      }
+                      onSubmit={monitoring.submitVitals}
+                      onSuccess={(saved) =>
+                        show(
+                          `Đã lưu phiếu sinh hiệu ${saved.vitalsCode} cho ${activeInpatient.patientFullName}.`,
+                        )
+                      }
+                    />
+
+                    <VitalChart
+                      records={activeChartRecords}
+                      loading={monitoring.historyLoading}
+                      error={monitoring.historyError}
+                      onRetry={() => void monitoring.refreshAll()}
+                    />
+
+                    <VitalHistoryCard
+                      items={activeHistoryItems}
+                      meta={monitoring.historyMeta}
+                      loading={monitoring.historyLoading}
+                      error={monitoring.historyError}
+                      includeVoided={monitoring.includeVoided}
+                      canVoid={canMonitor}
+                      onToggleIncludeVoided={monitoring.setIncludeVoided}
+                      onPageChange={monitoring.setHistoryPage}
+                      onVoid={async (vitalsId, reason) => {
+                        await monitoring.submitVoidVitals(vitalsId, reason)
+                        show("Đã hủy phiếu sinh hiệu và cập nhật trạng thái khoa.")
+                      }}
+                      onRetry={() => void monitoring.refreshAll()}
+                    />
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "alerts" && (
+            <div
+              role="tabpanel"
+              id="unified-panel-alerts"
+              aria-labelledby="unified-tab-alerts"
+            >
+              <VitalAlertsPanel
+                alerts={monitoring.alerts}
+                loading={monitoring.alertsLoading}
+                error={monitoring.alertsError}
+                sseState={monitoring.sseState}
+                lastEventId={monitoring.lastEventId}
+                resyncing={monitoring.resyncing}
+                acknowledgingId={monitoring.acknowledgingId}
+                onAcknowledge={async (alertId) => {
+                  await monitoring.submitAcknowledgeAlert(alertId)
+                  show("Đã xác nhận tiếp nhận cảnh báo y tế.")
+                }}
+                onOpenPatient={openPatientVitals}
+                onRefresh={() => void monitoring.refreshAll()}
+              />
+            </div>
+          )}
+
           {activeTab === "beds" && (
             <div
               role="tabpanel"
@@ -1061,8 +988,7 @@ export default function UnifiedInpatientWorkspace({
                 hideHeader
                 hideFilters
                 hideWaitingSidebar
-                vitalSnapshots={snapshots}
-                flashingBedCode={flashingBedCode}
+                vitalSnapshots={bedSnapshots}
                 onAllocate={(target) =>
                   openDialog({ kind: "allocate", recordId: target.id })
                 }
@@ -1071,7 +997,19 @@ export default function UnifiedInpatientWorkspace({
                   openDialog({ kind: "transfer", recordId: target.id })
                 }
                 onViewRecord={(target) => openDetail(target, "Diễn biến bệnh")}
-                onRecordVitals={(target) => openDetail(target, "Sinh hiệu")}
+                onRecordVitals={(target) => {
+                  const matched = monitoring.inpatients.find(
+                    (item) =>
+                      item.inpatientId === target.id ||
+                      item.patientCode === target.patientCode ||
+                      (target.bedCode && item.bedId === target.bedCode),
+                  )
+                  if (matched) {
+                    openPatientVitals(matched.inpatientId)
+                  } else {
+                    openDetail(target, "Sinh hiệu")
+                  }
+                }}
                 onMarkReady={handleMarkReady}
               />
             </div>
@@ -1090,8 +1028,7 @@ export default function UnifiedInpatientWorkspace({
                     Danh sách chờ xếp giường
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    {waitingRecords.length} người bệnh đang chờ tiếp nhận giường
-                    nội trú
+                    {waitingRecords.length} người bệnh đang chờ tiếp nhận giường nội trú
                   </p>
                 </div>
               </div>
@@ -1184,32 +1121,10 @@ export default function UnifiedInpatientWorkspace({
               )}
             </div>
           )}
-
-          {activeTab === "alerts" && (
-            <div
-              role="tabpanel"
-              id="unified-panel-alerts"
-              aria-labelledby="unified-tab-alerts"
-            >
-              <VitalAlertsPanel
-                alerts={filteredAlerts}
-                filter={alertFilter}
-                onFilter={setAlertFilter}
-                onOpenRecord={(recordId) => openRecordById(recordId, "Sinh hiệu")}
-                onAcknowledge={(id) =>
-                  setRawAlerts((items) =>
-                    items.map((item) =>
-                      item.id === id ? { ...item, acknowledged: true } : item,
-                    ),
-                  )
-                }
-              />
-            </div>
-          )}
         </div>
       )}
 
-      {/* Existing Dialogs */}
+      {/* Existing Dialogs preserved for FE #36 */}
       {dialog?.kind === "allocate" && dialogRecord && (
         <AllocationDialog
           record={dialogRecord}
@@ -1240,52 +1155,21 @@ export default function UnifiedInpatientWorkspace({
       )}
 
       <VitalBanners
-        banners={banners}
-        onOpenRecord={(recordId) => openRecordById(recordId, "Sinh hiệu")}
-        onDismiss={(id) =>
-          setBanners((items) => items.filter((banner) => banner.id !== id))
-        }
-      />
-
-      <VitalDemoPanel
-        open={demoOpen}
-        setOpen={setDemoOpen}
-        simulatedMinutes={simulatedMinutes}
-        clockLabel={new Date(
-          currentTime + simulatedMinutes * 60_000,
-        ).toLocaleTimeString("vi-VN", {
-          hour: "2-digit",
-          minute: "2-digit",
-        })}
-        addMinutes={(minutes) => {
-          setSimulatedMinutes((value) => value + minutes)
-          setMeasuredAt(nowInput(simulatedMinutes + minutes))
+        banners={monitoring.visibleBanners}
+        acknowledgingId={monitoring.acknowledgingId}
+        onOpenPatient={openPatientVitals}
+        onAcknowledge={async (alertId) => {
+          try {
+            await monitoring.submitAcknowledgeAlert(alertId)
+            show("Đã xác nhận tiếp nhận cảnh báo y tế.")
+          } catch (err) {
+            show(
+              getDetailedErrorMessage(err, "Không thể xác nhận cảnh báo y tế."),
+              "error",
+            )
+          }
         }}
-        fillScenario={fillScenario}
-        connection={connection}
-        onRed={() => simulateAlert("G-KNOI-202A", "red")}
-        onYellow={() => simulateAlert("G-KNOI-201B", "yellow")}
-        onDisconnect={() => {
-          setConnection("lost")
-          setRetry(1)
-          window.setTimeout(() => setRetry(2), 1000)
-          window.setTimeout(() => setRetry(4), 3000)
-        }}
-        onReconnect={() => {
-          setConnection("reconnected")
-          simulateAlert("G-KNOI-202A", "red", true)
-          simulateAlert("G-KNOI-201B", "yellow", true)
-          show("Đã đồng bộ 2 cảnh báo chưa xác nhận bị lỡ trong lúc mất kết nối")
-          window.setTimeout(() => setConnection("connected"), 2600)
-        }}
-        onRefresh={() => {
-          setConnection("refreshing")
-          window.setTimeout(() => {
-            setConnection("reconnected")
-            window.setTimeout(() => setConnection("connected"), 2500)
-          }, 1400)
-        }}
-        onReset={resetMock}
+        onDismiss={monitoring.dismissBanner}
       />
 
       {node}
