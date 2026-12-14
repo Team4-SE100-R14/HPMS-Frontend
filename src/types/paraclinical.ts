@@ -230,3 +230,21 @@ export interface OrderCompletedNotification {
   completedAt: ISODateTimeString;
 }
 
+export interface CreateParaclinicalOrderRequest {
+  provisionalDiagnosis: string;
+  serviceCodes: string[];
+}
+
+export interface ParaclinicalOrderResponse {
+  orderId: string;
+  encounterId: string;
+  provisionalDiagnosis: string;
+  status: ParaclinicalOrderStatus | string;
+  orderedAt: ISODateTimeString;
+  orderedByStaffId: string | null;
+  orderedByName: string | null;
+  acknowledgedAt: ISODateTimeString | null;
+  acknowledgedByStaffId: string | null;
+  details: ParaclinicalDetailResponse[];
+}
+

@@ -5,11 +5,13 @@ import type {
   BackendParaclinicalServiceType,
   BackendParaclinicalStatus,
   CompleteUploadRequest,
+  CreateParaclinicalOrderRequest,
   InitiateUploadRequest,
   InitiateUploadResponse,
   MediaAttachmentResponse,
   OrderCompletedNotification,
   ParaclinicalDetailUpdateResponse,
+  ParaclinicalOrderResponse,
   ParaclinicalServiceResponse,
   SaveResultRequest,
   UploadedPartRequest,
@@ -241,9 +243,58 @@ export const paraclinicalService = {
     );
   },
 
-  listServices(): Promise<ParaclinicalServiceResponse[]> {
+  listServices(
+    options?: { signal?: AbortSignal },
+  ): Promise<ParaclinicalServiceResponse[]> {
     return httpClient.get<ParaclinicalServiceResponse[]>(
       `${PARACLINICAL_BASE}/services`,
+      { signal: options?.signal },
+    );
+  },
+
+  createOrder(
+    encounterId: string,
+    payload: CreateParaclinicalOrderRequest,
+    idempotencyKey?: string,
+  ): Promise<ParaclinicalOrderResponse> {
+    const cleanKey = idempotencyKey?.trim();
+    return httpClient.post<ParaclinicalOrderResponse>(
+      `/v1/encounters/${encodeURIComponent(encounterId.trim())}/paraclinical-orders`,
+      payload,
+      cleanKey
+        ? { headers: { "Idempotency-Key": cleanKey } }
+        : undefined,
+    );
+  },
+
+  async listOrders(
+    encounterId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<ParaclinicalOrderResponse[]> {
+    const items = await httpClient.get<ParaclinicalOrderResponse[]>(
+      `/v1/encounters/${encodeURIComponent(encounterId.trim())}/paraclinical-orders`,
+      { signal: options?.signal },
+    );
+    return Array.isArray(items) ? items : [];
+  },
+
+  getOrder(
+    encounterId: string,
+    orderId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<ParaclinicalOrderResponse> {
+    return httpClient.get<ParaclinicalOrderResponse>(
+      `/v1/encounters/${encodeURIComponent(encounterId.trim())}/paraclinical-orders/${encodeURIComponent(orderId.trim())}`,
+      { signal: options?.signal },
+    );
+  },
+
+  acknowledgeOrder(
+    encounterId: string,
+    orderId: string,
+  ): Promise<ParaclinicalOrderResponse> {
+    return httpClient.post<ParaclinicalOrderResponse>(
+      `/v1/encounters/${encodeURIComponent(encounterId.trim())}/paraclinical-orders/${encodeURIComponent(orderId.trim())}/acknowledge`,
     );
   },
 

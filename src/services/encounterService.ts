@@ -1,11 +1,21 @@
 import type { PaginationMeta } from "@/types/common";
 import type {
   AcuityCategory,
+  AddendumRequest,
+  AddendumResponse,
+  AddendumSubmitResult,
   CalledEncounterResponse,
   CreateEncounterRequest,
   EncounterCalledEvent,
   EncounterQueuedResponse,
+  ExaminationHealthRecordResponse,
+  ExaminationResponse,
+  Icd10SuggestionResponse,
+  MyEncounterResponse,
   QueueItemResponse,
+  SaveExaminationRequest,
+  SignedEncounterResponse,
+  SignOffRequest,
 } from "@/types/consultation";
 import { HOSPITAL_DEPARTMENTS } from "@/utils/departments";
 import type { ApiError } from "./apiError";
@@ -53,6 +63,19 @@ export interface WaitingQueueAllPagesResult {
 
 export const DEFAULT_QUEUE_PAGE_SIZE = 100;
 export const DEFAULT_MAX_AUTO_QUEUE_PAGES = 5;
+
+/**
+ * Generate a 16-64 character idempotency key matching backend `[A-Za-z0-9_-]{16,64}`.
+ */
+export function createIdempotencyKey(prefix = "req"): string {
+  const cleanPrefix = prefix.replace(/[^A-Za-z0-9_-]/g, "") || "req";
+  const randomPart =
+    typeof globalThis.crypto !== "undefined" &&
+    typeof globalThis.crypto.randomUUID === "function"
+      ? globalThis.crypto.randomUUID()
+      : `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 14)}`;
+  return `${cleanPrefix}-${randomPart}`.slice(0, 64);
+}
 
 export function mergeUniqueQueueItems(
   existing: readonly QueueItemResponse[],
@@ -455,6 +478,135 @@ export const encounterService = {
     return httpClient.post<CalledEncounterResponse>(
       `${ENCOUNTERS_BASE}/${encodeURIComponent(encounterId)}/call`,
     );
+  },
+
+  /**
+   * Fetch open encounters assigned to the signed-in doctor (`GET /v1/encounters/mine`).
+   */
+  async getMyEncounters(
+    options?: { signal?: AbortSignal },
+  ): Promise<MyEncounterResponse[]> {
+    const items = await httpClient.get<MyEncounterResponse[]>(
+      `${ENCOUNTERS_BASE}/mine`,
+      { signal: options?.signal },
+    );
+    return Array.isArray(items) ? items : [];
+  },
+
+  /**
+   * Read clinical examination details for an encounter (`GET /v1/encounters/{encounterId}/examination`).
+   */
+  getExamination(
+    encounterId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<ExaminationResponse> {
+    return httpClient.get<ExaminationResponse>(
+      `${ENCOUNTERS_BASE}/${encodeURIComponent(encounterId.trim())}/examination`,
+      { signal: options?.signal },
+    );
+  },
+
+  /**
+   * Save or auto-save examination notes/diagnoses (`PATCH /v1/encounters/{encounterId}/examination`).
+   */
+  saveExamination(
+    encounterId: string,
+    payload: SaveExaminationRequest,
+    options?: { signal?: AbortSignal },
+  ): Promise<ExaminationResponse> {
+    return httpClient.patch<ExaminationResponse>(
+      `${ENCOUNTERS_BASE}/${encodeURIComponent(encounterId.trim())}/examination`,
+      payload,
+      { signal: options?.signal },
+    );
+  },
+
+  /**
+   * Read patient lifetime health record for an active encounter (`GET /v1/encounters/{encounterId}/health-record`).
+   */
+  getExaminationHealthRecord(
+    encounterId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<ExaminationHealthRecordResponse> {
+    return httpClient.get<ExaminationHealthRecordResponse>(
+      `${ENCOUNTERS_BASE}/${encodeURIComponent(encounterId.trim())}/health-record`,
+      { signal: options?.signal },
+    );
+  },
+
+  /**
+   * Search standardized ICD-10 diagnosis catalog (`GET /v1/icd10/search`).
+   */
+  async searchIcd10(
+    query: string,
+    limit = 10,
+    options?: { signal?: AbortSignal },
+  ): Promise<Icd10SuggestionResponse[]> {
+    const safeLimit = Number.isFinite(limit)
+      ? Math.min(20, Math.max(1, Math.floor(limit)))
+      : 10;
+    const items = await httpClient.get<Icd10SuggestionResponse[]>(
+      "/v1/icd10/search",
+      {
+        query: {
+          q: query.trim(),
+          limit: safeLimit,
+        },
+        signal: options?.signal,
+      },
+    );
+    return Array.isArray(items) ? items : [];
+  },
+
+  /**
+   * Sign off and lock an encounter (`POST /v1/encounters/{encounterId}/sign-off`).
+   */
+  signOffEncounter(
+    encounterId: string,
+    payload: SignOffRequest,
+  ): Promise<SignedEncounterResponse> {
+    return httpClient.post<SignedEncounterResponse>(
+      `${ENCOUNTERS_BASE}/${encodeURIComponent(encounterId.trim())}/sign-off`,
+      payload,
+    );
+  },
+
+  /**
+   * List post-lock clinical addenda for an encounter (`GET /v1/encounters/{encounterId}/addenda`).
+   */
+  async listAddenda(
+    encounterId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<AddendumResponse[]> {
+    const items = await httpClient.get<AddendumResponse[]>(
+      `${ENCOUNTERS_BASE}/${encodeURIComponent(encounterId.trim())}/addenda`,
+      { signal: options?.signal },
+    );
+    return Array.isArray(items) ? items : [];
+  },
+
+  /**
+   * Append a clinical addendum with Idempotency-Key (`POST /v1/encounters/{encounterId}/addenda`).
+   */
+  async createAddendum(
+    encounterId: string,
+    payload: AddendumRequest,
+    idempotencyKey: string,
+  ): Promise<AddendumSubmitResult> {
+    const envelope = await httpClient.requestEnvelope<AddendumResponse>(
+      `${ENCOUNTERS_BASE}/${encodeURIComponent(encounterId.trim())}/addenda`,
+      {
+        method: "POST",
+        headers: {
+          "Idempotency-Key": idempotencyKey.trim(),
+        },
+        body: payload,
+      },
+    );
+    return {
+      addendum: envelope.data as AddendumResponse,
+      replayed: envelope.status === 200,
+    };
   },
 
   /**

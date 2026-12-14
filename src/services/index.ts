@@ -22,11 +22,13 @@ export {
 } from "./auditLogService";
 export { authService, clearMfaSetupCache } from "./authService";
 export {
+  createIdempotencyKey,
   DEPARTMENT_EMERGENCY_CODE,
   DEPARTMENT_OUTPATIENT_CODE,
   ENCOUNTER_CALL_EVENT,
   ENCOUNTER_QUEUED_EVENT,
   encounterService,
+  fetchAllWaitingQueuePages,
   formatDepartmentLabel,
   formatWaitSince,
   isEmergencyQueueItem,
@@ -40,6 +42,7 @@ export {
 } from "./encounterService";
 export {
   buildQuantitativeMetricsResult,
+  formatParaclinicalStatusLabel,
   inferParaclinicalContentType,
   PARACLINICAL_ORDER_COMPLETED_EVENT,
   paraclinicalService,

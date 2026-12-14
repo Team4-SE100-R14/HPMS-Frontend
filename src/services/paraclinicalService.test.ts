@@ -514,4 +514,71 @@ describe("paraclinicalService", () => {
       },
     ]);
   });
+
+  it("supports doctor-side paraclinical orders: create (with Idempotency-Key), list, get, acknowledge", async () => {
+    const sampleOrder = {
+      orderId: "CLS-26-009",
+      encounterId: "PK-26-0100",
+      provisionalDiagnosis: "Nghi viêm phổi",
+      status: "COMPLETED",
+      orderedAt: "2026-12-14T08:00:00Z",
+      orderedByStaffId: "NV-BS-01",
+      orderedByName: "BS. Minh",
+      acknowledgedAt: null,
+      acknowledgedByStaffId: null,
+      details: [],
+    };
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({ status: 201, success: true, data: sampleOrder }, 201),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ status: 200, success: true, data: [sampleOrder] }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ status: 200, success: true, data: sampleOrder }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: 200,
+          success: true,
+          data: {
+            ...sampleOrder,
+            acknowledgedAt: "2026-12-14T08:30:00Z",
+          },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const created = await paraclinicalService.createOrder(
+      "PK-26-0100",
+      { provisionalDiagnosis: "Nghi viêm phổi", serviceCodes: ["XN-HH-01"] },
+      "cls-key-1234567890",
+    );
+    expect(created.orderId).toBe("CLS-26-009");
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "/api/v1/encounters/PK-26-0100/paraclinical-orders",
+    );
+    const headers = fetchMock.mock.calls[0]?.[1]?.headers as
+      | Record<string, string>
+      | undefined
+    expect(headers?.["Idempotency-Key"]).toBe("cls-key-1234567890");
+
+    const listed = await paraclinicalService.listOrders("PK-26-0100");
+    expect(listed).toHaveLength(1);
+
+    const single = await paraclinicalService.getOrder("PK-26-0100", "CLS-26-009");
+    expect(single.orderId).toBe("CLS-26-009");
+
+    const acked = await paraclinicalService.acknowledgeOrder(
+      "PK-26-0100",
+      "CLS-26-009",
+    );
+    expect(acked.acknowledgedAt).toBe("2026-12-14T08:30:00Z");
+    expect(fetchMock.mock.calls[3]?.[0]).toBe(
+      "/api/v1/encounters/PK-26-0100/paraclinical-orders/CLS-26-009/acknowledge",
+    );
+  });
 });

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./apiError";
 import {
+  createIdempotencyKey,
   encounterService,
   fetchAllWaitingQueuePages,
   formatDepartmentLabel,
@@ -491,5 +492,224 @@ describe("encounterService HTTP and SSE contracts", () => {
     expect(
       reconcileEmergencyArrivals([missedWhileOffline], seenIds, true),
     ).toEqual([]);
+  });
+
+  it("fetches /v1/encounters/mine, examination draft, health-record, and ICD-10 suggestions", async () => {
+    setSession(makeStaffJwt("DOCTOR"));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: 200,
+          success: true,
+          data: [
+            {
+              encounterId: "PK-26-0100",
+              status: "IN_PROGRESS",
+              patient: {
+                patientId: "BN-26-0010",
+                fullName: "Trần Thị B",
+                age: 29,
+                gender: "FEMALE",
+              },
+              chiefComplaint: "Đau đầu",
+              queueNumber: 4,
+              departmentCode: "DEP_OUTPATIENT",
+              startedAt: "2026-12-14T08:00:00Z",
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: 200,
+          success: true,
+          data: {
+            encounterId: "PK-26-0100",
+            status: "IN_PROGRESS",
+            editable: true,
+            patient: {
+              patientId: "BN-26-0010",
+              fullName: "Trần Thị B",
+              age: 29,
+              gender: "FEMALE",
+            },
+            queueNumber: 4,
+            departmentCode: "DEP_OUTPATIENT",
+            startedAt: "2026-12-14T08:00:00Z",
+            chiefComplaint: "Đau đầu",
+            clinicalSymptoms: "Đau đầu âm ỉ 2 ngày",
+            preliminaryDiagnosis: { icd10Code: "R51", diseaseName: "Đau đầu" },
+            finalDiagnosis: null,
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: 200,
+          success: true,
+          data: {
+            encounterId: "PK-26-0100",
+            status: "IN_PROGRESS",
+            editable: true,
+            patient: null,
+            queueNumber: 4,
+            departmentCode: "DEP_OUTPATIENT",
+            startedAt: "2026-12-14T08:00:00Z",
+            chiefComplaint: "Đau đầu",
+            clinicalSymptoms: "Đau đầu âm ỉ 2 ngày, không sốt",
+            preliminaryDiagnosis: { icd10Code: "R51", diseaseName: "Đau đầu" },
+            finalDiagnosis: { icd10Code: "G43.9", diseaseName: "Đau nửa đầu" },
+            savedAt: "2026-12-14T08:10:00Z",
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: 200,
+          success: true,
+          data: {
+            encounterId: "PK-26-0100",
+            patientId: "BN-26-0010",
+            healthRecordId: "HS-26-0010",
+            allergies: [],
+            chronicConditions: [],
+            medicalHistory: [],
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: 200,
+          success: true,
+          data: [
+            {
+              icd10Code: "G43.9",
+              diseaseNameVi: "Đau nửa đầu, không đặc hiệu",
+              diseaseNameEn: "Migraine",
+              specialtyGroup: "Thần kinh",
+            },
+          ],
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const mine = await encounterService.getMyEncounters();
+    expect(mine).toHaveLength(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/v1/encounters/mine");
+
+    const exam = await encounterService.getExamination("PK-26-0100");
+    expect(exam.editable).toBe(true);
+
+    const saved = await encounterService.saveExamination("PK-26-0100", {
+      clinicalSymptoms: "Đau đầu âm ỉ 2 ngày, không sốt",
+      finalIcd10Code: "G43.9",
+    });
+    expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({ method: "PATCH" });
+    expect(saved.finalDiagnosis?.icd10Code).toBe("G43.9");
+
+    const hr = await encounterService.getExaminationHealthRecord("PK-26-0100");
+    expect(hr.healthRecordId).toBe("HS-26-0010");
+
+    const icd = await encounterService.searchIcd10("  G43 ", 10);
+    expect(fetchMock.mock.calls[4]?.[0]).toBe(
+      "/api/v1/icd10/search?q=G43&limit=10",
+    );
+    expect(icd[0]?.icd10Code).toBe("G43.9");
+  });
+
+  it("signs off encounter and submits idempotent addenda (201 fresh vs 200 replay)", async () => {
+    setSession(makeStaffJwt("DOCTOR"));
+    const key = createIdempotencyKey("add");
+    expect(key).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
+
+    const sampleAddendum = {
+      addendumId: "ADD-26-0001",
+      encounterId: "PK-26-0100",
+      content: "Bệnh nhân đáp ứng tốt sau liều đầu tiên",
+      reason: "Cập nhật diễn tiến lâm sàng",
+      createdAt: "2026-12-14T09:00:00Z",
+      createdByStaffId: "NV-BS-01",
+      createdByName: "BS. Minh",
+      locked: true,
+    };
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: 200,
+          success: true,
+          data: {
+            encounterId: "PK-26-0100",
+            status: "COMPLETED",
+            locked: true,
+            treatmentConclusion: "Theo dõi ngoại trú",
+            completedAt: "2026-12-14T08:30:00Z",
+            signedByStaffId: "NV-BS-01",
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            status: 201,
+            success: true,
+            data: sampleAddendum,
+          },
+          201,
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            status: 200,
+            success: true,
+            data: sampleAddendum,
+          },
+          200,
+        ),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: 200,
+          success: true,
+          data: [sampleAddendum],
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const signed = await encounterService.signOffEncounter("PK-26-0100", {
+      treatmentConclusion: "Theo dõi ngoại trú",
+      disposition: "OUTPATIENT_COMPLETED",
+    });
+    expect(signed.locked).toBe(true);
+
+    const fresh = await encounterService.createAddendum(
+      "PK-26-0100",
+      {
+        reason: "Cập nhật diễn tiến lâm sàng",
+        content: "Bệnh nhân đáp ứng tốt sau liều đầu tiên",
+      },
+      key,
+    );
+    expect(fresh.replayed).toBe(false);
+    const headers = fetchMock.mock.calls[1]?.[1]?.headers as
+      | Record<string, string>
+      | undefined
+    expect(headers?.["Idempotency-Key"]).toBe(key);
+
+    const replayed = await encounterService.createAddendum(
+      "PK-26-0100",
+      {
+        reason: "Cập nhật diễn tiến lâm sàng",
+        content: "Bệnh nhân đáp ứng tốt sau liều đầu tiên",
+      },
+      key,
+    );
+    expect(replayed.replayed).toBe(true);
+
+    const list = await encounterService.listAddenda("PK-26-0100");
+    expect(list).toHaveLength(1);
   });
 });

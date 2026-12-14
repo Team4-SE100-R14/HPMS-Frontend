@@ -188,4 +188,137 @@ export interface EncounterCalledEvent {
   calledAt: ISODateTimeString;
 }
 
+// ==============================================================================
+// Doctor Clinical Examination API Contracts (UC-EXAM-01..04)
+// ==============================================================================
+
+export type EncounterDisposition =
+  | "OUTPATIENT_COMPLETED"
+  | "INPATIENT_ADMISSION"
+  | "TRANSFER_OUT";
+
+export interface MyEncounterPatient {
+  patientId: string;
+  fullName: string;
+  age: number;
+  gender: string;
+}
+
+export interface MyEncounterResponse {
+  encounterId: string;
+  status: EncounterStatus | string;
+  patient: MyEncounterPatient;
+  chiefComplaint: string;
+  queueNumber: number | null;
+  departmentCode: string | null;
+  startedAt: ISODateTimeString | null;
+}
+
+export interface ExaminationDiagnosis {
+  icd10Code: string;
+  diseaseName: string;
+}
+
+export interface ExaminationResponse {
+  encounterId: string;
+  status: EncounterStatus | string;
+  editable: boolean;
+  patient: MyEncounterPatient | null;
+  queueNumber: number | null;
+  departmentCode: string | null;
+  startedAt: ISODateTimeString | null;
+  chiefComplaint: string | null;
+  clinicalSymptoms: string | null;
+  preliminaryDiagnosis: ExaminationDiagnosis | null;
+  finalDiagnosis: ExaminationDiagnosis | null;
+  savedAt?: ISODateTimeString | null;
+}
+
+export interface SaveExaminationRequest {
+  chiefComplaint?: string;
+  clinicalSymptoms?: string;
+  preliminaryIcd10Code?: string;
+  finalIcd10Code?: string;
+}
+
+export type ExaminationAllergySeverity =
+  | "MILD"
+  | "MODERATE"
+  | "SEVERE"
+  | "ANAPHYLAXIS";
+
+export interface ExaminationAllergy {
+  activeIngredient: string;
+  severity: ExaminationAllergySeverity | string;
+  manifestation: string | null;
+  recordedDate: string | null;
+}
+
+export interface ExaminationChronicCondition {
+  icd10Code: string;
+  diseaseName: string;
+  firstDiagnosedDate: string | null;
+  lastDiagnosedDate: string | null;
+}
+
+export type ExaminationMedicalHistoryStatus = "ONGOING" | "PAST" | "TREATED";
+
+export interface ExaminationMedicalHistoryItem {
+  conditionName: string;
+  diagnosisDate: string | null;
+  description: string | null;
+  status: ExaminationMedicalHistoryStatus | string;
+}
+
+export interface ExaminationHealthRecordResponse {
+  encounterId: string;
+  patientId: string;
+  healthRecordId: string;
+  allergies: ExaminationAllergy[];
+  chronicConditions: ExaminationChronicCondition[];
+  medicalHistory: ExaminationMedicalHistoryItem[];
+}
+
+export interface Icd10SuggestionResponse {
+  icd10Code: string;
+  diseaseNameVi: string;
+  diseaseNameEn: string | null;
+  specialtyGroup: string | null;
+}
+
+export interface SignOffRequest {
+  treatmentConclusion: string;
+  disposition?: EncounterDisposition | null;
+}
+
+export interface SignedEncounterResponse {
+  encounterId: string;
+  status: EncounterStatus | string;
+  locked: boolean;
+  treatmentConclusion: string;
+  completedAt: ISODateTimeString;
+  signedByStaffId: string;
+}
+
+export interface AddendumRequest {
+  content: string;
+  reason: string;
+}
+
+export interface AddendumResponse {
+  addendumId: string;
+  encounterId: string;
+  content: string;
+  reason: string;
+  createdAt: ISODateTimeString;
+  createdByStaffId: string;
+  createdByName: string;
+  locked: boolean;
+}
+
+export interface AddendumSubmitResult {
+  addendum: AddendumResponse;
+  replayed: boolean;
+}
+
 

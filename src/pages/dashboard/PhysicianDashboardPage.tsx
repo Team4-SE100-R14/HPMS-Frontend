@@ -70,6 +70,9 @@ export default function PhysicianDashboardPage() {
     }
   }
 
+  const [activeEncounterId, setActiveEncounterId] = useState<string | null>(
+    null,
+  )
   const [patientId, setPatientId] = useState("BN-2026-0901")
   const [workspace, setWorkspace] = useState<Workspace>("clinical")
   const [examOpen, setExamOpen] = useState(false)
@@ -268,7 +271,8 @@ export default function PhysicianDashboardPage() {
                 user={user}
                 onLogout={onLogout}
                 embedded
-                onOpenExam={(nextPatientId) => {
+                onOpenExam={(nextEncounterId, nextPatientId) => {
+                  setActiveEncounterId(nextEncounterId)
                   setPatientId(nextPatientId)
                   setExamOpen(true)
                 }}
@@ -279,11 +283,12 @@ export default function PhysicianDashboardPage() {
             </div>
             <div className={examOpen ? "block" : "hidden"}>
               <ClinicalExamPage
-                key={`clinical-${clinicalSaveRequest}-${clinicalDiscardRequest}`}
+                key={`${activeEncounterId ?? "no-encounter"}-${clinicalDiscardRequest}`}
                 user={user}
                 onLogout={onLogout}
                 embedded
-                patientId={patientId}
+                encounterId={activeEncounterId}
+                onPatientResolved={setPatientId}
                 onDirtyChange={setClinicalDirty}
                 saveDraftRequest={clinicalSaveRequest}
                 onBackToQueue={() =>

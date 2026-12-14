@@ -133,6 +133,26 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   ENC_009:
     "Tài khoản chưa có hồ sơ nhân viên y tế nên chưa thể khám bệnh. Vui lòng liên hệ Quản trị viên.",
 
+  // ClinicalErrorCode (UC-EXAM-01..04)
+  CLI_001: "Không tìm thấy lượt khám.",
+  CLI_002: "Lượt khám đã hoàn tất và bị khóa.",
+  CLI_003: "Chẩn đoán phải được chọn từ danh mục ICD-10 chuẩn.",
+  CLI_004: "Bác sĩ không được phân công cho lượt khám này.",
+  CLI_005:
+    "Từ chối ký duyệt: Yêu cầu bắt buộc phải có Chẩn đoán ICD-10 và Kết luận điều trị.",
+  CLI_006: "Chỉ thực hiện được khi lượt khám đang ở trạng thái Đang khám.",
+  CLI_007:
+    "Từ chối ký duyệt: Cần mô tả triệu chứng lâm sàng trước khi ký duyệt.",
+  CLI_008:
+    "Không thể hoàn tất khám khi chỉ định cận lâm sàng chưa có kết quả.",
+  CLI_009:
+    "Không thể hoàn tất khám khi còn đơn thuốc đang soạn. Vui lòng khóa hoặc hủy đơn nháp trước khi ký duyệt.",
+  CLI_010: "Chỉ bổ sung phụ lục cho lượt khám đã hoàn tất và bị khóa.",
+  CLI_011:
+    "Thiếu hoặc sai định dạng khóa chống gửi trùng (Idempotency-Key).",
+  CLI_012:
+    "Khóa chống gửi trùng này đã được dùng cho một phụ lục có nội dung khác.",
+
   // VitalSignErrorCode & AlertErrorCode
   VIT_001: "Không tìm thấy phiếu sinh hiệu.",
   VIT_002: "Giá trị sinh hiệu vượt ngoài ngưỡng sinh lý hợp lệ.",
