@@ -14,8 +14,7 @@ import {
   type ClinicalOrder,
   type HistoricalEncounter,
 } from "@/utils/clinicalWorkflow"
-import useInpatient from "@/hooks/useInpatient"
-import { activeRecordFor, canAdmit } from "@/utils/inpatient"
+import { canAdmitInpatient } from "../inpatient/inpatientVitals"
 import AdmissionModal from "../inpatient/AdmissionModal"
 import Button from "@/components/ui/Button"
 import Tooltip from "@/components/ui/Tooltip"
@@ -69,8 +68,7 @@ export default function ClinicalExamPage({
   >(null)
   const [historicalAddendaVersion, setHistoricalAddendaVersion] = useState(0)
   const [admissionOpen, setAdmissionOpen] = useState(false)
-  const inpatient = useInpatient()
-  const activeAdmission = activeRecordFor(inpatient, patient.id)
+  const [admittedRecordId, setAdmittedRecordId] = useState<string | null>(null)
   const [notice, setNotice] = useState("")
   const [draftDirty, setDraftDirty] = useState(false)
   const lastSaveRequest = useRef(saveDraftRequest)
@@ -558,18 +556,19 @@ export default function ClinicalExamPage({
             <Button variant="ghost" onClick={onBackToQueue}>
               Hủy
             </Button>
-            {canAdmit(user.role) && (
+            {canAdmitInpatient(user.role) && (
               <Button
                 variant="secondary"
+                disabled={Boolean(admittedRecordId)}
                 onClick={() => setAdmissionOpen(true)}
                 title={
-                  activeAdmission
-                    ? `Đang có bệnh án nội trú ${activeAdmission.id}`
+                  admittedRecordId
+                    ? `Đang có bệnh án nội trú ${admittedRecordId}`
                     : undefined
                 }
               >
-                {activeAdmission
-                  ? `Nội trú: ${activeAdmission.id}`
+                {admittedRecordId
+                  ? `Nội trú: ${admittedRecordId}`
                   : "Chỉ định nhập viện"}
               </Button>
             )}
@@ -683,9 +682,23 @@ export default function ClinicalExamPage({
           defaultDiagnosis={(finalDiagnosis || diagnosis).replace(/^[A-Z]\d{2}(?:\.\d+)?\s*-\s*/, "")}
           onClose={() => setAdmissionOpen(false)}
           onSuccess={(record) => {
+            const admissionDiagnosisLine = record.icd10
+              ? `${record.icd10.icd10Code} - ${record.icd10.diseaseName}`
+              : finalDiagnosis || record.admissionDiagnosis
+            lockEncounter(patient.id, {
+              symptoms,
+              diagnosis,
+              finalDiagnosis: admissionDiagnosisLine,
+              conclusion:
+                conclusion ||
+                `Chỉ định nhập viện, bệnh án ${record.inpatientId}, khoa ${record.treatmentDepartmentCode}`,
+            })
             setAdmissionOpen(false)
+            setAdmittedRecordId(record.inpatientId)
+            setLocked(true)
+            setDraftDirty(false)
             setNotice(
-              `Đã tạo bệnh án nội trú ${record.id}. ${patient.name} đã vào hàng chờ xếp giường (${record.department}); mở mục Nội trú để xếp giường.`,
+              `Đã tạo bệnh án nội trú ${record.inpatientId}. ${patient.name} đã vào hàng chờ xếp giường (${record.treatmentDepartmentCode}); mở mục Nội trú để xếp giường.`,
             )
           }}
         />

@@ -371,7 +371,7 @@ describe("monitoringService SSE stream", () => {
     vi.restoreAllMocks();
   });
 
-  it("parses CLINICAL_ALERT, VITALS_UPDATED, VITALS_VOIDED, ALERT_ACKNOWLEDGED, RESYNC and forwards Last-Event-ID on reconnect", async () => {
+  it("parses CLINICAL_ALERT, VITALS_UPDATED, VITALS_VOIDED, ALERT_ACKNOWLEDGED, BED_UPDATED, RESYNC and forwards Last-Event-ID on reconnect", async () => {
     let callCount = 0;
     const seenHeaders: Array<Record<string, string>> = [];
     const received: MonitoringStreamEvent[] = [];
@@ -446,6 +446,25 @@ describe("monitoringService SSE stream", () => {
               acknowledgedByStaffId: "usr_nurse",
             },
           )}\n\n`,
+          `event: ${MONITORING_SSE_EVENTS.BED_UPDATED}\ndata: ${JSON.stringify(
+            {
+              department: "DEP_INPATIENT",
+              card: {
+                bedId: "Bed-302A",
+                bedLabel: "P.302 - Giường A",
+                bedStatus: "OCCUPIED",
+                cardStatus: "RED",
+                inpatientId: "inp_seed_001",
+                patientCode: "BN-26-9001",
+                patientName: "Nguyễn Văn An",
+                measuredAt: "2026-12-10T10:04:00Z",
+                readings: [
+                  { parameter: "SPO2", value: 87, level: "RED" },
+                  { parameter: "TEMPERATURE", value: "37.2", level: "NORMAL" },
+                ],
+              },
+            },
+          )}\n\n`,
           `event: ${MONITORING_SSE_EVENTS.RESYNC}\ndata: ${JSON.stringify({
             reason: "REPLAY_INCOMPLETE",
           })}\n\n`,
@@ -462,7 +481,7 @@ describe("monitoringService SSE stream", () => {
         maxReconnectDelayMs: 10,
         onEvent(event) {
           received.push(event);
-          if (received.length === 5) {
+          if (received.length === 6) {
             sub.close();
             resolve();
           }
@@ -475,8 +494,24 @@ describe("monitoringService SSE stream", () => {
       "VITALS_UPDATED",
       "VITALS_VOIDED",
       "ALERT_ACKNOWLEDGED",
+      "BED_UPDATED",
       "RESYNC",
     ]);
+    expect(received[4]).toMatchObject({
+      type: "BED_UPDATED",
+      payload: {
+        department: "DEP_INPATIENT",
+        card: {
+          bedId: "Bed-302A",
+          bedStatus: "OCCUPIED",
+          cardStatus: "RED",
+          readings: [
+            { parameter: "SPO2", value: "87", level: "RED" },
+            { parameter: "TEMPERATURE", value: "37.2", level: "NORMAL" },
+          ],
+        },
+      },
+    });
     expect(seenHeaders[0].Authorization).toContain("Bearer ");
     expect(seenHeaders[1]["Last-Event-ID"]).toBe("41");
     expect(received[0].type).toBe("CLINICAL_ALERT");
