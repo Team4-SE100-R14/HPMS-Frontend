@@ -4,7 +4,7 @@ import { RefreshCw } from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import Pagination from "@/components/ui/Pagination";
 import { TextInput } from "@/components/ui/TextInput";
-import useIntakeQueue from "@/hooks/useIntakeQueue";
+import useIntakeQueue, { type UseIntakeQueueResult } from "@/hooks/useIntakeQueue";
 import { getDetailedErrorMessage } from "@/services/apiError";
 import {
   DEPARTMENT_EMERGENCY_CODE,
@@ -184,17 +184,28 @@ function QuickIntakeModal({
 /**
  * Live outpatient intake queue backed by `GET /v1/encounters/queue` and SSE `/v1/encounters/queue/stream`.
  */
-export default function IntakeQueueBoard({ user }: { user: AuthUser }) {
+export default function IntakeQueueBoard({
+  user,
+  queueState,
+}: {
+  user: AuthUser;
+  queueState?: UseIntakeQueueResult;
+}) {
+  const internalQueueState = useIntakeQueue({ enabled: !queueState });
   const {
     items: queue,
+    totalElements,
+    hasMore,
     loading,
+    loadingMore,
     refreshing,
     error,
     connectionState,
     recentCall,
     refresh,
+    loadMore,
     clearRecentCall,
-  } = useIntakeQueue();
+  } = queueState ?? internalQueueState;
 
   const [filter, setFilter] = useState<Filter>("all");
   const [quickOpen, setQuickOpen] = useState(false);
@@ -226,8 +237,9 @@ export default function IntakeQueueBoard({ user }: { user: AuthUser }) {
     (item) => item.departmentCode === DEPARTMENT_OUTPATIENT_CODE,
   ).length;
 
+  const loadedAllCount = Math.max(totalElements, queue.length);
   const tabs: Array<{ id: Filter; label: string }> = [
-    { id: "all", label: `Tất cả (${queue.length} đang chờ)` },
+    { id: "all", label: `Tất cả (${loadedAllCount} đang chờ)` },
     { id: "EMERGENCY", label: `Cấp cứu (${emergencyCount})` },
     { id: "NON_EMERGENCY", label: `Ngoại trú (${outpatientCount})` },
   ];
@@ -368,6 +380,28 @@ export default function IntakeQueueBoard({ user }: { user: AuthUser }) {
           >
             {actionError || error}
           </p>
+        )}
+
+        {hasMore && (
+          <div
+            role="status"
+            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning-bg p-3 text-xs font-medium text-warning"
+          >
+            <span>
+              Đang hiển thị {queue.length} / {loadedAllCount} lượt chờ từ máy
+              chủ. Một số lượt chờ ở các trang sau chưa được tải.
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={loadingMore || loading}
+              onClick={() => void loadMore()}
+              className="border border-warning/40 bg-surface !px-2.5 !py-1 !text-xs text-warning"
+            >
+              {loadingMore ? "Đang tải thêm…" : "Tải thêm lượt chờ"}
+            </Button>
+          </div>
         )}
       </div>
 

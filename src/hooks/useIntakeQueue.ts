@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getDetailedErrorMessage } from "@/services/apiError";
 import {
+  DEFAULT_MAX_AUTO_QUEUE_PAGES,
+  DEFAULT_QUEUE_PAGE_SIZE,
   encounterService,
+  fetchAllWaitingQueuePages,
   isEmergencyQueueItem,
+  mergeUniqueQueueItems,
   removeQueueItem,
   upsertQueueItem,
 } from "@/services/encounterService";
@@ -21,16 +25,56 @@ export interface UseIntakeQueueOptions {
 export interface UseIntakeQueueResult {
   items: QueueItemResponse[];
   totalElements: number;
+  hasMore: boolean;
   loading: boolean;
+  loadingMore: boolean;
   refreshing: boolean;
   error: string;
   connectionState: SseConnectionState;
   recentCall: EncounterCalledEvent | null;
   recentEmergencyArrivals: QueueItemResponse[];
   refresh: () => Promise<void>;
+  loadMore: () => Promise<void>;
   upsertLocalItem: (item: QueueItemResponse) => void;
   dismissEmergencyArrival: (encounterId: string) => void;
   clearRecentCall: () => void;
+}
+
+/**
+ * Reconcile fetched queue snapshots with seen emergency IDs.
+ * On initial load (`announceNew = false`), seeds existing backlog without popping banners;
+ * on reconnect/refresh (`announceNew = true`), surfaces newly arrived emergency encounters.
+ */
+export function reconcileEmergencyArrivals(
+  items: readonly QueueItemResponse[],
+  seenIds: Set<string>,
+  announceNew: boolean,
+): QueueItemResponse[] {
+  const discovered: QueueItemResponse[] = [];
+  for (const item of items) {
+    if (!isEmergencyQueueItem(item)) continue;
+    if (seenIds.has(item.encounterId)) continue;
+    seenIds.add(item.encounterId);
+    if (announceNew) {
+      discovered.push(item);
+    }
+  }
+  return discovered;
+}
+
+function mergeEmergencyArrivals(
+  current: readonly QueueItemResponse[],
+  incoming: readonly QueueItemResponse[],
+): QueueItemResponse[] {
+  if (incoming.length === 0) return [...current];
+  const next = [...current];
+  for (let i = incoming.length - 1; i >= 0; i -= 1) {
+    const item = incoming[i];
+    if (!next.some((existing) => existing.encounterId === item.encounterId)) {
+      next.unshift(item);
+    }
+  }
+  return next.slice(0, 3);
 }
 
 /**
@@ -46,8 +90,11 @@ export default function useIntakeQueue(
   const [queueState, setQueueState] = useState<{
     items: QueueItemResponse[];
     totalElements: number;
-  }>({ items: [], totalElements: 0 });
+    loadedPages: number;
+    hasMore: boolean;
+  }>({ items: [], totalElements: 0, loadedPages: 0, hasMore: false });
   const [loading, setLoading] = useState(canConnect);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [connectionState, setConnectionState] = useState<SseConnectionState>(
@@ -62,6 +109,9 @@ export default function useIntakeQueue(
   const [, setClockTick] = useState(0);
 
   const seenEmergencyIdsRef = useRef<Set<string>>(new Set());
+  const hasCompletedInitialLoadRef = useRef(false);
+  const loadSeqRef = useRef(0);
+  const loadedPagesRef = useRef(0);
   const prevConnectionStateRef = useRef<SseConnectionState>(
     canConnect ? "connecting" : "closed",
   );
@@ -74,6 +124,11 @@ export default function useIntakeQueue(
     };
   }, []);
 
+  useEffect(() => {
+    hasCompletedInitialLoadRef.current = false;
+    loadedPagesRef.current = 0;
+  }, [canConnect, department]);
+
   const loadQueue = useCallback(
     async (silent = false) => {
       if (!enabled || !getAccessToken()) {
@@ -84,6 +139,7 @@ export default function useIntakeQueue(
         return;
       }
 
+      const seq = ++loadSeqRef.current;
       if (silent) {
         setRefreshing(true);
       } else {
@@ -92,26 +148,38 @@ export default function useIntakeQueue(
       setError("");
 
       try {
-        const result = await encounterService.getWaitingQueue({
+        const result = await fetchAllWaitingQueuePages({
           department: department || undefined,
-          page: 0,
-          size: 100,
+          startPage: 0,
+          maxPages: DEFAULT_MAX_AUTO_QUEUE_PAGES,
+          pageSize: DEFAULT_QUEUE_PAGE_SIZE,
         });
-        if (!isMountedRef.current) return;
+        if (!isMountedRef.current || loadSeqRef.current !== seq) return;
+
+        loadedPagesRef.current = result.loadedPages;
         setQueueState({
           items: result.items,
-          totalElements: result.meta.totalElements,
+          totalElements: result.totalElements,
+          loadedPages: result.loadedPages,
+          hasMore: result.hasMore,
         });
-        for (const item of result.items) {
-          if (isEmergencyQueueItem(item)) {
-            seenEmergencyIdsRef.current.add(item.encounterId);
-          }
+
+        const newlyDiscoveredEmergencies = reconcileEmergencyArrivals(
+          result.items,
+          seenEmergencyIdsRef.current,
+          hasCompletedInitialLoadRef.current,
+        );
+        hasCompletedInitialLoadRef.current = true;
+        if (newlyDiscoveredEmergencies.length > 0) {
+          setRecentEmergencyArrivals((current) =>
+            mergeEmergencyArrivals(current, newlyDiscoveredEmergencies),
+          );
         }
       } catch (err) {
-        if (!isMountedRef.current) return;
+        if (!isMountedRef.current || loadSeqRef.current !== seq) return;
         setError(getDetailedErrorMessage(err));
       } finally {
-        if (isMountedRef.current) {
+        if (isMountedRef.current && loadSeqRef.current === seq) {
           setLoading(false);
           setRefreshing(false);
         }
@@ -119,6 +187,49 @@ export default function useIntakeQueue(
     },
     [department, enabled],
   );
+
+  const loadMore = useCallback(async () => {
+    if (!enabled || !getAccessToken() || loadingMore) return;
+    const nextStartPage = Math.max(1, loadedPagesRef.current);
+    const seq = loadSeqRef.current;
+    setLoadingMore(true);
+    setError("");
+    try {
+      const result = await fetchAllWaitingQueuePages({
+        department: department || undefined,
+        startPage: nextStartPage,
+        maxPages: DEFAULT_MAX_AUTO_QUEUE_PAGES,
+        pageSize: DEFAULT_QUEUE_PAGE_SIZE,
+      });
+      if (!isMountedRef.current || loadSeqRef.current !== seq) return;
+
+      const totalLoadedPages = nextStartPage + result.loadedPages;
+      loadedPagesRef.current = totalLoadedPages;
+      setQueueState((current) => {
+        const mergedItems = mergeUniqueQueueItems(current.items, result.items);
+        return {
+          items: mergedItems,
+          totalElements: Math.max(result.totalElements, mergedItems.length),
+          loadedPages: totalLoadedPages,
+          hasMore: result.hasMore,
+        };
+      });
+
+      // Older backlog pages fetched via "Tải thêm" should seed seen IDs without triggering new-arrival banners.
+      reconcileEmergencyArrivals(
+        result.items,
+        seenEmergencyIdsRef.current,
+        false,
+      );
+    } catch (err) {
+      if (!isMountedRef.current || loadSeqRef.current !== seq) return;
+      setError(getDetailedErrorMessage(err));
+    } finally {
+      if (isMountedRef.current) {
+        setLoadingMore(false);
+      }
+    }
+  }, [department, enabled, loadingMore]);
 
   useEffect(() => {
     if (!canConnect) {
@@ -157,18 +268,21 @@ export default function useIntakeQueue(
           const nextTotal = existed
             ? current.totalElements
             : Math.max(current.totalElements + 1, nextItems.length);
-          return { items: nextItems, totalElements: nextTotal };
+          return {
+            ...current,
+            items: nextItems,
+            totalElements: nextTotal,
+          };
         });
 
-        if (
-          isEmergencyQueueItem(incoming) &&
-          !seenEmergencyIdsRef.current.has(incoming.encounterId)
-        ) {
-          seenEmergencyIdsRef.current.add(incoming.encounterId);
+        const newlyDiscovered = reconcileEmergencyArrivals(
+          [incoming],
+          seenEmergencyIdsRef.current,
+          true,
+        );
+        if (newlyDiscovered.length > 0) {
           setRecentEmergencyArrivals((current) =>
-            current.some((item) => item.encounterId === incoming.encounterId)
-              ? current
-              : [incoming, ...current].slice(0, 3),
+            mergeEmergencyArrivals(current, newlyDiscovered),
           );
         }
       },
@@ -189,7 +303,11 @@ export default function useIntakeQueue(
           const nextTotal = hadItem
             ? Math.max(0, current.totalElements - 1)
             : current.totalElements;
-          return { items: nextItems, totalElements: nextTotal };
+          return {
+            ...current,
+            items: nextItems,
+            totalElements: nextTotal,
+          };
         });
       },
     });
@@ -218,7 +336,11 @@ export default function useIntakeQueue(
       const nextTotal = existed
         ? current.totalElements
         : Math.max(current.totalElements + 1, nextItems.length);
-      return { items: nextItems, totalElements: nextTotal };
+      return {
+        ...current,
+        items: nextItems,
+        totalElements: nextTotal,
+      };
     });
   }, []);
 
@@ -237,13 +359,16 @@ export default function useIntakeQueue(
   return {
     items: queueState.items,
     totalElements: queueState.totalElements,
+    hasMore: queueState.hasMore,
     loading: canConnect ? loading : false,
+    loadingMore,
     refreshing,
     error,
     connectionState: canConnect ? connectionState : "closed",
     recentCall,
     recentEmergencyArrivals,
     refresh,
+    loadMore,
     upsertLocalItem,
     dismissEmergencyArrival,
     clearRecentCall,

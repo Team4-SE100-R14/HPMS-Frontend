@@ -1,5 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+import { AuthContext, type AuthContextValue } from "@/contexts/authContext";
+import NurseDashboardPage from "@/pages/dashboard/NurseDashboardPage";
 import EmergencyArrivalBanner from "./EmergencyArrivalBanner";
 import IntakeQueueBoard from "./IntakeQueueBoard";
 import IntakeTriagePanel from "./IntakeTriagePanel";
@@ -109,5 +112,86 @@ describe("Intake shared components", () => {
     expect(alertHtml).toContain("Trần Văn Cấp Cứu");
     expect(alertHtml).toContain("BN-26-0050");
     expect(alertHtml).toContain("Khoa Cấp cứu · STT #01");
+  });
+
+  it("supports controlled queueState with truncation notice and NurseDashboardPage single-stream wiring", () => {
+    const html = renderToStaticMarkup(
+      <IntakeQueueBoard
+        user={{
+          id: "usr_nurse_1",
+          name: "nurse_mary",
+          role: "nurse",
+          department: "DEP_EMERGENCY",
+        }}
+        queueState={{
+          items: [
+            {
+              encounterId: "PK-26-0100",
+              patientId: "BN-26-0050",
+              patientName: "Trần Văn Cấp Cứu",
+              patientAge: 62,
+              patientGender: "MALE",
+              chiefComplaint: "Đau ngực dữ dội",
+              priorityLevel: 1,
+              queueNumber: 1,
+              queueDate: "2026-12-10",
+              departmentCode: "DEP_EMERGENCY",
+              status: "WAITING",
+              createdAt: "2026-12-10T08:00:00Z",
+            },
+          ],
+          totalElements: 650,
+          hasMore: true,
+          loading: false,
+          loadingMore: false,
+          refreshing: false,
+          error: "",
+          connectionState: "open",
+          recentCall: null,
+          recentEmergencyArrivals: [],
+          refresh: vi.fn(async () => {}),
+          loadMore: vi.fn(async () => {}),
+          upsertLocalItem: vi.fn(),
+          dismissEmergencyArrival: vi.fn(),
+          clearRecentCall: vi.fn(),
+        }}
+      />,
+    );
+
+    expect(html).toContain("Tất cả (650 đang chờ)");
+    expect(html).toContain("Đang hiển thị 1 / 650 lượt chờ từ máy chủ");
+    expect(html).toContain("Tải thêm lượt chờ");
+
+    const authValue: AuthContextValue = {
+      status: "authenticated",
+      isAuthenticated: true,
+      isLoading: false,
+      user: {
+        id: "usr_nurse_1",
+        name: "nurse_mary",
+        role: "nurse",
+        department: "DEP_EMERGENCY",
+      },
+      claims: {
+        sub: "usr_nurse_1",
+        exp: Math.floor(Date.now() / 1000) + 900,
+        token_type: "access",
+        role: "NURSE",
+      },
+      mustChangePassword: false,
+      completeAuthSession: vi.fn(() => null),
+      refreshSession: vi.fn(async () => null),
+      logout: vi.fn(async () => {}),
+    };
+
+    const nursePageHtml = renderToStaticMarkup(
+      <AuthContext.Provider value={authValue}>
+        <MemoryRouter initialEntries={["/nurse"]}>
+          <NurseDashboardPage initialWorkspace="intake" />
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    );
+    expect(nursePageHtml).toContain("Hàng đợi tiếp nhận");
+    expect(nursePageHtml).toContain("Không gian Điều dưỡng");
   });
 });

@@ -2,13 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./apiError";
 import {
   encounterService,
+  fetchAllWaitingQueuePages,
   formatDepartmentLabel,
   formatWaitSince,
   removeQueueItem,
+  resetSharedQueueStreamForTests,
   sortWaitingQueue,
   upsertQueueItem,
   validateCreateEncounterInput,
 } from "./encounterService";
+import { reconcileEmergencyArrivals } from "@/hooks/useIntakeQueue";
 import { resetTokenStoreForTests, setSession } from "./tokenStore";
 import type { QueueItemResponse } from "@/types/consultation";
 
@@ -130,11 +133,13 @@ describe("encounterService helpers", () => {
 
 describe("encounterService HTTP and SSE contracts", () => {
   beforeEach(() => {
+    resetSharedQueueStreamForTests();
     resetTokenStoreForTests();
     setSession(makeStaffJwt("RECEPTIONIST"));
   });
 
   afterEach(() => {
+    resetSharedQueueStreamForTests();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     resetTokenStoreForTests();
@@ -345,5 +350,146 @@ describe("encounterService HTTP and SSE contracts", () => {
     expect(queued).toHaveLength(0);
     expect(called).toHaveLength(0);
     sub.close();
+  });
+
+  it("shares one ref-counted SSE stream across multiple subscribers until all close", async () => {
+    const encoder = new TextEncoder();
+    const sharedStream = new ReadableStream<Uint8Array>({
+      start(ctrl) {
+        ctrl.enqueue(
+          encoder.encode(
+            `id: 77\nevent: ENCOUNTER_QUEUED\ndata: ${JSON.stringify(sampleQueueItem({ encounterId: "PK-26-0077", priorityLevel: 1, departmentCode: "DEP_EMERGENCY" }))}\n\n`,
+          ),
+        );
+      },
+    });
+    const fetchImpl = vi.fn().mockResolvedValue(
+      new Response(sharedStream, {
+        status: 200,
+        headers: { "Content-Type": "text/event-stream" },
+      }),
+    );
+
+    const sub1Events: QueueItemResponse[] = [];
+    const sub2Events: QueueItemResponse[] = [];
+    const sub2States: string[] = [];
+
+    const sub1 = encounterService.subscribeQueueEvents({
+      shared: true,
+      fetchImpl,
+      onQueued: (item) => sub1Events.push(item),
+    });
+
+    await vi.waitFor(() => {
+      expect(sub1Events).toHaveLength(1);
+    });
+
+    const sub2 = encounterService.subscribeQueueEvents({
+      shared: true,
+      fetchImpl,
+      onQueued: (item) => sub2Events.push(item),
+      onStateChange: (state) => sub2States.push(state),
+    });
+
+    // Only one physical SSE connection opened; second subscriber immediately receives current "open" state.
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(sub2States[0]).toBe("open");
+
+    sub1.close();
+    expect(sub2Events).toHaveLength(0);
+    sub2.close();
+  });
+
+  it("fetches multi-page queues >100 items without silent truncation and flags hasMore beyond maxPages", async () => {
+    const makeItems = (start: number, count: number) =>
+      Array.from({ length: count }, (_, idx) =>
+        sampleQueueItem({
+          encounterId: `PK-26-${String(start + idx).padStart(4, "0")}`,
+          queueNumber: start + idx,
+        }),
+      );
+
+    const fetchPage = vi
+      .fn()
+      .mockResolvedValueOnce({
+        items: makeItems(1, 100),
+        meta: {
+          page: 0,
+          size: 100,
+          totalElements: 125,
+          totalPages: 2,
+          hasNext: true,
+          hasPrevious: false,
+        },
+      })
+      .mockResolvedValueOnce({
+        items: makeItems(101, 25),
+        meta: {
+          page: 1,
+          size: 100,
+          totalElements: 125,
+          totalPages: 2,
+          hasNext: false,
+          hasPrevious: true,
+        },
+      });
+
+    const full = await fetchAllWaitingQueuePages({ fetchPage });
+    expect(fetchPage).toHaveBeenCalledTimes(2);
+    expect(full.items).toHaveLength(125);
+    expect(full.totalElements).toBe(125);
+    expect(full.hasMore).toBe(false);
+
+    const cappedFetch = vi.fn().mockResolvedValueOnce({
+      items: makeItems(1, 100),
+      meta: {
+        page: 0,
+        size: 100,
+        totalElements: 230,
+        totalPages: 3,
+        hasNext: true,
+        hasPrevious: false,
+      },
+    });
+    const capped = await fetchAllWaitingQueuePages({
+      fetchPage: cappedFetch,
+      maxPages: 1,
+    });
+    expect(capped.items).toHaveLength(100);
+    expect(capped.totalElements).toBe(230);
+    expect(capped.hasMore).toBe(true);
+  });
+
+  it("surfaces missed EMERGENCY arrivals on reconnect reconciliation without duplicating SSE replay", () => {
+    const seenIds = new Set<string>();
+    const initialEmergency = sampleQueueItem({
+      encounterId: "PK-26-0001",
+      priorityLevel: 1,
+      departmentCode: "DEP_EMERGENCY",
+    });
+    const missedWhileOffline = sampleQueueItem({
+      encounterId: "PK-26-0009",
+      priorityLevel: 1,
+      departmentCode: "DEP_EMERGENCY",
+    });
+
+    // Initial page load seeds backlog silently without popping banners
+    expect(
+      reconcileEmergencyArrivals([initialEmergency], seenIds, false),
+    ).toEqual([]);
+    expect(seenIds.has("PK-26-0001")).toBe(true);
+
+    // Reconnect DB backfill discovers emergency added while disconnected
+    const recovered = reconcileEmergencyArrivals(
+      [initialEmergency, missedWhileOffline],
+      seenIds,
+      true,
+    );
+    expect(recovered.map((x) => x.encounterId)).toEqual(["PK-26-0009"]);
+
+    // Subsequent SSE replay of the same ID does not emit duplicate alert
+    expect(
+      reconcileEmergencyArrivals([missedWhileOffline], seenIds, true),
+    ).toEqual([]);
   });
 });

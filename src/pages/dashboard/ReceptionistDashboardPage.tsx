@@ -393,6 +393,7 @@ export default function ReceptionistDashboardPage({
     useState<PatientDetailResponse | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [unmaskError, setUnmaskError] = useState("");
+  const patientLoadSeqRef = useRef(0);
 
   // 2. Intake Form State (CreateEncounterRequest)
   const [intakeComplaint, setIntakeComplaint] = useState("");
@@ -427,13 +428,17 @@ export default function ReceptionistDashboardPage({
   // 5. Real-time Waiting Queue & SSE State
   const {
     items: queue,
+    totalElements: queueTotalElements,
+    hasMore: queueHasMore,
     loading: queueLoading,
+    loadingMore: queueLoadingMore,
     refreshing: queueRefreshing,
     error: queueError,
     connectionState,
     recentCall,
     recentEmergencyArrivals,
     refresh: refreshQueue,
+    loadMore: loadMoreQueue,
     dismissEmergencyArrival,
     clearRecentCall,
   } = useIntakeQueue();
@@ -450,6 +455,17 @@ export default function ReceptionistDashboardPage({
 
   const todayIso = useMemo(() => getLocalTodayIso(), []);
 
+  const clearActivePatientContext = () => {
+    patientLoadSeqRef.current += 1;
+    setActivePatient(null);
+    setLoadingDetail(false);
+    setUnmaskError("");
+    setIntakeComplaint("");
+    setIntakeAcuity("");
+    setIntakeErrors({});
+    setIntakeSubmitError("");
+  };
+
   const resetSearch = () => {
     setSearchCccd("");
     setSearchPhone("");
@@ -464,6 +480,8 @@ export default function ReceptionistDashboardPage({
     patientId: string,
     customNotice?: string,
   ) => {
+    const seq = ++patientLoadSeqRef.current;
+    setActivePatient(null);
     setLoadingDetail(true);
     setSearchError("");
     setUnmaskError("");
@@ -472,6 +490,7 @@ export default function ReceptionistDashboardPage({
 
     try {
       const detail = await patientIntakeService.getPatientDetail(patientId);
+      if (patientLoadSeqRef.current !== seq) return;
       setActivePatient(detail);
       setIntakeComplaint("");
       setIntakeAcuity("");
@@ -482,9 +501,12 @@ export default function ReceptionistDashboardPage({
           `Đã tải hồ sơ bệnh nhân ${detail.fullName} (${detail.patientId}) để tiếp nhận khám.`,
       );
     } catch (err) {
+      if (patientLoadSeqRef.current !== seq) return;
       setSearchError(getDetailedErrorMessage(err));
     } finally {
-      setLoadingDetail(false);
+      if (patientLoadSeqRef.current === seq) {
+        setLoadingDetail(false);
+      }
     }
   };
 
@@ -546,15 +568,16 @@ export default function ReceptionistDashboardPage({
   };
 
   // Queue metrics & filtering
+  const loadedAllCount = Math.max(queueTotalElements, queue.length);
   const counts = useMemo(
     () => ({
-      all: queue.length,
+      all: loadedAllCount,
       emergency: queue.filter(isEmergencyQueueItem).length,
       outpatient: queue.filter(
         (item) => item.departmentCode === DEPARTMENT_OUTPATIENT_CODE,
       ).length,
     }),
-    [queue],
+    [loadedAllCount, queue],
   );
 
   const filteredQueue = useMemo(() => {
@@ -641,6 +664,7 @@ export default function ReceptionistDashboardPage({
       >
     >,
   ) => {
+    clearActivePatientContext();
     setNewPatient({
       ...EMPTY_REGISTRATION_FORM,
       fullName: prefill?.fullName ?? "",
@@ -671,7 +695,8 @@ export default function ReceptionistDashboardPage({
         validated.payload,
       );
       const created = registered.patient;
-      // Clear registration draft immediately once server persistence succeeds so a follow-up fetch error never triggers duplicate submission.
+      // Clear previous active patient & registration draft immediately once server persistence succeeds so Patient A never remains shown under Patient B's success banner.
+      clearActivePatientContext();
       setNewPatient(EMPTY_REGISTRATION_FORM);
       setRegisterErrors({});
       setMode("intake");
@@ -1155,10 +1180,7 @@ export default function ReceptionistDashboardPage({
                         type="button"
                         variant="ghost"
                         onClick={() => {
-                          setActivePatient(null);
-                          setUnmaskError("");
-                          setIntakeErrors({});
-                          setIntakeSubmitError("");
+                          clearActivePatientContext();
                           resetSearch();
                         }}
                         className="interactive-tactile shrink-0 !gap-1.5 !px-2.5 !py-1.5 !text-xs text-text-muted hover:text-text-primary"
@@ -1956,6 +1978,28 @@ export default function ReceptionistDashboardPage({
                 className="mt-3 rounded-xl border border-critical-border bg-critical-bg px-3.5 py-2.5 text-xs font-medium text-critical"
               >
                 {queueError}
+              </div>
+            )}
+
+            {queueHasMore && (
+              <div
+                role="status"
+                className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/30 bg-warning-bg px-3.5 py-2.5 text-xs font-medium text-warning"
+              >
+                <span>
+                  Đang hiển thị {queue.length} / {loadedAllCount} lượt chờ từ
+                  máy chủ. Một số lượt chờ ở các trang sau chưa được tải.
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={queueLoadingMore || queueLoading}
+                  onClick={() => void loadMoreQueue()}
+                  className="border border-warning/40 bg-surface !px-2.5 !py-1 !text-xs text-warning"
+                >
+                  {queueLoadingMore ? "Đang tải thêm…" : "Tải thêm lượt chờ"}
+                </Button>
               </div>
             )}
           </div>

@@ -39,7 +39,87 @@ export interface SubscribeQueueEventsOptions {
   onCalled?: (event: EncounterCalledEvent) => void;
   onStateChange?: (state: SseConnectionState) => void;
   onError?: (error: ApiError) => void;
+  shared?: boolean;
   fetchImpl?: typeof fetch;
+}
+
+export interface WaitingQueueAllPagesResult {
+  items: QueueItemResponse[];
+  totalElements: number;
+  loadedPages: number;
+  totalPages: number;
+  hasMore: boolean;
+}
+
+export const DEFAULT_QUEUE_PAGE_SIZE = 100;
+export const DEFAULT_MAX_AUTO_QUEUE_PAGES = 5;
+
+export function mergeUniqueQueueItems(
+  existing: readonly QueueItemResponse[],
+  incoming: readonly QueueItemResponse[],
+): QueueItemResponse[] {
+  const byId = new Map<string, QueueItemResponse>();
+  for (const item of existing) {
+    byId.set(item.encounterId, item);
+  }
+  for (const item of incoming) {
+    byId.set(item.encounterId, item);
+  }
+  return sortWaitingQueue(Array.from(byId.values()));
+}
+
+export async function fetchAllWaitingQueuePages(params: {
+  department?: string;
+  startPage?: number;
+  maxPages?: number;
+  pageSize?: number;
+  fetchPage?: (query: WaitingQueueQueryParams) => Promise<WaitingQueuePageResult>;
+}): Promise<WaitingQueueAllPagesResult> {
+  const pageSize = params.pageSize ?? DEFAULT_QUEUE_PAGE_SIZE;
+  const startPage = Math.max(0, params.startPage ?? 0);
+  const maxPages = Math.max(1, params.maxPages ?? DEFAULT_MAX_AUTO_QUEUE_PAGES);
+  const fetchPage =
+    params.fetchPage ??
+    ((query: WaitingQueueQueryParams) => encounterService.getWaitingQueue(query));
+
+  const collected: QueueItemResponse[] = [];
+  let page = startPage;
+  let loadedPages = 0;
+  let totalElements = 0;
+  let totalPages = 1;
+  let hasMore = false;
+
+  while (loadedPages < maxPages) {
+    const result = await fetchPage({
+      department: params.department || undefined,
+      page,
+      size: pageSize,
+    });
+    loadedPages += 1;
+    collected.push(...result.items);
+    totalElements = Math.max(totalElements, result.meta.totalElements);
+    totalPages = Math.max(1, result.meta.totalPages);
+
+    const hasAnotherPage = result.meta.hasNext || page + 1 < totalPages;
+    if (!hasAnotherPage) {
+      hasMore = false;
+      break;
+    }
+    if (loadedPages >= maxPages) {
+      hasMore = true;
+      break;
+    }
+    page += 1;
+  }
+
+  const deduped = mergeUniqueQueueItems([], collected);
+  return {
+    items: deduped,
+    totalElements: Math.max(totalElements, deduped.length),
+    loadedPages,
+    totalPages,
+    hasMore,
+  };
 }
 
 const DEPARTMENT_NAME_MAP: ReadonlyMap<string, string> = new Map(
@@ -236,6 +316,96 @@ function parseCalledEvent(rawData: string): EncounterCalledEvent | null {
   }
 }
 
+interface SharedQueueSubscriber {
+  options: SubscribeQueueEventsOptions;
+}
+
+interface SharedQueueHub {
+  subscribers: Set<SharedQueueSubscriber>;
+  subscription: SseSubscription | null;
+  currentState: SseConnectionState;
+}
+
+const sharedQueueHub: SharedQueueHub = {
+  subscribers: new Set(),
+  subscription: null,
+  currentState: "closed",
+};
+
+export function resetSharedQueueStreamForTests(): void {
+  sharedQueueHub.subscription?.close();
+  sharedQueueHub.subscription = null;
+  sharedQueueHub.subscribers.clear();
+  sharedQueueHub.currentState = "closed";
+}
+
+function attachSharedQueueSubscriber(
+  options: SubscribeQueueEventsOptions,
+): SseSubscription {
+  const subscriber: SharedQueueSubscriber = { options };
+  sharedQueueHub.subscribers.add(subscriber);
+
+  if (!sharedQueueHub.subscription) {
+    sharedQueueHub.currentState = "connecting";
+    sharedQueueHub.subscription = connectSse({
+      path: `${ENCOUNTERS_BASE}/queue/stream`,
+      fetchImpl: options.fetchImpl,
+      onStateChange: (nextState) => {
+        sharedQueueHub.currentState = nextState;
+        if (nextState === "closed") {
+          sharedQueueHub.subscription = null;
+        }
+        for (const sub of Array.from(sharedQueueHub.subscribers)) {
+          sub.options.onStateChange?.(nextState);
+        }
+      },
+      onError: (sseError) => {
+        for (const sub of Array.from(sharedQueueHub.subscribers)) {
+          sub.options.onError?.(sseError);
+        }
+      },
+      onEvent: (event) => {
+        if (event.event === ENCOUNTER_QUEUED_EVENT) {
+          const item = parseQueuedEvent(event.data);
+          if (item) {
+            for (const sub of Array.from(sharedQueueHub.subscribers)) {
+              sub.options.onQueued?.(item);
+            }
+          }
+          return;
+        }
+        if (event.event === ENCOUNTER_CALL_EVENT) {
+          const called = parseCalledEvent(event.data);
+          if (called) {
+            for (const sub of Array.from(sharedQueueHub.subscribers)) {
+              sub.options.onCalled?.(called);
+            }
+          }
+        }
+      },
+    });
+  } else {
+    options.onStateChange?.(sharedQueueHub.currentState);
+  }
+
+  let closed = false;
+  return {
+    close() {
+      if (closed) return;
+      closed = true;
+      sharedQueueHub.subscribers.delete(subscriber);
+      if (sharedQueueHub.subscribers.size === 0) {
+        sharedQueueHub.subscription?.close();
+        sharedQueueHub.subscription = null;
+        sharedQueueHub.currentState = "closed";
+      }
+    },
+    getLastEventId() {
+      return sharedQueueHub.subscription?.getLastEventId() ?? null;
+    },
+  };
+}
+
 export const encounterService = {
   /**
    * Register a patient encounter into the department queue (`POST /v1/encounters`).
@@ -252,7 +422,7 @@ export const encounterService = {
   async getWaitingQueue(
     params: WaitingQueueQueryParams = {},
   ): Promise<WaitingQueuePageResult> {
-    const size = params.size ?? 100;
+    const size = params.size ?? DEFAULT_QUEUE_PAGE_SIZE;
     const page = params.page ?? 0;
     const envelope = await httpClient.requestEnvelope<QueueItemResponse[]>(
       `${ENCOUNTERS_BASE}/queue`,
@@ -289,10 +459,16 @@ export const encounterService = {
 
   /**
    * Subscribe to real-time outpatient queue events over fetch-based SSE (`Last-Event-ID` + auto-reconnect).
+   * Shares a single ref-counted connection across subscribers in the same tab unless `shared: false` or a custom `fetchImpl` is passed.
    */
   subscribeQueueEvents(
     options: SubscribeQueueEventsOptions,
   ): SseSubscription {
+    const useShared = options.shared ?? !options.fetchImpl;
+    if (useShared) {
+      return attachSharedQueueSubscriber(options);
+    }
+
     return connectSse({
       path: `${ENCOUNTERS_BASE}/queue/stream`,
       onStateChange: options.onStateChange,
