@@ -169,3 +169,235 @@ export interface AuditLogSearchResult {
   message?: string | null;
 }
 
+export type ReportCode =
+  | "UC-REPORT-01A"
+  | "UC-REPORT-01B"
+  | "UC-REPORT-02"
+  | "UC-REPORT-03"
+  | "UC-REPORT-04"
+  | "UC-REPORT-05";
+
+export type OperationalReportCode =
+  | "UC-REPORT-01A"
+  | "UC-REPORT-01B"
+  | "UC-REPORT-02"
+  | "UC-REPORT-04";
+
+export type ReportFormat = "PDF" | "XLSX";
+export type ReportAggregation = "MONTH" | "YEAR";
+export type ReportAgeGroup =
+  | "UNDER_18"
+  | "AGE_18_39"
+  | "AGE_40_59"
+  | "AGE_60_PLUS";
+export type ReportGender = "MALE" | "FEMALE" | "OTHER";
+export type ReportDdiSeverity = "SEVERE" | "MODERATE" | "MILD";
+export type EncounterOutcomeCode =
+  | "OUTPATIENT_COMPLETED"
+  | "INPATIENT_ADMISSION"
+  | "TRANSFER_OUT"
+  | "UNCLASSIFIED";
+
+export interface PatientVolumeQuery {
+  from: ISODateString;
+  to: ISODateString;
+  mode: ReportAggregation;
+}
+
+export interface PatientVolumeLabelCount {
+  label: string;
+  count: number;
+}
+
+export interface PatientVolumePeriodCount {
+  period: string;
+  uniquePatients: number;
+  intakes: number;
+}
+
+export interface PatientVolumeReportResponse {
+  from: ISODateString;
+  to: ISODateString;
+  mode: ReportAggregation;
+  generatedAt: ISODateTimeString;
+  empty: boolean;
+  uniquePatients: number;
+  outpatientVisits: number;
+  inpatientAdmissions: number;
+  ageGroups: PatientVolumeLabelCount[];
+  genders: PatientVolumeLabelCount[];
+  outcomes: PatientVolumeLabelCount[];
+  periods: PatientVolumePeriodCount[];
+}
+
+export interface BedStatusCounts {
+  available: number;
+  occupied: number;
+  pendingDisinfection: number;
+  maintenance: number;
+}
+
+export interface DepartmentCapacity {
+  departmentCode: string;
+  departmentName: string;
+  totalBeds: number;
+  statusCounts: BedStatusCounts;
+  occupancyRate: number | null;
+}
+
+export interface BedCapacityReportResponse {
+  department: string;
+  snapshotAt: ISODateTimeString;
+  empty: boolean;
+  totalBeds: number;
+  statusCounts: BedStatusCounts | null;
+  occupancyRate: number | null;
+  averageStayDays: number | null;
+  stayRecords: number;
+  departments: DepartmentCapacity[];
+}
+
+export interface BedUsageItem {
+  historyId: string;
+  bedId: string;
+  roomNumber: string;
+  departmentCode: string;
+  inpatientId: string;
+  patientId: string;
+  startTime: ISODateTimeString;
+  endTime: ISODateTimeString | null;
+  releaseReason: string | null;
+}
+
+export interface BedUsageHistoryQuery {
+  department?: string;
+  page?: number;
+  size?: number;
+}
+
+export interface BedUsageHistoryResult {
+  items: BedUsageItem[];
+  pagination: PaginationMeta;
+}
+
+export interface IcdFrequencyQuery {
+  from: ISODateString;
+  to: ISODateString;
+  gender?: ReportGender | "";
+  ageGroup?: ReportAgeGroup | "";
+  top?: 10 | 50;
+}
+
+export interface IcdFrequencyItem {
+  rank: number;
+  icd10Code: string;
+  diseaseNameVi: string;
+  caseCount: number;
+  percentage: number;
+}
+
+export interface IcdFrequencyReportResponse {
+  from: ISODateString;
+  to: ISODateString;
+  gender: string | null;
+  ageGroup: ReportAgeGroup | null;
+  top: number;
+  generatedAt: ISODateTimeString;
+  empty: boolean;
+  validCases: number;
+  unmappedCases: number;
+  items: IcdFrequencyItem[];
+}
+
+export interface MedicationSafetyQuery {
+  from: ISODateString;
+  to: ISODateString;
+  severity?: ReportDdiSeverity[];
+  doctorId?: string;
+  medication?: string;
+}
+
+export interface MedicationWarningCounts {
+  severe: number;
+  moderate: number;
+  mild: number;
+}
+
+export interface MedicationOverrideCase {
+  prescriptionCode: string;
+  doctorId: string;
+  doctorName: string;
+  severity: ReportDdiSeverity | null;
+  justification: string | null;
+  prescribedAt: ISODateTimeString;
+}
+
+export interface MedicationInteractionPair {
+  ingredientA: string;
+  ingredientB: string;
+  severity: ReportDdiSeverity;
+  count: number;
+}
+
+export interface DoctorMedicationCompliance {
+  doctorId: string;
+  doctorName: string;
+  lockedPrescriptions: number;
+  checkedPrescriptions: number;
+  missingCheckCount: number;
+  overrideCount: number;
+  overridesWithoutReason: number;
+  complianceRate: number;
+}
+
+export interface MedicationMissingCheck {
+  prescriptionCode: string;
+  doctorId: string;
+  doctorName: string;
+  prescribedAt: ISODateTimeString;
+}
+
+export interface MedicationSafetyReportResponse {
+  from: ISODateString;
+  to: ISODateString;
+  severities: ReportDdiSeverity[];
+  doctorId: string | null;
+  medication: string | null;
+  generatedAt: ISODateTimeString;
+  empty: boolean;
+  lockedPrescriptions: number;
+  checkedPrescriptions: number;
+  missingCheckCount: number;
+  unreadableChecks: number;
+  warnings: MedicationWarningCounts;
+  unverifiedInteractions: number;
+  overrideCount: number;
+  overridesWithoutReason: number;
+  unresolvedSevere: number;
+  overrides: MedicationOverrideCase[];
+  topPairs: MedicationInteractionPair[];
+  doctors: DoctorMedicationCompliance[];
+  missingChecks: MedicationMissingCheck[];
+}
+
+export interface ExportReportRequest {
+  format: ReportFormat;
+  from?: ISODateString;
+  to?: ISODateString;
+  mode?: ReportAggregation;
+  department?: string;
+  gender?: ReportGender;
+  ageGroup?: ReportAgeGroup;
+  top?: 10 | 50;
+  severity?: ReportDdiSeverity[];
+  doctorId?: string;
+  medication?: string;
+}
+
+export interface ExportedReportFile {
+  blob: Blob;
+  fileName: string;
+  contentType: string;
+  sha256: string | null;
+}
+

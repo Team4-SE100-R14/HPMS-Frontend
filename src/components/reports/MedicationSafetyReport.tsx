@@ -1,10 +1,32 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState, type FormEvent } from "react"
 import Button from "@/components/ui/Button"
 import FieldLabel from "@/components/ui/FieldLabel"
 import NamedIcon from "@/components/ui/NamedIcon"
+import { Notice } from "@/components/ui/Notice"
 import Pagination from "@/components/ui/Pagination"
+import TextInput from "@/components/ui/TextInput"
+import { useReportExport, type ReportExportCallback } from "@/hooks/useReportExport"
+import {
+  isAbortError,
+  MEDICATION_SAFETY_MAX_CASE_LIST,
+  reportService,
+} from "@/services"
 import type { AuthUser } from "@/types/account"
-import { exportReportCsv } from "@/utils/reportExport"
+import type {
+  MedicationSafetyQuery,
+  MedicationSafetyReportResponse,
+  ReportDdiSeverity,
+} from "@/types/analytics"
+import {
+  DDI_SEVERITY_META,
+  formatAuditTimestamp,
+  formatIntegerVi,
+  formatPercentVi,
+  formatReportError,
+  getDefaultReportDateRange,
+  getHospitalTodayIso,
+  validateReportDateRange,
+} from "@/utils/reports"
 import {
   BarList,
   EmptyReport,
@@ -13,176 +35,690 @@ import {
   ReportFilterBar,
   ReportHeading,
   ReportKpi,
+  ReportLoadingState,
   ReportPanel,
   TD,
   TH,
   TR_HOVER,
-  type ReportState,
 } from "./ReportParts"
 
-// Mock figures; the pairs and severities mirror the PRES safety-check demo.
-const ALERT_ROWS: Array<[string, string, number, string]> = [
-  ["Dị ứng thuốc", "Nhóm penicillin với tiền sử dị ứng Penicillin", 38, "Chặn, phải xóa thuốc"],
-  ["Tương tác nghiêm trọng", "Warfarin + Aspirin", 24, "Chặn, phải gỡ thuốc vi phạm"],
-  ["Tương tác trung bình", "Amlodipine + Simvastatin", 71, "Cho phép kèm lý do lâm sàng"],
-  ["Tương tác nhẹ", "Paracetamol + Metoclopramide", 119, "Ghi nhận cảnh báo"],
-  ["Thuốc ngưng sử dụng", "Ranitidine 150mg", 17, "Chặn, thuốc không còn trong danh mục"],
-]
+const SEVERITIES: readonly ReportDdiSeverity[] = ["SEVERE", "MODERATE", "MILD"]
 
-const SOURCE_ROWS: Array<[string, number, string]> = [
-  ["rxcheck.dev (dịch vụ ngoài)", 1486, "bg-cta"],
-  ["Bộ nhớ đệm", 612, "bg-brand-primary"],
-  ["Bảng tương tác nội bộ (dự phòng)", 93, "bg-sptt-yellow-border"],
-]
-
-const MONTH_RE = /^\d{4}-\d{2}$/
+function SeverityBadge({ severity }: { severity: ReportDdiSeverity | null }) {
+  if (!severity) {
+    return <span className="text-xs text-text-muted">—</span>
+  }
+  const meta = DDI_SEVERITY_META[severity]
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-heading text-xs font-semibold ${meta.badgeClass}`}
+    >
+      {meta.label}
+    </span>
+  )
+}
 
 export default function MedicationSafetyReport({
   user,
   onExported,
+  onExportError,
 }: {
   user: AuthUser
-  onExported: (fileName: string) => void
+  onExported: ReportExportCallback
+  onExportError: (message: string) => void
 }) {
-  const [from, setFrom] = useState("2026-01")
-  const [to, setTo] = useState("2026-10")
-  const [state, setState] = useState<ReportState>("data")
-  const [alertPage, setAlertPage] = useState(1)
-  const [alertPageSize, setAlertPageSize] = useState(4)
+  const initialRange = useMemo(() => getDefaultReportDateRange(30), [])
+  const isAdmin = user.role === "admin"
 
-  const totalAlertPages = Math.max(1, Math.ceil(ALERT_ROWS.length / alertPageSize))
-  const paginatedAlerts = useMemo(() => {
-    return ALERT_ROWS.slice((alertPage - 1) * alertPageSize, alertPage * alertPageSize)
-  }, [alertPage, alertPageSize])
+  const [from, setFrom] = useState(initialRange.from)
+  const [to, setTo] = useState(initialRange.to)
+  const [severities, setSeverities] = useState<ReportDdiSeverity[]>([])
+  const [doctorId, setDoctorId] = useState("")
+  const [medication, setMedication] = useState("")
+  const [applied, setApplied] = useState<MedicationSafetyQuery>(() => ({
+    from: initialRange.from,
+    to: initialRange.to,
+    severity: [],
+    doctorId: "",
+    medication: "",
+  }))
+  const [validationError, setValidationError] = useState<string | null>(null)
+  const [reloadNonce, setReloadNonce] = useState(0)
 
-  const createReport = () => {
-    const current = new Date().toISOString().slice(0, 7)
-    if (!MONTH_RE.test(from) || !MONTH_RE.test(to) || from > to || to > current)
-      setState("error")
-    else if (to < "2026-01") setState("empty")
-    else setState("data")
-  }
+  const requestKey = `${applied.from}|${applied.to}|${(applied.severity ?? []).join(",")}|${applied.doctorId ?? ""}|${applied.medication ?? ""}|${reloadNonce}`
+  const [fetchState, setFetchState] = useState<{
+    settledKey: string
+    report: MedicationSafetyReportResponse | null
+    error: string | null
+  }>({ settledKey: "", report: null, error: null })
 
-  const totalAlerts = ALERT_ROWS.reduce((sum, row) => sum + row[2], 0)
-  const totalChecks = SOURCE_ROWS.reduce((sum, row) => sum + row[1], 0)
+  const loading = fetchState.settledKey !== requestKey
+  const report = loading ? null : fetchState.report
+  const fetchError = loading ? null : fetchState.error
 
-  const exportCsv = () => {
-    if (state !== "data") return
-    onExported(
-      exportReportCsv(
-        "an-toan-dung-thuoc",
-        "Báo cáo An toàn dùng thuốc",
-        [
-          ["Kỳ báo cáo", `${from} đến ${to}`],
-          ["Số lượt kiểm tra an toàn", totalChecks],
-          ["Tổng số cảnh báo", totalAlerts],
-          [],
-          ["Loại cảnh báo", "Ví dụ phổ biến", "Số lượt", "Xử lý"],
-          ...ALERT_ROWS.map((row) => [...row]),
-          [],
-          ["Nguồn kiểm tra", "Số lượt"],
-          ...SOURCE_ROWS.map((row) => [row[0], row[1]]),
-        ],
-        user,
-      ),
+  const [pairPage, setPairPage] = useState(1)
+  const [pairPageSize, setPairPageSize] = useState(5)
+  const [overridePage, setOverridePage] = useState(1)
+  const [overridePageSize, setOverridePageSize] = useState(5)
+  const [doctorPage, setDoctorPage] = useState(1)
+  const [doctorPageSize, setDoctorPageSize] = useState(5)
+  const [missingPage, setMissingPage] = useState(1)
+  const [missingPageSize, setMissingPageSize] = useState(5)
+
+  const { exportingFormat, exportWith } = useReportExport(
+    "UC-REPORT-04",
+    onExported,
+    onExportError,
+  )
+
+  useEffect(() => {
+    const controller = new AbortController()
+    let active = true
+
+    reportService
+      .getMedicationSafety(applied, { signal: controller.signal })
+      .then((res) => {
+        if (!active) return
+        setFetchState({ settledKey: requestKey, report: res, error: null })
+      })
+      .catch((err) => {
+        if (!active || isAbortError(err)) return
+        setFetchState({
+          settledKey: requestKey,
+          report: null,
+          error: formatReportError(err),
+        })
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [applied, requestKey])
+
+  const toggleSeverity = (item: ReportDdiSeverity) => {
+    setSeverities((prev) =>
+      prev.includes(item) ? prev.filter((s) => s !== item) : [...prev, item],
     )
   }
 
-  const inputClass = state === "error" ? FILTER_CONTROL_ERROR : FILTER_CONTROL
+  const submitFilters = (event?: FormEvent) => {
+    event?.preventDefault()
+    const error = validateReportDateRange(from, to)
+    if (error) {
+      setValidationError(error)
+      return
+    }
+    setValidationError(null)
+    setPairPage(1)
+    setOverridePage(1)
+    setDoctorPage(1)
+    setMissingPage(1)
+    const next: MedicationSafetyQuery = {
+      from: from.trim(),
+      to: to.trim(),
+      severity: [...severities],
+      doctorId: isAdmin ? doctorId.trim() : "",
+      medication: medication.trim(),
+    }
+    const sameSeverity =
+      (next.severity ?? []).length === (applied.severity ?? []).length &&
+      (next.severity ?? []).every((s, idx) => s === (applied.severity ?? [])[idx])
+    if (
+      next.from === applied.from &&
+      next.to === applied.to &&
+      sameSeverity &&
+      next.doctorId === applied.doctorId &&
+      next.medication === applied.medication
+    ) {
+      setReloadNonce((n) => n + 1)
+    } else {
+      setApplied(next)
+    }
+  }
+
+  const topPairs = report?.topPairs ?? []
+  const overrides = report?.overrides ?? []
+  const doctors = report?.doctors ?? []
+  const missingChecks = report?.missingChecks ?? []
+
+  const pagedPairs = topPairs.slice(
+    (pairPage - 1) * pairPageSize,
+    pairPage * pairPageSize,
+  )
+  const pagedOverrides = overrides.slice(
+    (overridePage - 1) * overridePageSize,
+    overridePage * overridePageSize,
+  )
+  const pagedDoctors = doctors.slice(
+    (doctorPage - 1) * doctorPageSize,
+    doctorPage * doctorPageSize,
+  )
+  const pagedMissing = missingChecks.slice(
+    (missingPage - 1) * missingPageSize,
+    missingPage * missingPageSize,
+  )
+
+  const today = getHospitalTodayIso()
+  const inputClass = validationError ? FILTER_CONTROL_ERROR : FILTER_CONTROL
+  const canExport =
+    !loading && !fetchError && !validationError && Boolean(report && !report.empty)
+
+  const compliancePct =
+    report && report.lockedPrescriptions > 0
+      ? (report.checkedPrescriptions * 100) / report.lockedPrescriptions
+      : null
+
+  const warningTotal = report
+    ? report.warnings.severe + report.warnings.moderate + report.warnings.mild
+    : 0
+
+  const severityRows = report
+    ? [
+        {
+          label: `${DDI_SEVERITY_META.SEVERE.label} (${formatIntegerVi(report.warnings.severe)})`,
+          value: formatPercentVi(
+            warningTotal > 0 ? (report.warnings.severe / warningTotal) * 100 : 0,
+          ),
+          percent:
+            warningTotal > 0 ? (report.warnings.severe / warningTotal) * 100 : 0,
+          color: DDI_SEVERITY_META.SEVERE.barColor,
+        },
+        {
+          label: `${DDI_SEVERITY_META.MODERATE.label} (${formatIntegerVi(report.warnings.moderate)})`,
+          value: formatPercentVi(
+            warningTotal > 0
+              ? (report.warnings.moderate / warningTotal) * 100
+              : 0,
+          ),
+          percent:
+            warningTotal > 0
+              ? (report.warnings.moderate / warningTotal) * 100
+              : 0,
+          color: DDI_SEVERITY_META.MODERATE.barColor,
+        },
+        {
+          label: `${DDI_SEVERITY_META.MILD.label} (${formatIntegerVi(report.warnings.mild)})`,
+          value: formatPercentVi(
+            warningTotal > 0 ? (report.warnings.mild / warningTotal) * 100 : 0,
+          ),
+          percent:
+            warningTotal > 0 ? (report.warnings.mild / warningTotal) * 100 : 0,
+          color: DDI_SEVERITY_META.MILD.barColor,
+        },
+      ]
+    : []
 
   return (
     <div>
       <ReportHeading
         title="Báo cáo An toàn dùng thuốc"
-        description="Theo dõi cảnh báo dị ứng, tương tác thuốc và nguồn kiểm tra trong quá trình kê đơn điện tử."
-        onExport={exportCsv}
+        description="Theo dõi tuân thủ kiểm tra an toàn kê đơn, ghi đè cảnh báo lâm sàng và các cặp tương tác thuốc trên đơn đã khóa."
+        onExport={(format) =>
+          void exportWith(
+            {
+              from: applied.from,
+              to: applied.to,
+              severity:
+                applied.severity && applied.severity.length > 0
+                  ? applied.severity
+                  : undefined,
+              doctorId: applied.doctorId || undefined,
+              medication: applied.medication || undefined,
+            },
+            format,
+          )
+        }
+        exportingFormat={exportingFormat}
+        exportDisabled={!canExport}
       />
+
       <ReportFilterBar>
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-end">
-          <div className="grid flex-1 gap-4 sm:grid-cols-2 xl:max-w-xl">
+        <form onSubmit={submitFilters} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
             <div>
-              <FieldLabel htmlFor="rpt06-from">Từ tháng</FieldLabel>
-              <input id="rpt06-from" type="month" value={from} onChange={(event) => setFrom(event.target.value)} className={inputClass} />
+              <FieldLabel htmlFor="rpt06-from">Từ ngày</FieldLabel>
+              <input
+                id="rpt06-from"
+                type="date"
+                max={today}
+                value={from}
+                onChange={(event) => {
+                  setFrom(event.target.value)
+                  setValidationError(null)
+                }}
+                className={inputClass}
+              />
             </div>
             <div>
-              <FieldLabel htmlFor="rpt06-to">Đến tháng</FieldLabel>
-              <input id="rpt06-to" type="month" value={to} onChange={(event) => setTo(event.target.value)} className={inputClass} />
+              <FieldLabel htmlFor="rpt06-to">Đến ngày</FieldLabel>
+              <input
+                id="rpt06-to"
+                type="date"
+                max={today}
+                value={to}
+                onChange={(event) => {
+                  setTo(event.target.value)
+                  setValidationError(null)
+                }}
+                className={inputClass}
+              />
             </div>
+            {isAdmin ? (
+              <div>
+                <FieldLabel htmlFor="rpt06-doctor">Mã bác sĩ</FieldLabel>
+                <TextInput
+                  id="rpt06-doctor"
+                  value={doctorId}
+                  onChange={(event) => setDoctorId(event.target.value)}
+                  placeholder="VD: NV-BS-001"
+                />
+              </div>
+            ) : (
+              <div className="flex h-10 items-center rounded-lg border border-border-subtle bg-subsurface px-3 text-xs font-semibold text-text-secondary">
+                Phạm vi: Đơn thuốc của bác sĩ hiện tại
+              </div>
+            )}
+            <div>
+              <FieldLabel htmlFor="rpt06-medication">
+                Thuốc / hoạt chất
+              </FieldLabel>
+              <TextInput
+                id="rpt06-medication"
+                value={medication}
+                onChange={(event) => setMedication(event.target.value)}
+                placeholder="VD: Warfarin, Amoxicillin..."
+              />
+            </div>
+            <Button type="submit" variant="report" disabled={loading}>
+              Tạo báo cáo
+            </Button>
           </div>
-          <Button variant="report" onClick={createReport}>
-            Tạo báo cáo
-          </Button>
-        </div>
-        <p
-          className={`mt-3 flex items-center gap-2 text-xs ${
-            state === "error" ? "font-semibold text-critical" : "text-text-muted"
-          }`}
-        >
-          {state === "error" && <NamedIcon name="alert" className="size-4" />}
-          {state === "error"
-            ? "Kỳ báo cáo không hợp lệ: ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc và không vượt quá tháng hiện tại."
-            : "Số liệu minh họa, dựa trên các kịch bản trong demo Kê đơn thuốc."}
-        </p>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-semibold text-text-secondary">
+              Mức độ cảnh báo:
+            </span>
+            {SEVERITIES.map((sev) => {
+              const active = severities.includes(sev)
+              return (
+                <button
+                  key={sev}
+                  type="button"
+                  onClick={() => toggleSeverity(sev)}
+                  aria-pressed={active}
+                  className={`cursor-pointer rounded-full border px-3 py-1 font-heading text-xs font-semibold transition ${
+                    active
+                      ? "border-brand-primary bg-brand-surface text-brand-deep"
+                      : "border-border-strong bg-surface text-text-secondary hover:bg-subsurface"
+                  }`}
+                >
+                  {DDI_SEVERITY_META[sev].label}
+                </button>
+              )
+            })}
+            <span className="text-xs text-text-muted">
+              (Không chọn = tất cả mức độ)
+            </span>
+          </div>
+
+          <p
+            className={`flex items-center gap-2 text-xs ${
+              validationError
+                ? "font-semibold text-critical"
+                : "text-text-muted"
+            }`}
+          >
+            {validationError && <NamedIcon name="alert" className="size-4" />}
+            {validationError ??
+              "Thống kê dựa trên các đơn thuốc đã khóa và kết quả kiểm tra an toàn lưu trên hệ thống."}
+          </p>
+        </form>
       </ReportFilterBar>
 
-      {state === "empty" ? (
-        <EmptyReport message="Không có lượt kiểm tra an toàn thuốc nào trong khoảng thời gian đã chọn." />
-      ) : state === "data" ? (
-        <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <ReportKpi label="Lượt kiểm tra an toàn" value={totalChecks.toLocaleString("vi-VN")} tone="blue" />
-            <ReportKpi label="Tổng số cảnh báo" value={String(totalAlerts)} tone="amber" />
-            <ReportKpi label="Cảnh báo bị chặn kê đơn" value={String(ALERT_ROWS[0][2] + ALERT_ROWS[1][2] + ALERT_ROWS[4][2])} tone="red" note="Dị ứng, tương tác nghiêm trọng và thuốc ngưng sử dụng." />
-            <ReportKpi label="Dùng bảng nội bộ dự phòng" value={`${((SOURCE_ROWS[2][1] / totalChecks) * 100).toFixed(1).replace(".", ",")}%`} tone="gray" note="Khi rxcheck.dev quá hạn, quá giới hạn yêu cầu hoặc bộ ngắt mở." />
+      {loading ? (
+        <ReportLoadingState />
+      ) : fetchError ? (
+        <Notice tone="error">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{fetchError}</span>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setReloadNonce((n) => n + 1)}
+            >
+              Thử lại
+            </Button>
           </div>
+        </Notice>
+      ) : !report || report.empty ? (
+        <EmptyReport message="Không có đơn thuốc đã khóa nào trong khoảng thời gian và bộ lọc đã chọn." />
+      ) : (
+        <div className="space-y-6">
+          {report.unresolvedSevere > 0 && (
+            <Notice tone="error">
+              Cảnh báo nghiêm trọng: phát hiện{" "}
+              <strong>{formatIntegerVi(report.unresolvedSevere)}</strong> đơn thuốc
+              đã khóa nhưng còn tồn tại cảnh báo dị ứng/tương tác nghiêm trọng
+              hoặc quyết định chặn chưa được xử lý.
+            </Notice>
+          )}
+          {(report.missingCheckCount > 0 ||
+            report.overridesWithoutReason > 0 ||
+            report.unreadableChecks > 0) && (
+            <Notice tone="warning">
+              Phát hiện vấn đề tuân thủ:{" "}
+              <strong>{formatIntegerVi(report.missingCheckCount)}</strong> đơn
+              thiếu kiểm tra an toàn,{" "}
+              <strong>{formatIntegerVi(report.overridesWithoutReason)}</strong> ca
+              ghi đè thiếu lý do lâm sàng
+              {report.unreadableChecks > 0
+                ? `, ${formatIntegerVi(report.unreadableChecks)} bản ghi kiểm tra không đọc được`
+                : ""}
+              .
+            </Notice>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <ReportKpi
+              label="Đơn thuốc đã khóa"
+              value={formatIntegerVi(report.lockedPrescriptions)}
+              tone="blue"
+            />
+            <ReportKpi
+              label="Đã kiểm tra an toàn"
+              value={formatIntegerVi(report.checkedPrescriptions)}
+              tone="green"
+              note={`Tỷ lệ tuân thủ: ${formatPercentVi(compliancePct)}`}
+            />
+            <ReportKpi
+              label="Thiếu kiểm tra an toàn"
+              value={formatIntegerVi(report.missingCheckCount)}
+              tone={report.missingCheckCount > 0 ? "red" : "green"}
+            />
+            <ReportKpi
+              label="Lượt ghi đè cảnh báo"
+              value={formatIntegerVi(report.overrideCount)}
+              tone="amber"
+              note={`Thiếu lý do: ${formatIntegerVi(report.overridesWithoutReason)}`}
+            />
+            <ReportKpi
+              label="Nghiêm trọng chưa xử lý"
+              value={formatIntegerVi(report.unresolvedSevere)}
+              tone={report.unresolvedSevere > 0 ? "red" : "green"}
+            />
+          </div>
+
           <BarList
-            title="Nguồn dữ liệu kiểm tra tương tác"
-            subtitle="Tỷ lệ lượt kiểm tra theo nguồn"
-            rows={SOURCE_ROWS.map(([label, value, color]) => ({
-              label: `${label} (${value.toLocaleString("vi-VN")})`,
-              value: `${((value / totalChecks) * 100).toFixed(1).replace(".", ",")}%`,
-              percent: (value / totalChecks) * 100,
-              color,
-            }))}
+            title="Phân bổ cảnh báo theo mức độ"
+            subtitle={
+              report.unverifiedInteractions > 0
+                ? `Còn ${formatIntegerVi(report.unverifiedInteractions)} cảnh báo tương tác chưa xác minh được trong kỳ`
+                : "Tổng hợp từ các thẻ cảnh báo an toàn thuốc"
+            }
+            rows={severityRows}
           />
-          <ReportPanel title="Cảnh báo theo loại" subtitle="Số lượt cảnh báo và cách hệ thống xử lý">
+
+          <div className="grid gap-6 xl:grid-cols-2">
+            <ReportPanel
+              title="Top cặp tương tác thuốc"
+              subtitle="Xếp hạng theo số lượt phát hiện giảm dần"
+            >
+              <table className="w-full min-w-[460px]">
+                <thead>
+                  <tr className="bg-subsurface">
+                    <th className={TH}>Cặp hoạt chất</th>
+                    <th className={TH}>Mức độ</th>
+                    <th className={`${TH} text-right`}>Số lượt</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pagedPairs.length === 0 ? (
+                    <tr>
+                      <td
+                        className="px-5 py-8 text-center text-sm text-text-muted"
+                        colSpan={3}
+                      >
+                        Không có cặp tương tác nào trong phạm vi lọc.
+                      </td>
+                    </tr>
+                  ) : (
+                    pagedPairs.map((pair) => (
+                      <tr
+                        className={TR_HOVER}
+                        key={`${pair.ingredientA}-${pair.ingredientB}-${pair.severity}`}
+                      >
+                        <td className={`${TD} font-semibold text-text-primary`}>
+                          {pair.ingredientA} + {pair.ingredientB}
+                        </td>
+                        <td className={TD}>
+                          <SeverityBadge severity={pair.severity} />
+                        </td>
+                        <td className={`${TD} text-right font-bold text-text-primary`}>
+                          {formatIntegerVi(pair.count)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+              <Pagination
+                currentPage={pairPage}
+                totalPages={Math.max(1, Math.ceil(topPairs.length / pairPageSize))}
+                totalItems={topPairs.length}
+                pageSize={pairPageSize}
+                onPageChange={setPairPage}
+                onPageSizeChange={(size) => {
+                  setPairPageSize(size)
+                  setPairPage(1)
+                }}
+                pageSizeOptions={[5, 10, 20]}
+                itemLabel="cặp tương tác"
+              />
+            </ReportPanel>
+
+            <ReportPanel
+              title="Tuân thủ an toàn kê đơn theo bác sĩ"
+              subtitle="Tỷ lệ đơn đã khóa được kiểm tra an toàn"
+            >
+              <table className="w-full min-w-[600px]">
+                <thead>
+                  <tr className="bg-subsurface">
+                    <th className={TH}>Bác sĩ</th>
+                    <th className={`${TH} text-right`}>Đơn khóa</th>
+                    <th className={`${TH} text-right`}>Thiếu KT</th>
+                    <th className={`${TH} text-right`}>Ghi đè</th>
+                    <th className={`${TH} text-right`}>Tuân thủ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pagedDoctors.length === 0 ? (
+                    <tr>
+                      <td
+                        className="px-5 py-8 text-center text-sm text-text-muted"
+                        colSpan={5}
+                      >
+                        Chưa có dữ liệu bác sĩ.
+                      </td>
+                    </tr>
+                  ) : (
+                    pagedDoctors.map((doc) => (
+                      <tr className={TR_HOVER} key={doc.doctorId}>
+                        <td className={TD}>
+                          <div className="font-semibold text-text-primary">
+                            {doc.doctorName}
+                          </div>
+                          <div className="font-mono text-xs text-text-muted">
+                            {doc.doctorId}
+                          </div>
+                        </td>
+                        <td className={`${TD} text-right`}>
+                          {formatIntegerVi(doc.lockedPrescriptions)}
+                        </td>
+                        <td className={`${TD} text-right`}>
+                          {formatIntegerVi(doc.missingCheckCount)}
+                        </td>
+                        <td className={`${TD} text-right`}>
+                          {formatIntegerVi(doc.overrideCount)}
+                          {doc.overridesWithoutReason > 0
+                            ? ` (${formatIntegerVi(doc.overridesWithoutReason)} thiếu lý do)`
+                            : ""}
+                        </td>
+                        <td className={`${TD} text-right font-bold text-text-primary`}>
+                          {formatPercentVi(doc.complianceRate)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+              <Pagination
+                currentPage={doctorPage}
+                totalPages={Math.max(1, Math.ceil(doctors.length / doctorPageSize))}
+                totalItems={doctors.length}
+                pageSize={doctorPageSize}
+                onPageChange={setDoctorPage}
+                onPageSizeChange={(size) => {
+                  setDoctorPageSize(size)
+                  setDoctorPage(1)
+                }}
+                pageSizeOptions={[5, 10, 20]}
+                itemLabel="bác sĩ"
+              />
+            </ReportPanel>
+          </div>
+
+          <ReportPanel
+            title="Danh sách ca ghi đè cảnh báo"
+            subtitle={
+              report.overrideCount > overrides.length
+                ? `Hiển thị ${formatIntegerVi(overrides.length)}/${formatIntegerVi(report.overrideCount)} ca mới nhất (giới hạn ${MEDICATION_SAFETY_MAX_CASE_LIST} bản ghi)`
+                : "Các đơn thuốc được bác sĩ xác nhận ghi đè cảnh báo"
+            }
+          >
             <table className="w-full min-w-[760px]">
               <thead>
                 <tr className="bg-subsurface">
-                  <th className={TH}>Loại cảnh báo</th>
-                  <th className={TH}>Ví dụ phổ biến</th>
-                  <th className={`${TH} text-right`}>Số lượt</th>
-                  <th className={TH}>Xử lý</th>
+                  <th className={TH}>Mã đơn</th>
+                  <th className={TH}>Bác sĩ</th>
+                  <th className={TH}>Mức độ</th>
+                  <th className={TH}>Lý do lâm sàng</th>
+                  <th className={TH}>Thời điểm kê</th>
                 </tr>
               </thead>
               <tbody>
-                {paginatedAlerts.map((row) => (
-                  <tr className={TR_HOVER} key={row[0]}>
-                    <td className={`${TD} font-semibold text-text-primary`}>{row[0]}</td>
-                    <td className={TD}>{row[1]}</td>
-                    <td className={`${TD} text-right font-bold text-text-primary`}>{row[2]}</td>
-                    <td className={TD}>{row[3]}</td>
+                {pagedOverrides.length === 0 ? (
+                  <tr>
+                    <td
+                      className="px-5 py-8 text-center text-sm text-text-muted"
+                      colSpan={5}
+                    >
+                      Không có ca ghi đè cảnh báo nào.
+                    </td>
                   </tr>
-                ))}
+                ) : (
+                  pagedOverrides.map((item) => (
+                    <tr className={TR_HOVER} key={item.prescriptionCode}>
+                      <td className={`${TD} font-mono font-semibold text-brand-deep`}>
+                        {item.prescriptionCode}
+                      </td>
+                      <td className={TD}>
+                        {item.doctorName} ({item.doctorId})
+                      </td>
+                      <td className={TD}>
+                        <SeverityBadge severity={item.severity} />
+                      </td>
+                      <td className={TD}>
+                        {item.justification?.trim() ? (
+                          item.justification
+                        ) : (
+                          <span className="font-semibold text-critical">
+                            Thiếu lý do lâm sàng
+                          </span>
+                        )}
+                      </td>
+                      <td className={TD}>
+                        {formatAuditTimestamp(item.prescribedAt)}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
             <Pagination
-              currentPage={alertPage}
-              totalPages={totalAlertPages}
-              totalItems={ALERT_ROWS.length}
-              pageSize={alertPageSize}
-              onPageChange={setAlertPage}
+              currentPage={overridePage}
+              totalPages={Math.max(1, Math.ceil(overrides.length / overridePageSize))}
+              totalItems={overrides.length}
+              pageSize={overridePageSize}
+              onPageChange={setOverridePage}
               onPageSizeChange={(size) => {
-                setAlertPageSize(size)
-                setAlertPage(1)
+                setOverridePageSize(size)
+                setOverridePage(1)
               }}
-              pageSizeOptions={[2, 4, 8]}
-              itemLabel="loại cảnh báo"
+              pageSizeOptions={[5, 10, 20]}
+              itemLabel="ca ghi đè"
+            />
+          </ReportPanel>
+
+          <ReportPanel
+            title="Đơn thuốc thiếu kiểm tra an toàn"
+            subtitle={
+              report.missingCheckCount > missingChecks.length
+                ? `Hiển thị ${formatIntegerVi(missingChecks.length)}/${formatIntegerVi(report.missingCheckCount)} đơn mới nhất (giới hạn ${MEDICATION_SAFETY_MAX_CASE_LIST} bản ghi)`
+                : "Các đơn thuốc đã khóa nhưng chưa ghi nhận kết quả kiểm tra an toàn"
+            }
+          >
+            <table className="w-full min-w-[640px]">
+              <thead>
+                <tr className="bg-subsurface">
+                  <th className={TH}>Mã đơn</th>
+                  <th className={TH}>Bác sĩ</th>
+                  <th className={TH}>Thời điểm kê</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pagedMissing.length === 0 ? (
+                  <tr>
+                    <td
+                      className="px-5 py-8 text-center text-sm text-text-muted"
+                      colSpan={3}
+                    >
+                      Không có đơn thuốc nào thiếu kiểm tra an toàn.
+                    </td>
+                  </tr>
+                ) : (
+                  pagedMissing.map((item) => (
+                    <tr className={TR_HOVER} key={item.prescriptionCode}>
+                      <td className={`${TD} font-mono font-semibold text-critical`}>
+                        {item.prescriptionCode}
+                      </td>
+                      <td className={TD}>
+                        {item.doctorName} ({item.doctorId})
+                      </td>
+                      <td className={TD}>
+                        {formatAuditTimestamp(item.prescribedAt)}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+            <Pagination
+              currentPage={missingPage}
+              totalPages={Math.max(1, Math.ceil(missingChecks.length / missingPageSize))}
+              totalItems={missingChecks.length}
+              pageSize={missingPageSize}
+              onPageChange={setMissingPage}
+              onPageSizeChange={(size) => {
+                setMissingPageSize(size)
+                setMissingPage(1)
+              }}
+              pageSizeOptions={[5, 10, 20]}
+              itemLabel="đơn thiếu kiểm tra"
             />
           </ReportPanel>
         </div>
-      ) : null}
+      )}
     </div>
   )
 }
-

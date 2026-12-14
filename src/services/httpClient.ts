@@ -8,7 +8,13 @@ import {
   runSingleFlightRefresh,
 } from "./tokenStore";
 
-export type QueryParamValue = string | number | boolean | null | undefined;
+export type QueryParamPrimitive = string | number | boolean;
+
+export type QueryParamValue =
+  | QueryParamPrimitive
+  | null
+  | undefined
+  | readonly QueryParamPrimitive[];
 
 export interface HttpRequestOptions {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -45,7 +51,12 @@ function appendQueryParams(
   if (!query) return url;
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined && value !== null) {
+    if (value === undefined || value === null) continue;
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        params.append(key, String(item));
+      }
+    } else {
       params.set(key, String(value));
     }
   }
@@ -113,12 +124,13 @@ function abortErrorFromSignal(signal: AbortSignal): unknown {
   return new DOMException("The operation was aborted.", "AbortError");
 }
 
-async function readResponseText(
+async function readWithAbort<T>(
   response: Response,
+  read: () => Promise<T>,
   signal?: AbortSignal,
-): Promise<string> {
+): Promise<T> {
   if (!signal) {
-    return response.text();
+    return read();
   }
   if (signal.aborted) {
     void response.body?.cancel?.().catch(() => {});
@@ -126,10 +138,10 @@ async function readResponseText(
   }
 
   let onAbort: (() => void) | undefined;
-  const textPromise = response.text();
+  const readPromise = read();
   const abortPromise = new Promise<never>((_resolve, reject) => {
     onAbort = () => {
-      void textPromise.catch(() => {});
+      void readPromise.catch(() => {});
       void response.body?.cancel?.().catch(() => {});
       reject(abortErrorFromSignal(signal));
     };
@@ -137,7 +149,7 @@ async function readResponseText(
   });
 
   try {
-    return await Promise.race([textPromise, abortPromise]);
+    return await Promise.race([readPromise, abortPromise]);
   } finally {
     if (onAbort) {
       signal.removeEventListener("abort", onAbort);
@@ -153,7 +165,7 @@ async function parseResponseBody(
     return null;
   }
 
-  const text = await readResponseText(response, signal);
+  const text = await readWithAbort(response, () => response.text(), signal);
   if (!text.trim()) {
     return null;
   }
@@ -165,14 +177,22 @@ async function parseResponseBody(
   }
 }
 
-async function executeEnvelope<T>(
+export interface BlobResponse {
+  blob: Blob;
+  headers: Headers;
+  status: number;
+}
+
+async function executeRaw<R>(
   path: string,
-  options: HttpRequestOptions = {},
+  options: HttpRequestOptions,
+  defaultAccept: string,
+  readSuccess: (response: Response, signal: AbortSignal) => Promise<R>,
   hasRetried = false,
-): Promise<BaseResponse<T>> {
+): Promise<R> {
   const url = appendQueryParams(buildApiUrl(path), options.query);
   const headers: Record<string, string> = {
-    Accept: "application/json",
+    Accept: defaultAccept,
     ...(options.headers ?? {}),
   };
 
@@ -201,7 +221,6 @@ async function executeEnvelope<T>(
   );
 
   let response: Response;
-  let parsed: unknown;
   try {
     response = await globalThis.fetch(url, {
       method: options.method ?? "GET",
@@ -223,48 +242,66 @@ async function executeEnvelope<T>(
       if (refreshedToken) {
         void response.body?.cancel?.().catch(() => {});
         cleanup();
-        return executeEnvelope<T>(path, options, true);
+        return executeRaw<R>(path, options, defaultAccept, readSuccess, true);
       }
 
-      parsed = await parseResponseBody(response, signal);
+      const parsed = await parseResponseBody(response, signal);
       clearSession();
       notifySessionExpired();
       throw parseBaseResponseError(response.status, parsed);
     }
 
-    parsed = await parseResponseBody(response, signal);
+    if (!response.ok) {
+      const parsed = await parseResponseBody(response, signal);
+      throw parseBaseResponseError(response.status, parsed);
+    }
+
+    return await readSuccess(response, signal);
   } catch (error) {
     throw toApiError(error, isTimeoutTriggered());
   } finally {
     cleanup();
   }
+}
 
-  if (!response.ok) {
-    throw parseBaseResponseError(response.status, parsed);
-  }
+async function executeEnvelope<T>(
+  path: string,
+  options: HttpRequestOptions = {},
+): Promise<BaseResponse<T>> {
+  return executeRaw<BaseResponse<T>>(
+    path,
+    options,
+    "application/json",
+    async (response, signal) => {
+      const parsed = await parseResponseBody(response, signal);
 
-  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-    const envelope = parsed as BaseResponse<T>;
-    if (envelope.success === false) {
-      throw parseBaseResponseError(envelope.status || response.status, envelope);
-    }
-    return envelope;
-  }
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const envelope = parsed as BaseResponse<T>;
+        if (envelope.success === false) {
+          throw parseBaseResponseError(
+            envelope.status || response.status,
+            envelope,
+          );
+        }
+        return envelope;
+      }
 
-  if (response.status === 204 || parsed === null) {
-    return {
-      timestamp: new Date().toISOString(),
-      status: response.status,
-      success: true,
-      data: undefined as T,
-    };
-  }
+      if (response.status === 204 || parsed === null) {
+        return {
+          timestamp: new Date().toISOString(),
+          status: response.status,
+          success: true,
+          data: undefined as T,
+        };
+      }
 
-  throw new ApiError({
-    status: response.status,
-    errorCode: null,
-    message: "Phản hồi từ máy chủ không đúng định dạng JSON.",
-  });
+      throw new ApiError({
+        status: response.status,
+        errorCode: null,
+        message: "Phản hồi từ máy chủ không đúng định dạng JSON.",
+      });
+    },
+  );
 }
 
 export const httpClient = {
@@ -272,11 +309,27 @@ export const httpClient = {
     path: string,
     options?: HttpRequestOptions,
   ): Promise<BaseResponse<T>> {
-    return executeEnvelope<T>(path, options, false);
+    return executeEnvelope<T>(path, options);
+  },
+
+  requestBlob(
+    path: string,
+    options: HttpRequestOptions = {},
+  ): Promise<BlobResponse> {
+    return executeRaw<BlobResponse>(
+      path,
+      options,
+      "*/*",
+      async (response, signal) => ({
+        blob: await readWithAbort(response, () => response.blob(), signal),
+        headers: response.headers,
+        status: response.status,
+      }),
+    );
   },
 
   async request<T>(path: string, options?: HttpRequestOptions): Promise<T> {
-    const envelope = await executeEnvelope<T>(path, options, false);
+    const envelope = await executeEnvelope<T>(path, options);
     return envelope.data as T;
   },
 

@@ -20,6 +20,15 @@ export {
   AUDIT_MAX_PAGE_SIZE,
   auditLogService,
 } from "./auditLogService";
+export {
+  ALL_DEPARTMENTS_SCOPE,
+  BED_HISTORY_DEFAULT_PAGE_SIZE,
+  BED_HISTORY_MAX_PAGE_SIZE,
+  downloadExportedReport,
+  ICD_TOP_OPTIONS,
+  MEDICATION_SAFETY_MAX_CASE_LIST,
+  reportService,
+} from "./reportService";
 export { authService, clearMfaSetupCache } from "./authService";
 export {
   DEPARTMENT_EMERGENCY_CODE,
