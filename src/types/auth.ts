@@ -177,6 +177,19 @@ export interface RecoveryCodesResponse {
   recoveryCodes: string[];
 }
 
+export interface CurrentAccountDepartmentInfo {
+  code: string;
+  name: string;
+}
+
+export interface CurrentAccountResponse {
+  username: string;
+  fullName: string | null;
+  role: BackendRole;
+  departments: CurrentAccountDepartmentInfo[];
+  mfaEnabled: boolean;
+}
+
 export interface LogoutRequest {
   allDevices?: boolean;
 }

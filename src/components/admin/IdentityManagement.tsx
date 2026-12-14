@@ -1,4 +1,13 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
+import AccountLockModal from "@/components/admin/AccountLockModal";
+import AdminMfaResetModal, {
+  type MfaResetTarget,
+} from "@/components/admin/AdminMfaResetModal";
+import ConfirmAccountActionModal from "@/components/admin/ConfirmAccountActionModal";
+import CreateStaffModal from "@/components/admin/CreateStaffModal";
+import PatientAccountPanel from "@/components/admin/PatientAccountPanel";
+import StaffProfileModal from "@/components/admin/StaffProfileModal";
+import TemporaryPasswordModal from "@/components/admin/TemporaryPasswordModal";
 import {
   FILTER_CONTROL,
   ReportFilterBar,
@@ -9,1341 +18,973 @@ import {
   TR_HOVER,
 } from "@/components/reports/ReportParts";
 import Button from "@/components/ui/Button";
-import FieldLabel from "@/components/ui/FieldLabel";
-import Modal from "@/components/ui/Modal";
-import { Notice } from "@/components/ui/Notice";
-import Pagination from "@/components/ui/Pagination";
-import TextInput from "@/components/ui/TextInput";
-import Tooltip from "@/components/ui/Tooltip";
 import {
   Building2,
-  Check,
-  ClipboardList,
-  FlaskConical,
-  HeartPulse,
+  Edit3,
   KeyRound,
   Lock,
   LockOpen,
-  Mail,
   Phone,
+  RefreshCw,
   RotateCcw,
   Search,
-  Shield,
   ShieldCheck,
-  ShieldPlus,
   Stethoscope,
+  UserCheck,
   UserPlus,
   Users,
   X,
 } from "@/components/ui/Icon";
+import { Notice } from "@/components/ui/Notice";
+import Pagination from "@/components/ui/Pagination";
+import TextInput from "@/components/ui/TextInput";
+import Tooltip from "@/components/ui/Tooltip";
+import { adminAccountService } from "@/services/adminAccountService";
+import { getErrorMessage, isAbortError } from "@/services/apiError";
+import { authService } from "@/services/authService";
 import type {
-  AccountStatus,
-  HospitalAccount,
-  HospitalRole,
   AuthUser,
+  StaffAccountFilterStatus,
+  StaffAccountResponse,
+  StaffRole,
 } from "@/types/account";
+import type { CurrentAccountResponse } from "@/types/auth";
+import type { PaginationMeta } from "@/types/common";
 import {
-  DEPARTMENT_NAMES,
-  DOCTOR_DEPARTMENTS,
-  INPATIENT_BED_DEPARTMENTS,
-  PARACLINICAL_DEPARTMENTS,
-} from "@/utils/departments";
+  ACCOUNT_STATUS_META,
+  ALL_STAFF_ROLE_OPTIONS,
+  formatAdminDateTime,
+  STAFF_ROLE_META,
+} from "@/utils/adminAccounts";
+import { getDepartmentName, HOSPITAL_DEPARTMENTS } from "@/utils/departments";
 
-const ADMIN_SCOPE_LABEL = "Quản trị hệ thống";
+export type IdentityTab = "staff" | "patient";
 
-function clinicsForRole(role: HospitalRole): readonly string[] {
-  if (role === "physician") return DOCTOR_DEPARTMENTS;
-  if (role === "nurse") return INPATIENT_BED_DEPARTMENTS;
-  if (role === "paraclinical_tech") return PARACLINICAL_DEPARTMENTS;
-  if (role === "receptionist") return ["Phòng khám Ngoại trú", "Khoa Cấp cứu"];
-  return [ADMIN_SCOPE_LABEL, ...DEPARTMENT_NAMES];
+export interface IdentityManagementProps {
+  currentUser?: AuthUser;
+  initialTab?: IdentityTab;
+  onTabChange?: (tab: IdentityTab) => void;
 }
 
-const DEFAULT_ACCOUNTS: HospitalAccount[] = [
-  {
-    id: "AD001",
-    name: "Trần Thị Quản Lý",
-    username: "admin",
-    email: "admin@hpms.med.vn",
-    phone: "0903 111 222",
-    role: "admin",
-    roleTitle: "Giám đốc Điều hành & KHTH",
-    clinic: ADMIN_SCOPE_LABEL,
-    facility: "Bệnh viện Đa khoa Trung tâm",
-    permissions: [
-      "Toàn quyền quản trị hệ thống",
-      "Quản lý tài khoản bệnh viện & phòng khám",
-      "Cấu hình danh mục thuốc & ca trực",
-      "Tra cứu toàn bộ nhật ký kiểm toán",
-    ],
-    status: "Đang hoạt động",
-    mfaEnabled: true,
-    lastLogin: "Hôm nay 08:00",
-    workstation: "WS-ADMIN-01",
-    isRoot: true,
-  },
-  {
-    id: "NV-26-004",
-    name: "BS. Trần Minh Khoa",
-    username: "dat.nguyen",
-    email: "khoa.tran@hpms.med.vn",
-    phone: "0912 345 678",
-    role: "physician",
-    roleTitle: "Bác sĩ Khám ngoại trú",
-    clinic: "Phòng khám Ngoại trú",
-    facility: "Bệnh viện Đa khoa Trung tâm",
-    permissions: [
-      "Kê đơn thuốc điện tử",
-      "Chỉ định xét nghiệm & CĐHA",
-      "Ký số bệnh án ngoại trú",
-      "Hội chẩn cấp cứu",
-    ],
-    status: "Đang hoạt động",
-    mfaEnabled: true,
-    lastLogin: "Hôm nay 08:32",
-    workstation: "WS-EXAM-01",
-  },
-  {
-    id: "NV-26-007",
-    name: "BS. Vũ Công Thành",
-    username: "thanh.vu",
-    email: "thanh.vu@hpms.med.vn",
-    phone: "0913 888 999",
-    role: "physician",
-    roleTitle: "Bác sĩ Điều trị Nội trú",
-    clinic: "Khoa Nội trú",
-    facility: "Bệnh viện Đa khoa Trung tâm",
-    permissions: [
-      "Kê đơn thuốc điện tử",
-      "Chỉ định CLS & Nhập viện",
-      "Ký số bệnh án nội trú",
-    ],
-    status: "Đang hoạt động",
-    mfaEnabled: true,
-    lastLogin: "Hôm nay 07:45",
-    workstation: "WS-WARD-02",
-  },
-  {
-    id: "NV-26-009",
-    name: "BS. Lê Thị Hương",
-    username: "huong.le",
-    email: "huong.le@hpms.med.vn",
-    phone: "0988 222 333",
-    role: "physician",
-    roleTitle: "Bác sĩ Khám ngoại trú",
-    clinic: "Phòng khám Ngoại trú",
-    facility: "Bệnh viện Đa khoa Trung tâm",
-    permissions: [
-      "Kê đơn thuốc điện tử",
-      "Chỉ định xét nghiệm & CĐHA",
-      "Ký số bệnh án",
-    ],
-    status: "Đang hoạt động",
-    mfaEnabled: true,
-    lastLogin: "Hôm qua 16:20",
-    workstation: "WS-EXAM-02",
-  },
-  {
-    id: "NV-26-011",
-    name: "BS. Phạm Quốc Anh",
-    username: "anh.pham",
-    email: "anh.pham@hpms.med.vn",
-    phone: "0977 444 555",
-    role: "physician",
-    roleTitle: "Bác sĩ Cấp cứu",
-    clinic: "Khoa Cấp cứu",
-    facility: "Bệnh viện Đa khoa Trung tâm",
-    permissions: [
-      "Kê đơn thuốc điện tử",
-      "Chỉ định xét nghiệm & CĐHA",
-      "Xử trí cấp cứu & Hội chẩn",
-    ],
-    status: "Đang hoạt động",
-    mfaEnabled: true,
-    lastLogin: "29/10/2026 14:10",
-    workstation: "WS-ER-02",
-  },
-  {
-    id: "NV-26-012",
-    name: "ĐD. Phạm Thị Lan",
-    username: "mai.le",
-    email: "lan.pham@hpms.med.vn",
-    phone: "0908 654 321",
-    role: "nurse",
-    roleTitle: "Điều dưỡng trưởng khoa",
-    clinic: "Khoa Nội trú",
-    facility: "Bệnh viện Đa khoa Trung tâm",
-    permissions: [
-      "Ghi nhận chỉ số sinh hiệu",
-      "Ghi diễn biến bệnh án nội trú",
-      "Điều phối & xếp giường bệnh",
-    ],
-    status: "Đang hoạt động",
-    mfaEnabled: true,
-    lastLogin: "Hôm nay 07:15",
-    workstation: "WS-WARD-01",
-  },
-  {
-    id: "NV-26-015",
-    name: "ĐD. Nguyễn Bích Ngọc",
-    username: "ngoc.nguyen",
-    email: "ngoc.nguyen@hpms.med.vn",
-    phone: "0909 555 666",
-    role: "nurse",
-    roleTitle: "Điều dưỡng Cấp cứu",
-    clinic: "Khoa Cấp cứu",
-    facility: "Bệnh viện Đa khoa Trung tâm",
-    permissions: [
-      "Ghi nhận chỉ số sinh hiệu khẩn",
-      "Phân loại cấp cứu",
-      "Kích hoạt báo động đỏ Code Red",
-    ],
-    status: "Đang hoạt động",
-    mfaEnabled: true,
-    lastLogin: "Hôm nay 06:50",
-    workstation: "WS-ER-01",
-  },
-  {
-    id: "NV-26-025",
-    name: "KTV. Lê Quang Minh",
-    username: "tuan.cls",
-    email: "minh.le@hpms.med.vn",
-    phone: "0933 777 888",
-    role: "paraclinical_tech",
-    roleTitle: "Kỹ thuật viên trưởng Xét nghiệm",
-    clinic: "Khoa Xét nghiệm",
-    facility: "Bệnh viện Đa khoa Trung tâm",
-    permissions: [
-      "Tiếp nhận mẫu bệnh phẩm",
-      "Nhập trị số định lượng thiết bị labo",
-      "Hoàn tất phiếu kết quả xét nghiệm",
-    ],
-    status: "Đang hoạt động",
-    mfaEnabled: true,
-    lastLogin: "Hôm nay 08:10",
-    workstation: "WS-LAB-01",
-  },
-  {
-    id: "NV-26-028",
-    name: "KTV. Hoàng Văn Đức",
-    username: "duc.hoang",
-    email: "duc.hoang@hpms.med.vn",
-    phone: "0934 999 111",
-    role: "paraclinical_tech",
-    roleTitle: "Kỹ thuật viên Chẩn đoán hình ảnh",
-    clinic: "Khoa Chẩn đoán hình ảnh",
-    facility: "Bệnh viện Đa khoa Trung tâm",
-    permissions: [
-      "Chụp X-quang, CT Scanner",
-      "Đính kèm tệp kết quả hình ảnh DICOM",
-      "Ghi nhận kết luận kỹ thuật viên",
-    ],
-    status: "Đang hoạt động",
-    mfaEnabled: true,
-    lastLogin: "Hôm nay 07:55",
-    workstation: "WS-PAC-01",
-  },
-  {
-    id: "NV-26-030",
-    name: "Phạm Thị Lan Anh",
-    username: "lan.tiepdon",
-    email: "lananh.pham@hpms.med.vn",
-    phone: "0945 123 789",
-    role: "receptionist",
-    roleTitle: "Nhân viên Tiếp đón Ngoại trú",
-    clinic: "Phòng khám Ngoại trú",
-    facility: "Bệnh viện Đa khoa Trung tâm",
-    permissions: [
-      "Tiếp đón và phân luồng phòng khám",
-      "Đăng ký thông tin bệnh nhân mới",
-      "Xem & Mở che thông tin CCCD trong 30 giây",
-      "In phiếu số thứ tự khám bệnh",
-    ],
-    status: "Đang hoạt động",
-    mfaEnabled: true,
-    lastLogin: "Hôm nay 07:00",
-    workstation: "WS-INTAKE-01",
-  },
-  {
-    id: "NV-26-033",
-    name: "Trần Mai Linh",
-    username: "linh.tran",
-    email: "linh.tran@hpms.med.vn",
-    phone: "0946 234 890",
-    role: "receptionist",
-    roleTitle: "Nhân viên Tiếp đón Cấp cứu",
-    clinic: "Khoa Cấp cứu",
-    facility: "Bệnh viện Đa khoa Trung tâm",
-    permissions: [
-      "Tiếp nhận bệnh nhân cấp cứu",
-      "Kích hoạt quy trình bỏ qua thủ tục Code Red",
-      "Tạo hồ sơ người bệnh vô danh",
-    ],
-    status: "Đang hoạt động",
-    mfaEnabled: true,
-    lastLogin: "Hôm qua 22:30",
-    workstation: "WS-INTAKE-ER",
-  },
-  {
-    id: "ADM-002",
-    name: "Phan Huỳnh Hưng",
-    username: "hung.phan",
-    email: "hung.phan@hpms.med.vn",
-    phone: "0901 888 777",
-    role: "admin",
-    roleTitle: "Quản trị viên An ninh & Cơ sở",
-    clinic: ADMIN_SCOPE_LABEL,
-    facility: "Bệnh viện Đa khoa Trung tâm",
-    permissions: [
-      "Khóa và mở khóa tài khoản nhân sự",
-      "Đặt lại mật khẩu & phiên đăng nhập",
-      "Giám sát phiên làm việc đồng thời",
-    ],
-    status: "Đang hoạt động",
-    mfaEnabled: true,
-    lastLogin: "Hôm nay 08:15",
-    workstation: "WS-ADMIN-02",
-  },
-  {
-    id: "ADM-003",
-    name: "Lê Thị Minh Anh",
-    username: "anh.le",
-    email: "anh.le@hpms.med.vn",
-    phone: "0902 333 444",
-    role: "admin",
-    roleTitle: "Quản trị viên Vận hành",
-    clinic: ADMIN_SCOPE_LABEL,
-    facility: "Bệnh viện Đa khoa Trung tâm",
-    permissions: [
-      "Quản trị tài khoản bệnh viện & phòng khám",
-      "Điều phối lịch trực bác sĩ phòng khám",
-      "Xem báo cáo thống kê bệnh viện",
-    ],
-    status: "Đang hoạt động",
-    mfaEnabled: true,
-    lastLogin: "28/10/2026 15:40",
-    workstation: "WS-ADMIN-04",
-  },
-  {
-    id: "ADM-004",
-    name: "Trần Quốc Bảo",
-    username: "bao.tran",
-    email: "bao.tran@hpms.med.vn",
-    phone: "0903 666 555",
-    role: "admin",
-    roleTitle: "Quản trị viên Kỹ thuật (Đã nghỉ)",
-    clinic: ADMIN_SCOPE_LABEL,
-    facility: "Bệnh viện Đa khoa Trung tâm",
-    permissions: ["Quyền hạn đã bị thu hồi"],
-    status: "Đã khóa",
-    mfaEnabled: false,
-    lastLogin: "15/09/2026 09:20",
-    workstation: "WS-ADMIN-03",
-  },
-];
-
-const ROLE_CONFIG: Record<
-  HospitalRole,
-  {
-    label: string;
-    badgeClass: string;
-    icon: typeof Stethoscope;
-    defaultClinic: string;
-    defaultPermissions: string[];
-  }
-> = {
-  physician: {
-    label: "Bác sĩ",
-    badgeClass:
-      "border-role-doctor-border bg-role-doctor-bg text-role-doctor",
-    icon: Stethoscope,
-    defaultClinic: "Phòng khám Ngoại trú",
-    defaultPermissions: [
-      "Kê đơn thuốc điện tử",
-      "Chỉ định xét nghiệm & CĐHA",
-      "Ký số bệnh án ngoại trú",
-    ],
-  },
-  nurse: {
-    label: "Điều dưỡng",
-    badgeClass: "border-role-nurse-border bg-role-nurse-bg text-role-nurse",
-    icon: HeartPulse,
-    defaultClinic: "Khoa Nội trú",
-    defaultPermissions: [
-      "Ghi nhận chỉ số sinh hiệu",
-      "Ghi diễn biến bệnh án nội trú",
-      "Điều phối & xếp giường bệnh",
-    ],
-  },
-  paraclinical_tech: {
-    label: "KTV Cận lâm sàng",
-    badgeClass:
-      "border-role-paraclinical-border bg-role-paraclinical-bg text-role-paraclinical",
-    icon: FlaskConical,
-    defaultClinic: "Khoa Xét nghiệm",
-    defaultPermissions: [
-      "Tiếp nhận mẫu bệnh phẩm",
-      "Nhập trị số định lượng thiết bị labo",
-      "Hoàn tất phiếu kết quả xét nghiệm",
-    ],
-  },
-  receptionist: {
-    label: "Tiếp đón",
-    badgeClass:
-      "border-role-receptionist-border bg-role-receptionist-bg text-role-receptionist",
-    icon: ClipboardList,
-    defaultClinic: "Phòng khám Ngoại trú",
-    defaultPermissions: [
-      "Tiếp đón và phân luồng phòng khám",
-      "Đăng ký thông tin bệnh nhân mới",
-      "Xem & Mở che thông tin CCCD trong 30 giây",
-    ],
-  },
-  admin: {
-    label: "Quản trị viên",
-    badgeClass: "border-role-admin-border bg-role-admin-bg text-role-admin",
-    icon: Shield,
-    defaultClinic: ADMIN_SCOPE_LABEL,
-    defaultPermissions: [
-      "Toàn quyền quản trị hệ thống",
-      "Quản lý tài khoản bệnh viện & phòng khám",
-      "Cấu hình danh mục thuốc & ca trực",
-    ],
-  },
-};
-
-const CLINICS_LIST = [...DEPARTMENT_NAMES, ADMIN_SCOPE_LABEL];
-
-const FACILITIES_LIST = ["Bệnh viện Đa khoa Trung tâm"];
-
-function CreateAccountModal({
-  onClose,
-  onCreate,
-  existingCount,
-}: {
-  onClose: () => void;
-  onCreate: (newAccount: HospitalAccount) => void;
-  existingCount: number;
-}) {
-  const [role, setRole] = useState<HospitalRole>("physician");
-  const [name, setName] = useState("");
-  const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [facility, setFacility] = useState(FACILITIES_LIST[0]);
-  const [clinic, setClinic] = useState(ROLE_CONFIG["physician"].defaultClinic);
-  const [roleTitle, setRoleTitle] = useState("Bác sĩ chuyên khoa");
-
-  const generatedId = `NV-26-${String(existingCount + 1).padStart(3, "0")}`;
-
-  const handleRoleChange = (newRole: HospitalRole) => {
-    setRole(newRole);
-    setClinic(ROLE_CONFIG[newRole].defaultClinic);
-    if (newRole === "physician") setRoleTitle("Bác sĩ chuyên khoa");
-    else if (newRole === "nurse") setRoleTitle("Điều dưỡng viên");
-    else if (newRole === "paraclinical_tech")
-      setRoleTitle("Kỹ thuật viên xét nghiệm");
-    else if (newRole === "receptionist") setRoleTitle("Nhân viên tiếp đón");
-    else if (newRole === "admin") setRoleTitle("Quản trị viên cơ sở");
-  };
-
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!name || !username || !email) return;
-
-    const newAcc: HospitalAccount = {
-      id: generatedId,
-      name,
-      username: username.toLowerCase().trim(),
-      email: email.trim(),
-      phone: phone.trim() || "0900 000 000",
-      role,
-      roleTitle,
-      clinic,
-      facility,
-      permissions: ROLE_CONFIG[role].defaultPermissions,
-      status: "Đang hoạt động",
-      mfaEnabled: true,
-      lastLogin: "Chưa đăng nhập (Tài khoản mới)",
-      workstation: "Chưa phân bổ",
-    };
-    onCreate(newAcc);
-  };
-
-  return (
-    <Modal titleId="create-account-title" onClose={onClose}>
-      <div className="flex items-start justify-between border-b border-border-subtle bg-surface px-6 py-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-brand-deep">
-            <UserPlus className="h-4 w-4" />
-            Cấp tài khoản mới
-          </div>
-          <h2
-            id="create-account-title"
-            className="mt-1 font-display text-lg font-bold text-text-primary"
-          >
-            Tạo tài khoản Nhân sự Bệnh viện &amp; Phòng khám
-          </h2>
-          <p className="mt-0.5 text-xs text-text-muted">
-            Tài khoản sẽ được phân quyền nghiệp vụ và nhận liên kết kích hoạt
-            qua email công vụ.
-          </p>
-        </div>
-        <button
-          aria-label="Đóng hộp thoại"
-          className="rounded-lg p-1.5 text-text-muted transition-colors hover:bg-subsurface hover:text-text-primary"
-          onClick={onClose}
-          type="button"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-
-      <form onSubmit={handleSubmit}>
-        <div className="grid max-h-[70vh] gap-4 overflow-y-auto p-6 sm:grid-cols-2">
-          <div>
-            <FieldLabel htmlFor="create-acc-id">Mã nhân viên / ID</FieldLabel>
-            <TextInput
-              id="create-acc-id"
-              className="py-2 font-mono text-xs font-bold text-brand-deep"
-              disabled
-              value={generatedId}
-            />
-          </div>
-
-          <div>
-            <FieldLabel htmlFor="create-acc-role" required>
-              Chức vụ / Vai trò
-            </FieldLabel>
-            <select
-              id="create-acc-role"
-              value={role}
-              onChange={(e) => handleRoleChange(e.target.value as HospitalRole)}
-              className={`${FILTER_CONTROL} text-xs font-semibold`}
-            >
-              <option value="physician">Bác sĩ (Physician)</option>
-              <option value="nurse">Điều dưỡng (Nurse)</option>
-              <option value="paraclinical_tech">
-                KTV Cận lâm sàng (Tech)
-              </option>
-              <option value="receptionist">
-                Nhân viên Tiếp đón (Receptionist)
-              </option>
-              <option value="admin">Quản trị viên (Admin)</option>
-            </select>
-          </div>
-
-          <div>
-            <FieldLabel htmlFor="create-acc-name" required>
-              Họ và tên nhân sự
-            </FieldLabel>
-            <TextInput
-              id="create-acc-name"
-              required
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Ví dụ: BS. Nguyễn Văn Hải"
-              className="py-2 text-xs"
-            />
-          </div>
-
-          <div>
-            <FieldLabel htmlFor="create-acc-title" required>
-              Chức danh hiển thị
-            </FieldLabel>
-            <TextInput
-              id="create-acc-title"
-              required
-              value={roleTitle}
-              onChange={(e) => setRoleTitle(e.target.value)}
-              placeholder="Ví dụ: Bác sĩ điều trị, Điều dưỡng viên..."
-              className="py-2 text-xs"
-            />
-          </div>
-
-          <div>
-            <FieldLabel htmlFor="create-acc-username" required>
-              Tên đăng nhập
-            </FieldLabel>
-            <TextInput
-              id="create-acc-username"
-              required
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="Ví dụ: hai.nguyen"
-              className="py-2 font-mono text-xs"
-            />
-          </div>
-
-          <div>
-            <FieldLabel htmlFor="create-acc-email" required>
-              Email công vụ
-            </FieldLabel>
-            <TextInput
-              id="create-acc-email"
-              required
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="hai.nguyen@hpms.med.vn"
-              className="py-2 text-xs"
-            />
-          </div>
-
-          <div>
-            <FieldLabel htmlFor="create-acc-phone">
-              Số điện thoại liên lạc
-            </FieldLabel>
-            <TextInput
-              id="create-acc-phone"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="Ví dụ: 0918 222 333"
-              className="py-2 text-xs"
-            />
-          </div>
-
-          <div>
-            <FieldLabel htmlFor="create-acc-facility" required>
-              Cơ sở y tế
-            </FieldLabel>
-            <select
-              id="create-acc-facility"
-              value={facility}
-              onChange={(e) => setFacility(e.target.value)}
-              className={`${FILTER_CONTROL} text-xs`}
-            >
-              {FACILITIES_LIST.map((fac) => (
-                <option key={fac} value={fac}>
-                  {fac}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="sm:col-span-2">
-            <FieldLabel htmlFor="create-acc-clinic" required>
-              Khoa / Phòng khám được phân công
-            </FieldLabel>
-            <select
-              id="create-acc-clinic"
-              value={clinic}
-              onChange={(e) => setClinic(e.target.value)}
-              className={`${FILTER_CONTROL} text-xs font-medium`}
-            >
-              {clinicsForRole(role).map((cl) => (
-                <option key={cl} value={cl}>
-                  {cl}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="rounded-xl border border-border-subtle bg-subsurface/60 p-4 sm:col-span-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-text-primary">
-              <ShieldCheck className="h-4 w-4 text-brand-deep" />
-              Quyền hạn chuyên môn được kích hoạt sẵn theo vai trò:
-            </div>
-            <ul className="mt-2 space-y-1.5 text-xs text-text-secondary">
-              {ROLE_CONFIG[role].defaultPermissions.map((perm) => (
-                <li key={perm} className="flex items-center gap-2">
-                  <Check className="h-3.5 w-3.5 text-normal" />
-                  <span>{perm}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-
-        <div className="flex flex-col-reverse gap-2 border-t border-border-subtle bg-canvas px-6 py-4 sm:flex-row sm:justify-end">
-          <Button
-            variant="ghost"
-            className="border border-border-subtle"
-            onClick={onClose}
-            type="button"
-          >
-            Hủy bỏ
-          </Button>
-          <Button type="submit">Cấp tài khoản &amp; Gửi liên kết</Button>
-        </div>
-      </form>
-    </Modal>
-  );
+interface StaffSummaryStats {
+  total: number | null;
+  active: number | null;
+  locked: number | null;
+  clinical: number | null;
 }
 
-const AVAILABLE_PERMISSIONS = [
-  "Kê đơn thuốc điện tử",
-  "Chỉ định xét nghiệm & CĐHA",
-  "Ký số bệnh án ngoại trú",
-  "Ghi nhận chỉ số sinh hiệu",
-  "Ghi diễn biến bệnh án nội trú",
-  "Điều phối & xếp giường bệnh",
-  "Tiếp nhận mẫu bệnh phẩm",
-  "Nhập trị số định lượng thiết bị labo",
-  "Chụp X-quang, CT Scanner",
-  "Đính kèm tệp kết quả hình ảnh DICOM",
-  "Tiếp đón và phân luồng phòng khám",
-  "Đăng ký thông tin bệnh nhân mới",
-  "Xem & Mở che thông tin CCCD trong 30 giây",
-  "Kích hoạt báo động đỏ Code Red",
-  "Toàn quyền quản trị hệ thống",
-  "Quản lý tài khoản bệnh viện & phòng khám",
-  "Cấu hình danh mục thuốc & ca trực",
-  "Tra cứu toàn bộ nhật ký kiểm toán",
-];
-
-function PermissionsModal({
-  account,
-  onClose,
-  onSave,
-}: {
-  account: HospitalAccount;
-  onClose: () => void;
-  onSave: (updatedPermissions: string[], updatedClinic: string) => void;
-}) {
-  const [perms, setPerms] = useState<string[]>(account.permissions);
-  const [clinic, setClinic] = useState<string>(account.clinic);
-
-  const togglePermission = (perm: string) => {
-    if (perms.includes(perm)) {
-      setPerms(perms.filter((p) => p !== perm));
-    } else {
-      setPerms([...perms, perm]);
-    }
-  };
-
-  return (
-    <Modal titleId="permissions-title" onClose={onClose}>
-      <div className="flex items-start justify-between border-b border-border-subtle bg-surface px-6 py-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-brand-deep">
-            <ShieldPlus className="h-4 w-4" />
-            Phân quyền &amp; Phân công
-          </div>
-          <h2
-            id="permissions-title"
-            className="mt-1 font-display text-lg font-bold text-text-primary"
-          >
-            {account.name} ({account.id})
-          </h2>
-          <p className="mt-0.5 text-xs text-text-muted">
-            {account.roleTitle} · {account.facility}
-          </p>
-        </div>
-        <button
-          aria-label="Đóng hộp thoại"
-          className="rounded-lg p-1.5 text-text-muted transition-colors hover:bg-subsurface hover:text-text-primary"
-          onClick={onClose}
-          type="button"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-
-      <div className="max-h-[65vh] space-y-4 overflow-y-auto p-6">
-        <div>
-          <FieldLabel required>Khoa được phân công</FieldLabel>
-          <select
-            value={clinic}
-            onChange={(e) => setClinic(e.target.value)}
-            className="w-full cursor-pointer rounded-lg border border-border-subtle bg-surface px-3 py-2 text-xs font-semibold text-text-primary focus:border-brand-primary focus:outline-none"
-          >
-            {clinicsForRole(account.role).map((cl) => (
-              <option key={cl} value={cl}>
-                {cl}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <FieldLabel>Danh mục quyền hạn chuyên môn</FieldLabel>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            {AVAILABLE_PERMISSIONS.map((opt) => {
-              const checked = perms.includes(opt);
-              return (
-                <label
-                  key={opt}
-                  className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition-colors ${
-                    checked
-                      ? "border-brand-primary/40 bg-brand-surface/40 text-text-primary"
-                      : "border-border-subtle bg-surface text-text-secondary hover:bg-subsurface"
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => togglePermission(opt)}
-                    className="mt-0.5 h-3.5 w-3.5 rounded border-border-subtle text-brand-primary focus:ring-brand-primary"
-                  />
-                  <span className="text-xs font-medium leading-relaxed">
-                    {opt}
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-col-reverse gap-2 border-t border-border-subtle bg-canvas px-6 py-4 sm:flex-row sm:justify-end">
-        <Button
-          variant="ghost"
-          className="border border-border-subtle"
-          onClick={onClose}
-        >
-          Hủy
-        </Button>
-        <Button onClick={() => onSave(perms, clinic)}>Lưu thay đổi</Button>
-      </div>
-    </Modal>
-  );
+interface TempPasswordDialogState {
+  title: string;
+  staffId: string;
+  fullName: string;
+  temporaryPassword: string;
+  description?: string;
 }
 
 export default function IdentityManagement({
   currentUser,
-}: {
-  currentUser?: AuthUser;
-}) {
-  const [accountsList, setAccountsList] =
-    useState<HospitalAccount[]>(DEFAULT_ACCOUNTS);
+  initialTab = "staff",
+  onTabChange,
+}: IdentityManagementProps) {
+  const [internalTab, setInternalTab] = useState<IdentityTab>(initialTab);
+  const activeTab = onTabChange ? initialTab : internalTab;
+
+  const handleTabSwitch = (nextTab: IdentityTab) => {
+    if (nextTab === "staff" && activeTab !== "staff") {
+      setLoading(true);
+      setListError("");
+    }
+    if (!onTabChange) {
+      setInternalTab(nextTab);
+    }
+    onTabChange?.(nextTab);
+  };
+
+  // Staff directory state
+  const [accountsList, setAccountsList] = useState<StaffAccountResponse[]>([]);
+  const [pagination, setPagination] = useState<PaginationMeta>({
+    page: 0,
+    size: 10,
+    totalElements: 0,
+    totalPages: 1,
+    hasNext: false,
+    hasPrevious: false,
+  });
+  const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState("");
+  const [stats, setStats] = useState<StaffSummaryStats | null>(null);
+  const [currentMe, setCurrentMe] = useState<CurrentAccountResponse | null>(
+    null,
+  );
+
+  // Filters & pagination (1-based in UI, 0-based for backend)
   const [query, setQuery] = useState("");
-  const [clinicFilter, setClinicFilter] = useState("Tất cả");
-  const [roleFilter, setRoleFilter] = useState("Tất cả");
-  const [statusFilter, setStatusFilter] = useState("Tất cả");
-
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [selectedForPerms, setSelectedForPerms] =
-    useState<HospitalAccount | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("");
+  const [roleFilter, setRoleFilter] = useState<StaffRole | "">("");
+  const [statusFilter, setStatusFilter] = useState<
+    StaffAccountFilterStatus | ""
+  >("");
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(10);
+  const [reloadTick, setReloadTick] = useState(0);
 
-  const filteredAccounts = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase("vi");
-    return accountsList.filter((acc) => {
-      const matchQuery =
-        !q ||
-        [acc.id, acc.name, acc.username, acc.email, acc.phone, acc.clinic].some(
-          (field) => field.toLocaleLowerCase("vi").includes(q),
-        );
+  // Action dialogs & notifications
+  const [notice, setNotice] = useState<string | null>(null);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editingStaff, setEditingStaff] =
+    useState<StaffAccountResponse | null>(null);
+  const [lockingStaff, setLockingStaff] =
+    useState<StaffAccountResponse | null>(null);
+  const [unlockingStaff, setUnlockingStaff] =
+    useState<StaffAccountResponse | null>(null);
+  const [resetPasswordStaff, setResetPasswordStaff] =
+    useState<StaffAccountResponse | null>(null);
+  const [mfaResetTarget, setMfaResetTarget] =
+    useState<MfaResetTarget | null>(null);
+  const [tempPasswordDialog, setTempPasswordDialog] =
+    useState<TempPasswordDialogState | null>(null);
 
-      const matchClinic =
-        clinicFilter === "Tất cả" || acc.clinic === clinicFilter;
-      const matchRole =
-        roleFilter === "Tất cả" || ROLE_CONFIG[acc.role].label === roleFilter;
-      const matchStatus = statusFilter === "Tất cả" || acc.status === statusFilter;
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed === debouncedQuery) return;
+    const timer = globalThis.setTimeout(() => {
+      setLoading(true);
+      setListError("");
+      setPage(1);
+      setDebouncedQuery(trimmed);
+    }, 300);
+    return () => globalThis.clearTimeout(timer);
+  }, [query, debouncedQuery]);
 
-      return matchQuery && matchClinic && matchRole && matchStatus;
-    });
-  }, [accountsList, query, clinicFilter, roleFilter, statusFilter]);
+  // Identify current signed-in admin for proactive self-action prevention
+  useEffect(() => {
+    const controller = new AbortController();
+    authService
+      .getCurrentAccount({ signal: controller.signal })
+      .then((me) => setCurrentMe(me))
+      .catch(() => {
+        // Non-critical hint; backend enforces ACC_006 authoritatively.
+      });
+    return () => controller.abort();
+  }, []);
 
-  const totalPages = Math.max(1, Math.ceil(filteredAccounts.length / pageSize));
-  const paginatedAccounts = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return filteredAccounts.slice(start, start + pageSize);
-  }, [filteredAccounts, page, pageSize]);
+  useEffect(() => {
+    if (activeTab !== "staff") return;
+    const controller = new AbortController();
 
-  const stats = useMemo(() => {
-    const total = accountsList.length;
-    const clinical = accountsList.filter(
-      (a) => a.role === "physician" || a.role === "nurse",
-    ).length;
-    const techAndIntake = accountsList.filter(
-      (a) => a.role === "paraclinical_tech" || a.role === "receptionist",
-    ).length;
-    const active = accountsList.filter(
-      (a) => a.status === "Đang hoạt động",
-    ).length;
-    const locked = total - active;
-    return { total, clinical, techAndIntake, active, locked };
-  }, [accountsList]);
+    async function loadStats() {
+      const results = await Promise.allSettled([
+        adminAccountService.listStaffAccounts(
+          { page: 0, size: 1 },
+          { signal: controller.signal },
+        ),
+        adminAccountService.listStaffAccounts(
+          { status: "ACTIVE", page: 0, size: 1 },
+          { signal: controller.signal },
+        ),
+        adminAccountService.listStaffAccounts(
+          { status: "LOCKED", page: 0, size: 1 },
+          { signal: controller.signal },
+        ),
+        adminAccountService.listStaffAccounts(
+          { role: "DOCTOR", page: 0, size: 1 },
+          { signal: controller.signal },
+        ),
+        adminAccountService.listStaffAccounts(
+          { role: "NURSE", page: 0, size: 1 },
+          { signal: controller.signal },
+        ),
+      ]);
+      if (controller.signal.aborted) return;
 
-  const handleToggleLock = (targetAcc: HospitalAccount) => {
-    const isSelf =
-      targetAcc.isRoot ||
-      (currentUser &&
-        (currentUser.id === targetAcc.id ||
-          currentUser.name === targetAcc.name));
+      const [allRes, activeRes, lockedRes, doctorRes, nurseRes] = results;
+      const total =
+        allRes.status === "fulfilled"
+          ? allRes.value.pagination.totalElements
+          : null;
+      const active =
+        activeRes.status === "fulfilled"
+          ? activeRes.value.pagination.totalElements
+          : null;
+      const locked =
+        lockedRes.status === "fulfilled"
+          ? lockedRes.value.pagination.totalElements
+          : null;
+      const clinical =
+        doctorRes.status === "fulfilled" && nurseRes.status === "fulfilled"
+          ? doctorRes.value.pagination.totalElements +
+            nurseRes.value.pagination.totalElements
+          : null;
 
-    if (isSelf && targetAcc.status === "Đang hoạt động") {
-      setNotice(
-        "Không thể tự khóa tài khoản quản trị đang đăng nhập (Bảo vệ an ninh hệ thống).",
-      );
-      return;
+      if (
+        total === null &&
+        active === null &&
+        locked === null &&
+        clinical === null
+      ) {
+        setStats(null);
+        return;
+      }
+
+      setStats({ total, active, locked, clinical });
     }
 
-    const nextStatus: AccountStatus =
-      targetAcc.status === "Đang hoạt động" ? "Đã khóa" : "Đang hoạt động";
-    setAccountsList((prev) =>
-      prev.map((acc) =>
-        acc.id === targetAcc.id ? { ...acc, status: nextStatus } : acc,
-      ),
-    );
-    setNotice(
-      nextStatus === "Đã khóa"
-        ? `Đã tạm khóa tài khoản của ${targetAcc.name} (${targetAcc.id}). Tất cả phiên hoạt động đã bị thu hồi.`
-        : `Đã mở khóa và kích hoạt lại tài khoản của ${targetAcc.name} (${targetAcc.id}).`,
-    );
+    void loadStats();
+    return () => controller.abort();
+  }, [activeTab, reloadTick]);
+
+  useEffect(() => {
+    if (activeTab !== "staff") return;
+    const controller = new AbortController();
+
+    async function loadStaffAccounts() {
+      let redirected = false;
+      try {
+        const result = await adminAccountService.listStaffAccounts(
+          {
+            q: debouncedQuery || undefined,
+            role: roleFilter || undefined,
+            status: statusFilter || undefined,
+            departmentCode: departmentFilter || undefined,
+            page: page - 1,
+            size: pageSize,
+          },
+          { signal: controller.signal },
+        );
+        if (controller.signal.aborted) return;
+        if (result.items.length === 0 && page > 1) {
+          const nextPage = Math.max(1, result.pagination.totalPages);
+          if (nextPage < page) {
+            redirected = true;
+            setLoading(true);
+            setListError("");
+            setPage(nextPage);
+            return;
+          }
+        }
+        setAccountsList(result.items);
+        setPagination(result.pagination);
+        setListError("");
+      } catch (err) {
+        if (isAbortError(err)) return;
+        setListError(getErrorMessage(err));
+      } finally {
+        if (!controller.signal.aborted && !redirected) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadStaffAccounts();
+    return () => controller.abort();
+  }, [
+    activeTab,
+    debouncedQuery,
+    roleFilter,
+    statusFilter,
+    departmentFilter,
+    page,
+    pageSize,
+    reloadTick,
+  ]);
+
+  const triggerReload = () => {
+    setLoading(true);
+    setListError("");
+    setReloadTick((tick) => tick + 1);
   };
 
-  const handleResetPassword = (targetAcc: HospitalAccount) => {
-    const tempPass = `HPMS@${Math.floor(1000 + Math.random() * 9000)}!`;
-    setNotice(
-      `Đã tạo mật khẩu tạm thời [${tempPass}] cho ${targetAcc.name}. Hướng dẫn đặt lại đã được gửi đến ${targetAcc.email}.`,
-    );
+  const isSelfAccount = (account: StaffAccountResponse): boolean => {
+    if (currentUser && currentUser.id === account.staffId) return true;
+    if (currentMe?.username && currentMe.username === account.staffId) {
+      return true;
+    }
+    return false;
   };
 
-  const handleResetMfa = (targetAcc: HospitalAccount) => {
-    setNotice(
-      `Đã đặt lại xác thực 2 lớp (MFA) cho ${targetAcc.name} (${targetAcc.id}). Nhân viên sẽ được yêu cầu quét lại mã ở lần đăng nhập tiếp theo.`,
-    );
-  };
-
-  const handleCreate = (newAcc: HospitalAccount) => {
-    setAccountsList([newAcc, ...accountsList]);
-    setIsCreateOpen(false);
-    setNotice(
-      `Đã cấp mới tài khoản cho ${newAcc.name} (${newAcc.id}) thành công. Email kích hoạt đã gửi tới ${newAcc.email}.`,
-    );
-  };
-
-  const handleSavePerms = (newPerms: string[], newClinic: string) => {
-    if (!selectedForPerms) return;
-    setAccountsList((prev) =>
-      prev.map((acc) =>
-        acc.id === selectedForPerms.id
-          ? { ...acc, permissions: newPerms, clinic: newClinic }
-          : acc,
-      ),
-    );
-    setNotice(
-      `Đã cập nhật quyền hạn và điều phối phòng khám cho ${selectedForPerms.name}.`,
-    );
-    setSelectedForPerms(null);
+  const actor: AuthUser = currentUser ?? {
+    id: "",
+    name: currentMe?.fullName || "Quản trị viên",
+    role: "admin",
   };
 
   return (
     <>
       <section className="space-y-6">
-        {notice && (
-          <Notice tone="info">
-            <div className="flex items-start justify-between gap-4">
-              <span className="font-medium">{notice}</span>
-              <button
-                type="button"
-                aria-label="Đóng thông báo"
-                onClick={() => setNotice(null)}
-                className="cursor-pointer rounded p-0.5 text-info hover:bg-brand-primary/10"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </Notice>
-        )}
-
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <div className="mb-1 flex items-center gap-2 font-heading text-xs font-semibold uppercase tracking-wider text-brand-deep">
               <Building2 className="h-4 w-4" />
-              Cơ sở dữ liệu nhân sự &amp; Tài khoản y tế
+              Quản trị tài khoản &amp; Bảo mật truy cập
             </div>
             <h2 className="heading-page text-2xl font-bold text-text-primary">
-              Quản trị tài khoản Bệnh viện &amp; Phòng khám
+              Quản trị tài khoản Bệnh viện &amp; Bệnh nhân
             </h2>
             <p className="mt-1 text-xs text-text-muted">
-              Cấp mới, phân quyền chuyên môn, phân công phòng khám và kiểm soát
-              trạng thái đăng nhập cho toàn thể y bác sĩ và nhân viên.
+              Quản lý hồ sơ nhân sự, khóa/mở khóa tài khoản, cấp mật khẩu tạm
+              thời và đặt lại MFA cho nhân viên y tế và bệnh nhân.
             </p>
           </div>
-          <Button
-            onClick={() => setIsCreateOpen(true)}
-            className="flex items-center gap-2 self-start sm:self-auto"
+          {activeTab === "staff" && (
+            <Button
+              onClick={() => setIsCreateOpen(true)}
+              className="flex items-center gap-2 self-start sm:self-auto"
+            >
+              <UserPlus className="h-4 w-4" />
+              Cấp tài khoản nhân viên
+            </Button>
+          )}
+        </div>
+
+        {/* Sub-tab navigation */}
+        <div
+          role="tablist"
+          aria-label="Phân loại tài khoản quản trị"
+          className="flex flex-wrap gap-2 border-b border-border-subtle pb-3"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "staff"}
+            onClick={() => handleTabSwitch("staff")}
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 font-heading text-xs font-bold transition-colors sm:text-sm ${
+              activeTab === "staff"
+                ? "border-brand-primary/40 bg-brand-surface text-brand-deep shadow-clinical-xs"
+                : "border-border-subtle bg-surface text-text-secondary hover:bg-subsurface hover:text-text-primary"
+            }`}
           >
-            <UserPlus className="h-4 w-4" />
-            Cấp tài khoản mới
-          </Button>
+            <Users className="h-4 w-4" />
+            Tài khoản nhân viên
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "patient"}
+            onClick={() => handleTabSwitch("patient")}
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 font-heading text-xs font-bold transition-colors sm:text-sm ${
+              activeTab === "patient"
+                ? "border-brand-primary/40 bg-brand-surface text-brand-deep shadow-clinical-xs"
+                : "border-border-subtle bg-surface text-text-secondary hover:bg-subsurface hover:text-text-primary"
+            }`}
+          >
+            <UserCheck className="h-4 w-4" />
+            Tài khoản bệnh nhân
+          </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <ReportKpi
-            compact
-            label="Tổng nhân sự"
-            value={String(stats.total)}
-            tone="blue"
-            note="Tài khoản toàn viện"
-            icon={<Users className="h-4 w-4" />}
-          />
-          <ReportKpi
-            compact
-            label="Bác sĩ & Điều dưỡng"
-            value={String(stats.clinical)}
-            tone="green"
-            note="Nhân sự khối lâm sàng"
-            icon={<Stethoscope className="h-4 w-4" />}
-          />
-          <ReportKpi
-            compact
-            label="KTV & Tiếp đón"
-            value={String(stats.techAndIntake)}
-            tone="amber"
-            note="Cận lâm sàng & Tiền sảnh"
-            icon={<FlaskConical className="h-4 w-4" />}
-          />
-          <ReportKpi
-            compact
-            label="Đang hoạt động"
-            value={`${stats.active}/${stats.total}`}
-            tone={stats.locked > 0 ? "amber" : "green"}
-            note={
-              stats.locked > 0
-                ? `${stats.locked} tài khoản đang tạm khóa`
-                : "Tỷ lệ khả dụng 100%"
-            }
-            icon={<ShieldCheck className="h-4 w-4" />}
-          />
-        </div>
+        {activeTab === "patient" ? (
+          <PatientAccountPanel currentUser={actor} />
+        ) : (
+          <div className="space-y-6">
+            {notice && (
+              <Notice tone="info">
+                <div className="flex items-start justify-between gap-4">
+                  <span className="font-medium">{notice}</span>
+                  <button
+                    type="button"
+                    aria-label="Đóng thông báo"
+                    onClick={() => setNotice(null)}
+                    className="cursor-pointer rounded p-0.5 text-info hover:bg-brand-primary/10"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </Notice>
+            )}
 
-        <ReportFilterBar>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
-              <TextInput
-                type="text"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="Tìm tên, mã NV, username, email..."
-                className="h-10 py-2 pl-9 pr-3 text-xs"
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <ReportKpi
+                compact
+                label="Tổng nhân sự"
+                value={stats?.total != null ? String(stats.total) : "—"}
+                tone="blue"
+                note="Hồ sơ nhân viên toàn viện"
+                icon={<Users className="h-4 w-4" />}
+              />
+              <ReportKpi
+                compact
+                label="Bác sĩ & Điều dưỡng"
+                value={stats?.clinical != null ? String(stats.clinical) : "—"}
+                tone="green"
+                note="Nhân sự khối lâm sàng"
+                icon={<Stethoscope className="h-4 w-4" />}
+              />
+              <ReportKpi
+                compact
+                label="Đang hoạt động"
+                value={stats?.active != null ? String(stats.active) : "—"}
+                tone="green"
+                note="Tài khoản đang kích hoạt"
+                icon={<ShieldCheck className="h-4 w-4" />}
+              />
+              <ReportKpi
+                compact
+                label="Đang tạm khóa"
+                value={stats?.locked != null ? String(stats.locked) : "—"}
+                tone={
+                  stats?.locked != null && stats.locked > 0 ? "amber" : "blue"
+                }
+                note={
+                  stats?.locked != null
+                    ? stats.locked > 0
+                      ? "Tài khoản bị khóa đăng nhập"
+                      : "Không có tài khoản bị khóa"
+                    : "Không tải được thống kê"
+                }
+                icon={<Lock className="h-4 w-4" />}
               />
             </div>
 
-            <div>
-              <select
-                value={clinicFilter}
-                onChange={(e) => {
-                  setClinicFilter(e.target.value);
-                  setPage(1);
-                }}
-                aria-label="Lọc theo phòng khám"
-                className={`${FILTER_CONTROL} text-xs`}
-              >
-                <option value="Tất cả">Tất cả khoa / phòng khám</option>
-                {CLINICS_LIST.map((cl) => (
-                  <option key={cl} value={cl}>
-                    {cl}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <ReportFilterBar>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
+                  <TextInput
+                    type="text"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Tìm mã NV, họ tên, SĐT (10 số), CCCD (12 số)..."
+                    className="h-10 py-2 pl-9 pr-3 text-xs"
+                  />
+                </div>
 
-            <div>
-              <select
-                value={roleFilter}
-                onChange={(e) => {
-                  setRoleFilter(e.target.value);
-                  setPage(1);
-                }}
-                aria-label="Lọc theo vai trò"
-                className={`${FILTER_CONTROL} text-xs`}
-              >
-                <option value="Tất cả">Tất cả vai trò chức danh</option>
-                <option value="Bác sĩ">Bác sĩ (Physician)</option>
-                <option value="Điều dưỡng">Điều dưỡng (Nurse)</option>
-                <option value="KTV Cận lâm sàng">KTV Cận lâm sàng (Tech)</option>
-                <option value="Tiếp đón">Nhân viên Tiếp đón</option>
-                <option value="Quản trị viên">Quản trị viên (Admin)</option>
-              </select>
-            </div>
-
-            <div>
-              <select
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value);
-                  setPage(1);
-                }}
-                aria-label="Lọc theo trạng thái"
-                className={`${FILTER_CONTROL} text-xs`}
-              >
-                <option value="Tất cả">Tất cả trạng thái tài khoản</option>
-                <option value="Đang hoạt động">Đang hoạt động</option>
-                <option value="Đã khóa">Đã khóa</option>
-              </select>
-            </div>
-          </div>
-        </ReportFilterBar>
-
-        <ReportPanel
-          title="Danh sách tài khoản nhân sự y tế"
-          subtitle="Di chuột lên từng dòng hoặc từng ô để đối chiếu nhanh thông tin và thao tác bảo mật."
-          actions={
-            <span className="rounded-full bg-brand-surface px-3 py-1 font-mono text-xs font-semibold text-brand-deep">
-              {filteredAccounts.length} tài khoản
-            </span>
-          }
-        >
-          <table className="w-full min-w-[1150px] text-left text-sm">
-            <thead>
-              <tr className="bg-subsurface">
-                <th className={TH}>Mã NV / Tài khoản</th>
-                <th className={TH}>Họ và tên nhân sự</th>
-                <th className={TH}>Vai trò chức danh</th>
-                <th className={TH}>Khoa / Phòng khám</th>
-                <th className={TH}>Đăng nhập gần nhất</th>
-                <th className={TH}>Bảo mật MFA</th>
-                <th className={TH}>Trạng thái</th>
-                <th className={`${TH} text-right`}>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paginatedAccounts.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={8}
-                    className="px-4 py-12 text-center text-xs text-text-muted"
+                <div>
+                  <select
+                    value={departmentFilter}
+                    onChange={(e) => {
+                      setLoading(true);
+                      setListError("");
+                      setDepartmentFilter(e.target.value);
+                      setPage(1);
+                    }}
+                    aria-label="Lọc theo khoa phòng"
+                    className={`${FILTER_CONTROL} text-xs`}
                   >
-                    Không tìm thấy tài khoản nhân viên nào phù hợp với bộ lọc
-                    hiện tại.
-                  </td>
-                </tr>
-              ) : (
-                paginatedAccounts.map((account) => {
-                  const RoleIcon = ROLE_CONFIG[account.role].icon;
-                  const isSelf =
-                    account.isRoot ||
-                    (currentUser &&
-                      (currentUser.id === account.id ||
-                        currentUser.name === account.name));
+                    <option value="">Tất cả khoa / phòng</option>
+                    {HOSPITAL_DEPARTMENTS.map((dept) => (
+                      <option key={dept.code} value={dept.code}>
+                        {dept.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-                  return (
-                    <tr
-                      key={account.id}
-                      className={`${TR_HOVER} ${
-                        account.status === "Đã khóa"
-                          ? "bg-subsurface/40 opacity-75"
-                          : ""
-                      }`}
-                    >
-                      <td className={`${TD} whitespace-nowrap`}>
-                        <div className="font-mono text-xs font-bold text-brand-deep">
-                          {account.id}
-                        </div>
-                        <div className="mt-0.5 font-mono text-[11px] text-text-muted">
-                          @{account.username}
-                        </div>
-                      </td>
+                <div>
+                  <select
+                    value={roleFilter}
+                    onChange={(e) => {
+                      setLoading(true);
+                      setListError("");
+                      setRoleFilter(e.target.value as StaffRole | "");
+                      setPage(1);
+                    }}
+                    aria-label="Lọc theo vai trò"
+                    className={`${FILTER_CONTROL} text-xs`}
+                  >
+                    <option value="">Tất cả vai trò</option>
+                    {ALL_STAFF_ROLE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-                      <td className={TD}>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-heading text-xs font-bold text-text-primary">
-                            {account.name}
-                          </span>
-                          {account.isRoot && (
-                            <Tooltip content="Tài khoản quản trị viên gốc">
-                              <span className="inline-flex rounded bg-brand-surface px-1.5 py-0.2 text-[10px] font-bold text-brand-deep">
-                                Root
-                              </span>
-                            </Tooltip>
-                          )}
-                        </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-text-muted">
-                          <span className="flex items-center gap-1">
-                            <Mail className="h-3 w-3" />
-                            {account.email}
-                          </span>
-                          <span>·</span>
-                          <span className="flex items-center gap-1">
-                            <Phone className="h-3 w-3" />
-                            {account.phone}
-                          </span>
-                        </div>
-                      </td>
+                <div>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => {
+                      setLoading(true);
+                      setListError("");
+                      setStatusFilter(
+                        e.target.value as StaffAccountFilterStatus | "",
+                      );
+                      setPage(1);
+                    }}
+                    aria-label="Lọc theo trạng thái"
+                    className={`${FILTER_CONTROL} text-xs`}
+                  >
+                    <option value="">Tất cả trạng thái</option>
+                    <option value="ACTIVE">Đang hoạt động</option>
+                    <option value="LOCKED">Đã khóa</option>
+                  </select>
+                </div>
+              </div>
+            </ReportFilterBar>
 
-                      <td className={`${TD} whitespace-nowrap`}>
-                        <Tooltip
-                          content={
-                            <div className="space-y-1">
-                              <div className="font-bold text-brand-surface">
-                                Quyền hạn chuyên môn:
-                              </div>
-                              {account.permissions.map((p) => (
-                                <div key={p} className="text-[11px]">
-                                  • {p}
-                                </div>
-                              ))}
-                            </div>
-                          }
-                        >
-                          <span
-                            className={`cursor-help inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${ROLE_CONFIG[account.role].badgeClass}`}
-                          >
-                            <RoleIcon className="h-3.5 w-3.5 shrink-0" />
-                            {account.roleTitle}
-                          </span>
-                        </Tooltip>
-                      </td>
+            {listError && (
+              <Notice tone="error">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span>{listError}</span>
+                  <Button size="sm" variant="secondary" onClick={triggerReload}>
+                    Thử lại
+                  </Button>
+                </div>
+              </Notice>
+            )}
 
-                      <td className={`${TD} text-xs`}>
-                        <div className="font-semibold text-text-primary">
-                          {account.clinic}
-                        </div>
-                        <div className="mt-0.5 text-[11px] text-text-muted">
-                          {account.facility}
-                        </div>
-                      </td>
-
-                      <td className={`${TD} whitespace-nowrap font-mono text-xs text-text-muted`}>
-                        <div>{account.lastLogin}</div>
-                        <div className="text-[10px] text-text-disabled">
-                          {account.workstation}
-                        </div>
-                      </td>
-
-                      <td className={`${TD} whitespace-nowrap`}>
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                            account.mfaEnabled
-                              ? "bg-normal-bg text-normal"
-                              : "bg-warning-bg text-warning"
-                          }`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              account.mfaEnabled ? "bg-normal" : "bg-warning"
-                            }`}
-                          />
-                          {account.mfaEnabled ? "Đã bật 2FA" : "Chưa bật"}
-                        </span>
-                      </td>
-
-                      <td className={`${TD} whitespace-nowrap`}>
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-heading text-xs font-semibold ${
-                            account.status === "Đang hoạt động"
-                              ? "border-sptt-stable-border/50 bg-sptt-stable-bg text-sptt-stable"
-                              : "border-sptt-red-border/50 bg-sptt-red-bg text-sptt-red"
-                          }`}
-                        >
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              account.status === "Đang hoạt động"
-                                ? "bg-sptt-stable-border"
-                                : "bg-sptt-red-border"
-                            }`}
-                          />
-                          {account.status}
-                        </span>
-                      </td>
-
-                      <td className={`${TD} whitespace-nowrap text-right`}>
-                        <div className="flex items-center justify-end gap-1">
-                          <Tooltip content="Chỉnh sửa phân công & quyền hạn">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedForPerms(account)}
-                              aria-label={`Phân quyền cho ${account.name}`}
-                              className="interactive-tactile flex h-7 w-7 items-center justify-center rounded-lg border border-border-subtle bg-surface text-text-secondary shadow-clinical-xs transition-colors hover:border-brand-primary hover:bg-brand-surface hover:text-brand-deep"
-                            >
-                              <ShieldPlus className="h-3.5 w-3.5" />
-                            </button>
-                          </Tooltip>
-
-                          <Tooltip
-                            content={
-                              isSelf
-                                ? "Không thể tự khóa tài khoản quản trị đang đăng nhập"
-                                : account.status === "Đã khóa"
-                                  ? "Mở khóa tài khoản"
-                                  : "Tạm khóa tài khoản"
-                            }
-                          >
-                            <button
-                              type="button"
-                              disabled={Boolean(isSelf)}
-                              onClick={() => handleToggleLock(account)}
-                              aria-label={`${
-                                account.status === "Đã khóa"
-                                  ? "Mở khóa"
-                                  : "Khóa"
-                              } tài khoản ${account.name}`}
-                              className={`interactive-tactile flex h-7 w-7 items-center justify-center rounded-lg border shadow-clinical-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                                account.status === "Đã khóa"
-                                  ? "border-normal/30 bg-normal-bg text-normal hover:bg-normal-bg/80"
-                                  : "border-border-subtle bg-surface text-text-secondary hover:border-critical-border hover:bg-critical-bg hover:text-critical"
-                              }`}
-                            >
-                              {account.status === "Đã khóa" ? (
-                                <LockOpen className="h-3.5 w-3.5" />
-                              ) : (
-                                <Lock className="h-3.5 w-3.5" />
-                              )}
-                            </button>
-                          </Tooltip>
-
-                          <Tooltip content="Đặt lại mật khẩu tạm thời">
-                            <button
-                              type="button"
-                              onClick={() => handleResetPassword(account)}
-                              aria-label={`Đặt lại mật khẩu cho ${account.name}`}
-                              className="interactive-tactile flex h-7 w-7 items-center justify-center rounded-lg border border-border-subtle bg-surface text-text-secondary shadow-clinical-xs transition-colors hover:border-warning hover:bg-warning-bg hover:text-warning"
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                            </button>
-                          </Tooltip>
-
-                          <Tooltip content="Đặt lại bảo mật 2 lớp (MFA)">
-                            <button
-                              type="button"
-                              onClick={() => handleResetMfa(account)}
-                              aria-label={`Đặt lại MFA cho ${account.name}`}
-                              className="interactive-tactile flex h-7 w-7 items-center justify-center rounded-lg border border-border-subtle bg-surface text-text-secondary shadow-clinical-xs transition-colors hover:border-role-paraclinical-border hover:bg-role-paraclinical-bg hover:text-role-paraclinical"
-                            >
-                              <KeyRound className="h-3.5 w-3.5" />
-                            </button>
-                          </Tooltip>
-                        </div>
+            <ReportPanel
+              title="Danh sách tài khoản nhân sự y tế"
+              subtitle="Dữ liệu đồng bộ trực tiếp từ hệ thống quản trị tài khoản. Thông tin SĐT và CCCD được che để bảo vệ dữ liệu cá nhân."
+              actions={
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-brand-surface px-3 py-1 font-mono text-xs font-semibold text-brand-deep">
+                    {pagination.totalElements} tài khoản
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={loading}
+                    onClick={triggerReload}
+                    aria-label="Làm mới danh sách nhân viên"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    Làm mới
+                  </Button>
+                </div>
+              }
+            >
+              <table className="w-full min-w-[1120px] text-left text-sm">
+                <thead>
+                  <tr className="bg-subsurface">
+                    <th className={TH}>Mã NV</th>
+                    <th className={TH}>Họ và tên &amp; Liên hệ</th>
+                    <th className={TH}>Vai trò</th>
+                    <th className={TH}>Khoa / Phòng</th>
+                    <th className={TH}>Đăng nhập gần nhất</th>
+                    <th className={TH}>Bảo mật MFA</th>
+                    <th className={TH}>Trạng thái</th>
+                    <th className={`${TH} text-right`}>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr>
+                      <td
+                        colSpan={8}
+                        className="px-4 py-12 text-center text-xs text-text-muted"
+                      >
+                        Đang tải danh sách tài khoản nhân viên…
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                  ) : accountsList.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={8}
+                        className="px-4 py-12 text-center text-xs text-text-muted"
+                      >
+                        Không tìm thấy tài khoản nhân viên nào phù hợp với bộ
+                        lọc hiện tại.
+                      </td>
+                    </tr>
+                  ) : (
+                    accountsList.map((account) => {
+                      const roleMeta = STAFF_ROLE_META[account.role];
+                      const RoleIcon = roleMeta.icon;
+                      const statusMeta = ACCOUNT_STATUS_META[account.status];
+                      const self = isSelfAccount(account);
+                      const hasAccount = account.status !== "NO_ACCOUNT";
+                      const disableSecurityActions = self || !hasAccount;
 
-          <Pagination
-            currentPage={page}
-            totalPages={totalPages}
-            totalItems={filteredAccounts.length}
-            pageSize={pageSize}
-            onPageChange={setPage}
-            onPageSizeChange={(size) => {
-              setPageSize(size);
-              setPage(1);
-            }}
-            pageSizeOptions={[5, 10, 20]}
-            itemLabel="tài khoản nhân sự"
-          />
-        </ReportPanel>
+                      return (
+                        <tr
+                          key={account.staffId}
+                          className={`${TR_HOVER} ${
+                            account.status === "LOCKED"
+                              ? "bg-subsurface/40 opacity-80"
+                              : ""
+                          }`}
+                        >
+                          <td className={`${TD} whitespace-nowrap`}>
+                            <div className="font-mono text-xs font-bold text-brand-deep">
+                              {account.staffId}
+                            </div>
+                          </td>
+
+                          <td className={TD}>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-heading text-xs font-bold text-text-primary">
+                                {account.fullName}
+                              </span>
+                              {self && (
+                                <span className="inline-flex rounded bg-brand-surface px-1.5 py-0.5 text-[10px] font-bold text-brand-deep">
+                                  Bạn
+                                </span>
+                              )}
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-text-muted">
+                              <span className="flex items-center gap-1 font-mono">
+                                <Phone className="h-3 w-3" />
+                                {account.phoneNumberMasked ?? "Chưa ghi nhận"}
+                              </span>
+                              {account.citizenIdMasked && (
+                                <>
+                                  <span>·</span>
+                                  <span className="font-mono">
+                                    CCCD: {account.citizenIdMasked}
+                                  </span>
+                                </>
+                              )}
+                            </div>
+                          </td>
+
+                          <td className={`${TD} whitespace-nowrap`}>
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${roleMeta.badgeClass}`}
+                            >
+                              <RoleIcon className="h-3.5 w-3.5 shrink-0" />
+                              {roleMeta.label}
+                            </span>
+                          </td>
+
+                          <td className={`${TD} text-xs`}>
+                            {account.departmentCodes.length > 0 ? (
+                              <div className="flex flex-wrap gap-1">
+                                {account.departmentCodes.map((code) => (
+                                  <span
+                                    key={code}
+                                    className="inline-flex rounded-md border border-border-subtle bg-canvas px-2 py-0.5 text-[11px] font-medium text-text-primary"
+                                  >
+                                    {getDepartmentName(code)}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-text-muted">
+                                Toàn viện / Chưa phân khoa
+                              </span>
+                            )}
+                          </td>
+
+                          <td
+                            className={`${TD} whitespace-nowrap font-mono text-xs text-text-muted`}
+                          >
+                            <div>{formatAdminDateTime(account.lastLoginAt)}</div>
+                            {account.mustChangePassword && (
+                              <div className="mt-0.5 text-[10px] font-semibold text-warning">
+                                Bắt buộc đổi mật khẩu
+                              </div>
+                            )}
+                          </td>
+
+                          <td className={`${TD} whitespace-nowrap`}>
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                                account.mfaEnrolled
+                                  ? "bg-normal-bg text-normal"
+                                  : "bg-warning-bg text-warning"
+                              }`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  account.mfaEnrolled
+                                    ? "bg-normal"
+                                    : "bg-warning"
+                                }`}
+                              />
+                              {account.mfaEnrolled
+                                ? "Đã thiết lập"
+                                : "Chưa thiết lập"}
+                            </span>
+                            <div className="mt-1 font-mono text-[10px] text-text-muted">
+                              {account.recoveryCodesRemaining} mã khôi phục
+                            </div>
+                          </td>
+
+                          <td className={`${TD} whitespace-nowrap`}>
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-heading text-xs font-semibold ${statusMeta.badgeClass}`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${statusMeta.dotClass}`}
+                              />
+                              {statusMeta.label}
+                            </span>
+                          </td>
+
+                          <td className={`${TD} whitespace-nowrap text-right`}>
+                            <div className="flex items-center justify-end gap-1">
+                              <Tooltip content="Xem & sửa hồ sơ nhân viên">
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingStaff(account)}
+                                  aria-label={`Xem và sửa hồ sơ ${account.fullName}`}
+                                  className="interactive-tactile flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-surface text-text-secondary shadow-clinical-xs transition-colors hover:border-brand-primary hover:bg-brand-surface hover:text-brand-deep"
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" />
+                                </button>
+                              </Tooltip>
+
+                              <Tooltip
+                                content={
+                                  self
+                                    ? "Không thể tự khóa tài khoản đang đăng nhập"
+                                    : !hasAccount
+                                      ? "Nhân viên chưa có tài khoản đăng nhập"
+                                      : account.status === "LOCKED"
+                                        ? "Mở khóa tài khoản"
+                                        : "Khóa tài khoản"
+                                }
+                              >
+                                <button
+                                  type="button"
+                                  disabled={disableSecurityActions}
+                                  onClick={() => {
+                                    if (account.status === "LOCKED") {
+                                      setUnlockingStaff(account);
+                                    } else {
+                                      setLockingStaff(account);
+                                    }
+                                  }}
+                                  aria-label={`${
+                                    account.status === "LOCKED"
+                                      ? "Mở khóa"
+                                      : "Khóa"
+                                  } tài khoản ${account.fullName}`}
+                                  className={`interactive-tactile flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border shadow-clinical-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                                    account.status === "LOCKED"
+                                      ? "border-normal/30 bg-normal-bg text-normal hover:bg-normal-bg/80"
+                                      : "border-border-subtle bg-surface text-text-secondary hover:border-critical-border hover:bg-critical-bg hover:text-critical"
+                                  }`}
+                                >
+                                  {account.status === "LOCKED" ? (
+                                    <LockOpen className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <Lock className="h-3.5 w-3.5" />
+                                  )}
+                                </button>
+                              </Tooltip>
+
+                              <Tooltip
+                                content={
+                                  self
+                                    ? "Không thể tự đặt lại mật khẩu từ màn hình quản trị"
+                                    : !hasAccount
+                                      ? "Nhân viên chưa có tài khoản đăng nhập"
+                                      : "Đặt lại mật khẩu tạm thời"
+                                }
+                              >
+                                <button
+                                  type="button"
+                                  disabled={disableSecurityActions}
+                                  onClick={() => setResetPasswordStaff(account)}
+                                  aria-label={`Đặt lại mật khẩu cho ${account.fullName}`}
+                                  className="interactive-tactile flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-surface text-text-secondary shadow-clinical-xs transition-colors hover:border-warning hover:bg-warning-bg hover:text-warning disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                </button>
+                              </Tooltip>
+
+                              <Tooltip
+                                content={
+                                  self
+                                    ? "Không thể tự đặt lại MFA cho chính mình"
+                                    : !hasAccount
+                                      ? "Nhân viên chưa có tài khoản đăng nhập"
+                                      : "Đặt lại xác thực 2 bước (MFA)"
+                                }
+                              >
+                                <button
+                                  type="button"
+                                  disabled={disableSecurityActions}
+                                  onClick={() =>
+                                    setMfaResetTarget({
+                                      type: "staff",
+                                      code: account.staffId,
+                                      fullName: account.fullName,
+                                      subtitle:
+                                        account.departmentCodes
+                                          .map(getDepartmentName)
+                                          .join(", ") || "Toàn viện",
+                                      mfaEnrolled: account.mfaEnrolled,
+                                      recoveryCodesRemaining:
+                                        account.recoveryCodesRemaining,
+                                      isSelf: self,
+                                    })
+                                  }
+                                  aria-label={`Đặt lại MFA cho ${account.fullName}`}
+                                  className="interactive-tactile flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-surface text-text-secondary shadow-clinical-xs transition-colors hover:border-role-paraclinical-border hover:bg-role-paraclinical-bg hover:text-role-paraclinical disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                  <KeyRound className="h-3.5 w-3.5" />
+                                </button>
+                              </Tooltip>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+
+              <Pagination
+                currentPage={page}
+                totalPages={Math.max(1, pagination.totalPages)}
+                totalItems={pagination.totalElements}
+                pageSize={pageSize}
+                onPageChange={(nextPage) => {
+                  setLoading(true);
+                  setListError("");
+                  setPage(nextPage);
+                }}
+                onPageSizeChange={(size) => {
+                  setLoading(true);
+                  setListError("");
+                  setPageSize(size);
+                  setPage(1);
+                }}
+                pageSizeOptions={[5, 10, 20, 50]}
+                itemLabel="tài khoản nhân sự"
+              />
+            </ReportPanel>
+          </div>
+        )}
       </section>
 
       {isCreateOpen && (
-        <CreateAccountModal
+        <CreateStaffModal
           onClose={() => setIsCreateOpen(false)}
-          onCreate={handleCreate}
-          existingCount={accountsList.length}
+          onCreated={(created) => {
+            setIsCreateOpen(false);
+            setNotice(
+              `Đã tạo tài khoản cho ${created.account.fullName} (${created.account.staffId}).`,
+            );
+            setTempPasswordDialog({
+              title: "Tạo tài khoản nhân viên thành công",
+              staffId: created.account.staffId,
+              fullName: created.account.fullName,
+              temporaryPassword: created.temporaryPassword,
+              description:
+                "Mã nhân viên đồng thời là tên đăng nhập. Vui lòng bàn giao mật khẩu tạm thời bên dưới cho nhân sự.",
+            });
+            setPage(1);
+            triggerReload();
+          }}
         />
       )}
 
-      {selectedForPerms && (
-        <PermissionsModal
-          account={selectedForPerms}
-          onClose={() => setSelectedForPerms(null)}
-          onSave={handleSavePerms}
+      {editingStaff && (
+        <StaffProfileModal
+          key={editingStaff.staffId}
+          staffId={editingStaff.staffId}
+          initialAccount={editingStaff}
+          onClose={() => setEditingStaff(null)}
+          onUpdated={(updated) => {
+            setEditingStaff(null);
+            setAccountsList((prev) =>
+              prev.map((item) =>
+                item.staffId === updated.staffId ? updated : item,
+              ),
+            );
+            setNotice(
+              `Đã cập nhật hồ sơ và phân công khoa/phòng cho ${updated.fullName} (${updated.staffId}).`,
+            );
+            triggerReload();
+          }}
+        />
+      )}
+
+      {lockingStaff && (
+        <AccountLockModal
+          accountType="staff"
+          accountCode={lockingStaff.staffId}
+          fullName={lockingStaff.fullName}
+          onClose={() => setLockingStaff(null)}
+          onConfirm={async (reason) => {
+            await adminAccountService.lockStaffAccount(
+              lockingStaff.staffId,
+              reason,
+            );
+            const target = lockingStaff;
+            setLockingStaff(null);
+            setNotice(
+              `Đã tạm khóa tài khoản của ${target.fullName} (${target.staffId}). Toàn bộ phiên làm việc đã bị thu hồi.`,
+            );
+            triggerReload();
+          }}
+        />
+      )}
+
+      {unlockingStaff && (
+        <ConfirmAccountActionModal
+          title="Mở khóa tài khoản nhân viên"
+          description={`Xác nhận mở khóa tài khoản cho ${unlockingStaff.fullName} (${unlockingStaff.staffId})? Nhân viên sẽ có thể đăng nhập lại sau khi mở khóa.`}
+          confirmLabel="Xác nhận mở khóa"
+          onClose={() => setUnlockingStaff(null)}
+          onConfirm={async () => {
+            await adminAccountService.unlockStaffAccount(
+              unlockingStaff.staffId,
+            );
+            const target = unlockingStaff;
+            setUnlockingStaff(null);
+            setNotice(
+              `Đã mở khóa tài khoản của ${target.fullName} (${target.staffId}).`,
+            );
+            triggerReload();
+          }}
+        />
+      )}
+
+      {resetPasswordStaff && (
+        <ConfirmAccountActionModal
+          title="Đặt lại mật khẩu tạm thời cho nhân viên"
+          description={`Xác nhận cấp mật khẩu tạm thời mới cho ${resetPasswordStaff.fullName} (${resetPasswordStaff.staffId})?`}
+          warning="Mật khẩu hiện tại sẽ bị thay thế, toàn bộ phiên đang hoạt động sẽ bị thu hồi và nhân viên phải đổi mật khẩu ở lần đăng nhập kế tiếp."
+          confirmLabel="Cấp mật khẩu tạm thời"
+          confirmVariant="danger"
+          onClose={() => setResetPasswordStaff(null)}
+          onConfirm={async () => {
+            const target = resetPasswordStaff;
+            const response = await adminAccountService.resetStaffPassword(
+              target.staffId,
+            );
+            setResetPasswordStaff(null);
+            setTempPasswordDialog({
+              title: "Mật khẩu tạm thời mới cho nhân viên",
+              staffId: response.staffId,
+              fullName: target.fullName,
+              temporaryPassword: response.temporaryPassword,
+              description:
+                "Tài khoản đã được mở khóa đăng nhập tạm thời nếu trước đó bị khóa do nhập sai nhiều lần.",
+            });
+            setNotice(
+              `Đã cấp mật khẩu tạm thời mới cho ${target.fullName} (${target.staffId}).`,
+            );
+            triggerReload();
+          }}
+        />
+      )}
+
+      {mfaResetTarget && (
+        <AdminMfaResetModal
+          actor={actor}
+          target={mfaResetTarget}
+          onClose={() => setMfaResetTarget(null)}
+          onConfirm={async (reason) => {
+            await adminAccountService.resetStaffMfa(
+              mfaResetTarget.code,
+              reason,
+            );
+            const target = mfaResetTarget;
+            setMfaResetTarget(null);
+            setNotice(
+              `Đã đặt lại xác thực 2 bước (MFA) cho ${target.fullName} (${target.code}). Nhân viên sẽ phải thiết lập lại MFA ở lần đăng nhập tiếp theo.`,
+            );
+            triggerReload();
+          }}
+        />
+      )}
+
+      {tempPasswordDialog && (
+        <TemporaryPasswordModal
+          title={tempPasswordDialog.title}
+          accountCode={tempPasswordDialog.staffId}
+          accountLabel="Mã nhân viên / Tên đăng nhập"
+          fullName={tempPasswordDialog.fullName}
+          temporaryPassword={tempPasswordDialog.temporaryPassword}
+          description={tempPasswordDialog.description}
+          onClose={() => setTempPasswordDialog(null)}
         />
       )}
     </>

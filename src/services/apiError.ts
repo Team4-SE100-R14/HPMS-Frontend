@@ -26,10 +26,24 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   AUTH_013: "Mật khẩu mới phải khác mật khẩu hiện tại.",
 
   // AccountErrorCode
+  ACC_001: "Không tìm thấy nhân viên.",
+  ACC_002: "Số điện thoại đã được sử dụng bởi nhân viên khác.",
+  ACC_003: "Số CCCD đã được sử dụng bởi nhân viên khác.",
+  ACC_004:
+    "Vai trò không hợp lệ: chỉ được tạo Bác sĩ, Điều dưỡng, Kỹ thuật viên cận lâm sàng hoặc Nhân viên tiếp đón.",
+  ACC_005: "Khoa/phòng không tồn tại hoặc đã ngừng hoạt động.",
+  ACC_006:
+    "Quản trị viên không được tự thực hiện thao tác này trên chính tài khoản của mình.",
+  ACC_007: "Tài khoản đã bị khoá.",
+  ACC_008: "Tài khoản không ở trạng thái bị khoá.",
+  ACC_009: "Nhân viên chưa có tài khoản đăng nhập.",
+  ACC_010: "Không có thông tin nào cần cập nhật.",
+  ACC_011: "Lý do giải trình phải có độ dài tối thiểu 10 ký tự.",
   ACC_012:
     "Thông tin không khớp với hồ sơ bệnh nhân hoặc hồ sơ đã có tài khoản. Vui lòng kiểm tra lại hoặc liên hệ quầy tiếp đón.",
   ACC_013: "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.",
   ACC_014: "Hệ thống tạm thời không thể xử lý yêu cầu này. Vui lòng thử lại sau.",
+  ACC_015: "Bệnh nhân chưa có tài khoản đăng nhập.",
 
   // SystemErrorCode
   SYS_001: "Đã xảy ra lỗi hệ thống không mong muốn. Vui lòng thử lại sau.",

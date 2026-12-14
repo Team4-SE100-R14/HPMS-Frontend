@@ -1,6 +1,7 @@
 import type {
   AuthTokenResponse,
   ChangePasswordRequest,
+  CurrentAccountResponse,
   LoginRequest,
   LoginResponse,
   LogoutRequest,
@@ -129,6 +130,14 @@ export const authService = {
 
   changePassword(payload: ChangePasswordRequest): Promise<void> {
     return httpClient.post<void>(`${AUTH_BASE}/change-password`, payload);
+  },
+
+  getCurrentAccount(options?: {
+    signal?: AbortSignal;
+  }): Promise<CurrentAccountResponse> {
+    return httpClient.get<CurrentAccountResponse>(`${AUTH_BASE}/me`, {
+      signal: options?.signal,
+    });
   },
 
   async regenerateRecoveryCodes(
