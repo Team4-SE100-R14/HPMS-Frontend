@@ -132,5 +132,15 @@ describe("apiError", () => {
       expect(err.message).toBe(ERROR_CODE_MESSAGES[code]);
     }
   });
+
+  it("maps InpatientErrorCode (INP_001..INP_017) and CLI_011", () => {
+    expect(ERROR_CODE_MESSAGES.CLI_011).toBeTruthy();
+    for (let i = 1; i <= 17; i += 1) {
+      const code = `INP_${String(i).padStart(3, "0")}`;
+      expect(ERROR_CODE_MESSAGES[code], `Missing message for ${code}`).toBeTruthy();
+    }
+    expect(ERROR_CODE_MESSAGES.INP_008).toContain("bác sĩ phụ trách");
+    expect(ERROR_CODE_MESSAGES.INP_014).toContain("khoa điều trị");
+  });
 });
 

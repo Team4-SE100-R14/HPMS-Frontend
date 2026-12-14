@@ -1,4 +1,5 @@
 import type { PaginationMeta } from "@/types/common";
+import type { BedStatus } from "@/types/inpatient";
 import type {
   AdmittedPatientResponse,
   AlertAcknowledgedEvent,
@@ -353,12 +354,52 @@ function parseMonitoringSsePayload(
     }
 
     case MONITORING_SSE_EVENTS.BED_UPDATED: {
-      if (typeof parsed.department !== "string" || !isObjectRecord(parsed.card)) {
+      if (
+        typeof parsed.department !== "string" ||
+        !isObjectRecord(parsed.card)
+      ) {
         return null;
       }
+      const rawCard = parsed.card;
+      const bedId = rawCard.bedId;
+      const bedStatus = rawCard.bedStatus;
+      if (typeof bedId !== "string" || typeof bedStatus !== "string") {
+        return null;
+      }
+      const rawReadings = Array.isArray(rawCard.readings)
+        ? rawCard.readings.filter(isObjectRecord).map((r) => ({
+            parameter: typeof r.parameter === "string" ? r.parameter : "",
+            value: typeof r.value === "string" ? r.value : null,
+            level: typeof r.level === "string" ? r.level : "MISSING",
+          }))
+        : [];
       const payload: BedUpdatedEvent = {
         department: parsed.department,
-        card: parsed.card,
+        card: {
+          bedId,
+          bedLabel:
+            typeof rawCard.bedLabel === "string" ? rawCard.bedLabel : bedId,
+          bedStatus: bedStatus as BedStatus,
+          cardStatus:
+            typeof rawCard.cardStatus === "string"
+              ? rawCard.cardStatus
+              : bedStatus,
+          inpatientId:
+            typeof rawCard.inpatientId === "string"
+              ? rawCard.inpatientId
+              : null,
+          patientCode:
+            typeof rawCard.patientCode === "string"
+              ? rawCard.patientCode
+              : null,
+          patientName:
+            typeof rawCard.patientName === "string"
+              ? rawCard.patientName
+              : null,
+          measuredAt:
+            typeof rawCard.measuredAt === "string" ? rawCard.measuredAt : null,
+          readings: rawReadings,
+        },
       };
       return { type: MONITORING_SSE_EVENTS.BED_UPDATED, id: eventId, payload };
     }

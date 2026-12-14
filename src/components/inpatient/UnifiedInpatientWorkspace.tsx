@@ -1,16 +1,16 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Button from "@/components/ui/Button"
-import { RefreshCw } from "@/components/ui/Icon"
+import { ChevronLeft, ChevronRight, RefreshCw } from "@/components/ui/Icon"
 import NamedIcon from "@/components/ui/NamedIcon"
 import { useToast } from "@/components/ui/useToast"
-import useInpatient from "@/hooks/useInpatient"
+import { useInpatientCare } from "@/hooks/useInpatientCare"
 import { useWardMonitoring } from "@/hooks/useWardMonitoring"
-import { getDetailedErrorMessage } from "@/services/apiError"
+import { getDetailedErrorMessage, getErrorMessage } from "@/services/apiError"
+import {
+  formatInpatientDateTime,
+  formatWaitingDuration,
+  inpatientCareService,
+} from "@/services/inpatientCareService"
 import {
   formatMonitoringDateTime,
   formatParameterValue,
@@ -18,27 +18,15 @@ import {
   VITAL_PARAMETER_ORDER,
 } from "@/services/monitoringService"
 import type { AuthUser } from "@/types/account"
+import type {
+  BedCardResponse,
+  BedFilterStatus,
+  DischargeRequest,
+  InpatientQueueItemResponse,
+  RecordProgressNoteRequest,
+  TransferBedRequest,
+} from "@/types/inpatient"
 import type { VitalSignsResponse } from "@/types/monitoring"
-import {
-  addProgressNote,
-  allocateBed,
-  bedCounts,
-  canAllocate,
-  canMarkBedReady,
-  DEPARTMENTS,
-  dischargePatient,
-  emptyBeds,
-  findBed,
-  findRecord,
-  markBedReady,
-  ROOMS,
-  transferBed,
-  type Bed,
-  type Department,
-  type DischargeInput,
-  type InpatientRecord,
-  type OpResult,
-} from "@/utils/inpatient"
 import AllocationDialog from "./AllocationDialog"
 import BedBoardPage from "./BedBoardPage"
 import DischargeModal from "./DischargeModal"
@@ -54,11 +42,11 @@ import {
   VitalHistoryCard,
 } from "./VitalPanels"
 import {
+  canAllocateBed,
+  canMarkBedReady,
   canRecordVitals,
   classify,
   levelClasses,
-  resolveBedWithVitals,
-  type RecordVitalSnapshot,
   type VitalValues,
   type WardWorkspaceStatus,
 } from "./inpatientVitals"
@@ -77,13 +65,21 @@ export interface UnifiedInpatientWorkspaceProps {
 }
 
 type Dialog =
-  | { kind: "allocate"; recordId: string; bedCode?: string }
-  | { kind: "transfer"; recordId: string }
-  | { kind: "discharge"; recordId: string }
-
-function isOpError(result: OpResult): result is { ok: false; error: string } {
-  return !result.ok
-}
+  | {
+      kind: "allocate"
+      queueItem: InpatientQueueItemResponse
+      initialBedId?: string
+    }
+  | {
+      kind: "transfer"
+      inpatientId: string
+      patientName: string
+      patientCode: string | null
+      departmentName: string
+      currentBedId: string
+      currentBedLabel: string
+    }
+  | { kind: "discharge" }
 
 const SELECT =
   "h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-cyan-600"
@@ -116,96 +112,88 @@ export default function UnifiedInpatientWorkspace({
   soundEnabled = true,
   onStatusChange,
 }: UnifiedInpatientWorkspaceProps) {
-  const rawState = useInpatient()
   const { show, node } = useToast()
 
   const canMonitor = canRecordVitals(user.role)
+
+  const [localTab, setLocalTab] = useState<UnifiedWorkspaceTab>(initialTab)
+  const activeTab = controlledTab ?? localTab
+
+  // Shared list filters
+  const [department, setDepartment] = useState("")
+  const [wardFilter, setWardFilter] = useState("")
+  const [room, setRoom] = useState("")
+  const [bedStatusFilter, setBedStatusFilter] = useState<BedFilterStatus | "">(
+    "",
+  )
+  const [search, setSearch] = useState("")
+  const [queuePage, setQueuePage] = useState(0)
+
+  const care = useInpatientCare({
+    enabled: canMonitor,
+    department,
+    room,
+    status: bedStatusFilter,
+    queueDepartment: department,
+    queuePage,
+    onQueuePageClamp: setQueuePage,
+  })
+
+  const { handleBedUpdated, refreshCareData, closeRecord } = care
+
   const monitoring = useWardMonitoring({
     enabled: canMonitor,
     soundEnabled,
     onToast: (message, variant) =>
       show(message, variant === "error" ? "error" : "success"),
+    onBedUpdated: handleBedUpdated,
+    onResync: () => {
+      void refreshCareData()
+    },
   })
 
-  const [localTab, setLocalTab] = useState<UnifiedWorkspaceTab>(initialTab)
-  const activeTab = controlledTab ?? localTab
-  const setActiveTab = (next: UnifiedWorkspaceTab) => {
-    setDetailRecordId(null)
-    if (onTabChange) onTabChange(next)
-    else setLocalTab(next)
-  }
-
-  // Shared list filters
-  const [department, setDepartment] = useState<Department | "">("")
-  const [wardFilter, setWardFilter] = useState("")
-  const [room, setRoom] = useState("")
-  const [search, setSearch] = useState("")
-
-  // Detail panel state (legacy bed board record drill-down for FE #36 compatibility)
-  const [detailRecordId, setDetailRecordId] = useState<string | null>(null)
   const [detailTab, setDetailTab] =
     useState<RecordDetailTab>("Diễn biến bệnh")
-  const [lastControlledTab, setLastControlledTab] = useState<
-    UnifiedWorkspaceTab | undefined
-  >(controlledTab)
-  const [lastResetDetailNonce, setLastResetDetailNonce] =
-    useState(resetDetailNonce)
-  if (
-    lastControlledTab !== controlledTab ||
-    lastResetDetailNonce !== resetDetailNonce
-  ) {
-    setLastControlledTab(controlledTab)
-    setLastResetDetailNonce(resetDetailNonce)
-    setDetailRecordId(null)
-  }
+  const prevControlledTabRef = useRef<UnifiedWorkspaceTab | undefined>(
+    controlledTab,
+  )
+  const prevResetNonceRef = useRef(resetDetailNonce)
 
-  // Dialog state (for Bed Board actions preserved for FE #36)
+  useEffect(() => {
+    const tabChanged = prevControlledTabRef.current !== controlledTab
+    const nonceChanged = prevResetNonceRef.current !== resetDetailNonce
+    if (!tabChanged && !nonceChanged) return
+    prevControlledTabRef.current = controlledTab
+    prevResetNonceRef.current = resetDetailNonce
+    void Promise.resolve().then(() => {
+      closeRecord()
+    })
+  }, [controlledTab, resetDetailNonce, closeRecord])
+
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [dialogError, setDialogError] = useState("")
+  const [dialogSubmitting, setDialogSubmitting] = useState(false)
+  const [markingBedId, setMarkingBedId] = useState<string | null>(null)
 
   useEffect(() => {
     onStatusChange?.(monitoring.wardStatus)
   }, [monitoring.wardStatus, onStatusChange])
 
-  // Bridge real monitoring snapshots onto bed records when identifiers align
-  const bedSnapshots = useMemo(() => {
-    const map: Record<string, RecordVitalSnapshot> = {}
-    for (const patient of monitoring.inpatients) {
-      const snap = monitoring.snapshotsByInpatient[patient.inpatientId]
-      if (!snap) continue
-      map[patient.inpatientId] = snap
-      for (const rec of rawState.records) {
-        if (
-          rec.id === patient.inpatientId ||
-          rec.patientCode === patient.patientCode ||
-          (rec.bedCode && rec.bedCode === patient.bedId)
-        ) {
-          map[rec.id] = snap
-        }
-      }
+  const setActiveTab = (next: UnifiedWorkspaceTab) => {
+    closeRecord()
+    if (onTabChange) onTabChange(next)
+    else setLocalTab(next)
+  }
+
+  const roomOptions = useMemo(() => {
+    if (!department) {
+      return Array.from(new Set(care.filters.flatMap((dept) => dept.rooms)))
     }
-    return map
-  }, [monitoring.inpatients, monitoring.snapshotsByInpatient, rawState.records])
-
-  const effectiveState = useMemo(
-    () => ({
-      records: rawState.records,
-      beds: rawState.beds.map((bed) => resolveBedWithVitals(bed, bedSnapshots)),
-    }),
-    [rawState, bedSnapshots],
-  )
-
-  const detailRecord = detailRecordId
-    ? findRecord(effectiveState, detailRecordId)
-    : undefined
-  const dialogRecord = dialog
-    ? findRecord(effectiveState, dialog.recordId)
-    : undefined
-
-  const counts = bedCounts(effectiveState.beds)
-  const roomOptions = ROOMS.filter(
-    (item) => !department || item.department === department,
-  )
+    return (
+      care.filters.find((dept) => dept.departmentCode === department)?.rooms ??
+      []
+    )
+  }, [care.filters, department])
 
   const wardDepartments = useMemo(() => {
     return Array.from(
@@ -228,6 +216,18 @@ export default function UnifiedInpatientWorkspace({
     })
   }, [monitoring.inpatients, search, wardFilter])
 
+  const filteredQueueItems = useMemo(() => {
+    const term = search.trim().toLocaleLowerCase("vi")
+    if (!term) return care.queueItems
+    return care.queueItems.filter(
+      (item) =>
+        item.inpatientId.toLocaleLowerCase("vi").includes(term) ||
+        item.patientFullName.toLocaleLowerCase("vi").includes(term) ||
+        item.patientId.toLocaleLowerCase("vi").includes(term) ||
+        item.admissionDiagnosis.toLocaleLowerCase("vi").includes(term),
+    )
+  }, [care.queueItems, search])
+
   const alertCountByInpatient = useMemo(() => {
     const map = new Map<string, number>()
     for (const alert of monitoring.alerts) {
@@ -236,37 +236,37 @@ export default function UnifiedInpatientWorkspace({
     return map
   }, [monitoring.alerts])
 
-  const waitingRecords = useMemo(() => {
-    const term = search.trim().toLocaleLowerCase("vi")
-    return effectiveState.records.filter((record) => {
-      if (record.status !== "waiting") return false
-      if (department && record.department !== department) return false
-      if (!term) return true
-      return (
-        record.id.toLocaleLowerCase("vi").includes(term) ||
-        record.patientName.toLocaleLowerCase("vi").includes(term) ||
-        record.patientCode.toLocaleLowerCase("vi").includes(term) ||
-        record.diagnosis.toLocaleLowerCase("vi").includes(term)
-      )
-    })
-  }, [effectiveState.records, department, search])
-
   const openDialog = (next: Dialog | null) => {
     setDialogError("")
+    setDialogSubmitting(false)
     setDialog(next)
   }
 
-  const openDetail = useCallback(
-    (record: InpatientRecord, tab: RecordDetailTab = "Diễn biến bệnh") => {
-      setDetailRecordId(record.id)
+  const openBedDetailPanel = useCallback(
+    (card: BedCardResponse, tab: RecordDetailTab = "Diễn biến bệnh") => {
       setDetailTab(tab)
+      if (card.inpatientId) {
+        monitoring.selectInpatient(card.inpatientId)
+      }
+      care.openBedRecord(card)
     },
-    [],
+    [care, monitoring],
+  )
+
+  const openQueueDetailPanel = useCallback(
+    (
+      item: InpatientQueueItemResponse,
+      tab: RecordDetailTab = "Thông tin nhập viện",
+    ) => {
+      setDetailTab(tab)
+      care.openQueueRecord(item)
+    },
+    [care],
   )
 
   const openPatientVitals = useCallback(
     (inpatientId: string) => {
-      setDetailRecordId(null)
+      closeRecord()
       setWardFilter("")
       setSearch("")
       monitoring.selectInpatient(inpatientId)
@@ -274,89 +274,179 @@ export default function UnifiedInpatientWorkspace({
       if (onTabChange) onTabChange("vitals")
       else setLocalTab("vitals")
     },
-    [monitoring, onRevealWorkspace, onTabChange],
+    [closeRecord, monitoring, onRevealWorkspace, onTabChange],
   )
 
-  // Bed board handlers preserved for FE #36
-  const handlePickEmptyBed = (bed: Bed) => {
-    if (!canAllocate(user.role)) {
+  const handlePickEmptyBed = async (bed: BedCardResponse) => {
+    if (!canAllocateBed(user.role)) {
       show("Bạn không có quyền xếp giường (403).", "error")
       return
     }
-    const candidate = effectiveState.records.find(
-      (item) => item.status === "waiting" && item.department === bed.department,
+
+    let targetDepartment = department
+    if (!targetDepartment) {
+      try {
+        const detail = await inpatientCareService.getBedDetail(bed.bedId)
+        targetDepartment = detail.departmentCode
+      } catch (err) {
+        show(
+          getErrorMessage(err, "Không thể xác định khoa của giường đã chọn."),
+          "error",
+        )
+        return
+      }
+    }
+
+    let candidate = care.queueItems.find(
+      (item) => item.departmentCode === targetDepartment,
     )
     if (!candidate) {
+      try {
+        const pageZero = await inpatientCareService.listWaitingQueue({
+          department: targetDepartment,
+          page: 0,
+          size: 1,
+        })
+        candidate = pageZero.items[0]
+      } catch (err) {
+        show(
+          getErrorMessage(err, "Không thể kiểm tra hàng chờ xếp giường của khoa."),
+          "error",
+        )
+        return
+      }
+    }
+    if (!candidate) {
       show(
-        `Không có người bệnh nào đang chờ xếp giường tại ${bed.department}.`,
+        `Không có người bệnh nào đang chờ xếp giường tại khoa ${targetDepartment}.`,
         "error",
       )
       return
     }
-    openDialog({ kind: "allocate", recordId: candidate.id, bedCode: bed.code })
+
+    openDialog({
+      kind: "allocate",
+      queueItem: candidate,
+      initialBedId: bed.bedId,
+    })
   }
 
-  const handleMarkReady = (bed: Bed) => {
-    const result = markBedReady(bed.code, user)
-    if (!isOpError(result)) {
-      show(`Giường ${bed.code} đã sẵn sàng tiếp nhận người bệnh.`)
-    } else {
+  const handleMarkReady = async (bed: BedCardResponse) => {
+    if (!canMarkBedReady(user.role)) {
+      show("Bạn không có quyền thay đổi trạng thái giường (403).", "error")
+      return
+    }
+    if (markingBedId) return
+    setMarkingBedId(bed.bedId)
+    try {
+      await care.markBedReady(bed.bedId)
+      show(`Giường ${bed.bedLabel || bed.bedId} đã sẵn sàng tiếp nhận người bệnh.`)
+    } catch (err) {
       show(
-        canMarkBedReady(user.role)
-          ? result.error
-          : "Bạn không có quyền thay đổi trạng thái giường (403).",
+        getDetailedErrorMessage(err, "Không thể xác nhận giường sẵn sàng."),
+        "error",
+      )
+    } finally {
+      setMarkingBedId(null)
+    }
+  }
+
+  const handleOpenTransferFromCard = async (card: BedCardResponse) => {
+    if (!card.inpatientId) return
+    try {
+      const detail = await inpatientCareService.getBedDetail(card.bedId)
+      openDialog({
+        kind: "transfer",
+        inpatientId: detail.inpatientId ?? card.inpatientId,
+        patientName: detail.patientName ?? card.patientName ?? "Người bệnh",
+        patientCode: detail.patientCode ?? card.patientCode,
+        departmentName: detail.departmentName || detail.departmentCode,
+        currentBedId: detail.bedId,
+        currentBedLabel: detail.bedLabel || detail.bedId,
+      })
+    } catch (err) {
+      show(
+        getErrorMessage(err, "Không thể tải thông tin giường hiện tại."),
         "error",
       )
     }
   }
 
-  const handleAllocate = (bedCode: string) => {
-    if (dialog?.kind !== "allocate" || !dialogRecord) return
-    const result = allocateBed(dialog.recordId, bedCode, user)
-    if (isOpError(result)) {
-      setDialogError(result.error)
-      return
+  const handleAllocate = async (bedId: string) => {
+    if (dialog?.kind !== "allocate" || dialogSubmitting) return
+    setDialogSubmitting(true)
+    setDialogError("")
+    try {
+      await care.allocateBed(dialog.queueItem.inpatientId, bedId)
+      await monitoring.refreshAll()
+      setDialog(null)
+      show(
+        `Đã xếp giường ${bedId} cho ${dialog.queueItem.patientFullName} (${dialog.queueItem.inpatientId}) thành công.`,
+      )
+    } catch (err) {
+      setDialogError(getDetailedErrorMessage(err, "Không thể xếp giường."))
+    } finally {
+      setDialogSubmitting(false)
     }
-    setDialog(null)
-    show(
-      `Đã xếp giường ${bedCode} cho ${dialogRecord.patientName} (${dialogRecord.id}) thành công.`,
-    )
   }
 
-  const handleTransfer = (bedCode: string) => {
-    if (dialog?.kind !== "transfer" || !dialogRecord) return
-    const result = transferBed(dialog.recordId, bedCode, user)
-    if (isOpError(result)) {
-      setDialogError(result.error)
-      return
+  const handleTransfer = async (payload: TransferBedRequest) => {
+    if (dialog?.kind !== "transfer" || dialogSubmitting) return
+    setDialogSubmitting(true)
+    setDialogError("")
+    try {
+      await care.transferBed(dialog.inpatientId, payload)
+      await monitoring.refreshAll()
+      setDialog(null)
+      show(
+        `Đã chuyển ${dialog.patientName} sang giường ${payload.targetBedId} thành công.`,
+      )
+    } catch (err) {
+      setDialogError(getDetailedErrorMessage(err, "Không thể chuyển giường."))
+    } finally {
+      setDialogSubmitting(false)
     }
-    setDialog(null)
-    show(
-      `Đã chuyển ${dialogRecord.patientName} sang giường ${bedCode} thành công.`,
-    )
   }
 
-  const handleDischarge = (input: DischargeInput) => {
-    if (dialog?.kind !== "discharge" || !dialogRecord) return
-    const bedCode = dialogRecord.bedCode
-    const dischargedId = dialogRecord.id
-    const result = dischargePatient(dischargedId, input, user)
-    if (isOpError(result)) {
-      setDialogError(result.error)
+  const handleDischarge = async (payload: DischargeRequest) => {
+    if (dialog?.kind !== "discharge" || !care.bedDetail?.inpatientId || dialogSubmitting) {
       return
     }
-    setDialog(null)
-    show(
-      `Đã hoàn tất xuất viện. Bệnh án ${dischargedId} đã khóa và giường ${bedCode ?? ""} chuyển sang Bảo trì.`,
-    )
+    const targetId = care.bedDetail.inpatientId
+    const targetBed = care.bedDetail.bedLabel || care.bedDetail.bedId
+    setDialogSubmitting(true)
+    setDialogError("")
+    try {
+      await care.dischargeInpatient(targetId, payload)
+      await monitoring.refreshAll()
+      setDialog(null)
+      show(
+        `Đã hoàn tất xuất viện cho bệnh án ${targetId}. Giường ${targetBed} chuyển sang Bảo trì.`,
+      )
+    } catch (err) {
+      setDialogError(getDetailedErrorMessage(err, "Không thể hoàn tất xuất viện."))
+    } finally {
+      setDialogSubmitting(false)
+    }
   }
 
-  const handleAddNote = (text: string) => {
-    if (!detailRecord) return false
-    const result = addProgressNote(detailRecord.id, text, user)
-    if (!isOpError(result)) show("Đã lưu diễn biến bệnh và ký số thành công.")
-    else show(result.error, "error")
-    return result.ok
+  const handleAddNote = async (
+    payload: RecordProgressNoteRequest,
+    idempotencyKey: string,
+  ): Promise<boolean> => {
+    const inpatientId = care.bedDetail?.inpatientId
+    if (!inpatientId) return false
+    try {
+      await care.recordProgressNote(inpatientId, payload, idempotencyKey)
+      show("Đã ghi nhận diễn biến điều trị thành công.")
+      return true
+    } catch (err) {
+      show(
+        getDetailedErrorMessage(err, "Không thể lưu diễn biến điều trị."),
+        "error",
+      )
+      return false
+    }
   }
 
   const handleTabKeyDown = (
@@ -369,15 +459,17 @@ export default function UnifiedInpatientWorkspace({
       event.key === "ArrowRight"
         ? (index + 1) % TAB_ITEMS.length
         : (index - 1 + TAB_ITEMS.length) % TAB_ITEMS.length
-    setActiveTab(TAB_ITEMS[nextIndex].id)
+    const nextTabId = TAB_ITEMS[nextIndex].id
+    setActiveTab(nextTabId)
+    if (typeof document !== "undefined") {
+      document.getElementById(`unified-tab-${nextTabId}`)?.focus()
+    }
   }
 
-  const matchedDetailInpatient = detailRecord
+  const activeDetailInpatientId = care.bedDetail?.inpatientId ?? null
+  const matchedDetailInpatient = activeDetailInpatientId
     ? monitoring.inpatients.find(
-        (item) =>
-          item.inpatientId === detailRecord.id ||
-          item.patientCode === detailRecord.patientCode ||
-          (detailRecord.bedCode && item.bedId === detailRecord.bedCode),
+        (item) => item.inpatientId === activeDetailInpatientId,
       )
     : undefined
 
@@ -399,16 +491,43 @@ export default function UnifiedInpatientWorkspace({
       )
     : []
 
+  const waitingBadgeCount = care.queueMeta?.totalElements ?? care.queueItems.length
+
   return (
     <main className="mx-auto max-w-[1600px] p-4 md:p-6 lg:p-8">
-      {detailRecord ? (
+      {care.selectedTarget ? (
         <InpatientRecordPage
-          key={detailRecord.id}
-          record={detailRecord}
-          bed={findBed(effectiveState, detailRecord.bedCode)}
+          key={
+            care.selectedTarget.kind === "bed"
+              ? `bed-${care.selectedTarget.bedId}`
+              : `queue-${care.selectedTarget.item.inpatientId}`
+          }
+          detail={care.bedDetail}
+          detailLoading={care.bedDetailLoading}
+          detailError={care.bedDetailError}
+          onRetryDetail={() => {
+            if (care.selectedTarget?.kind === "bed") {
+              void care.loadBedDetail(care.selectedTarget.bedId)
+            }
+          }}
+          isWaitingForBed={care.selectedTarget.kind === "queue"}
+          progressNotes={care.progressNotes}
+          notesMeta={care.notesMeta}
+          notesLoading={care.notesLoading}
+          notesError={care.notesError}
+          onNotesPageChange={care.changeNotesPage}
+          onRetryNotes={() => {
+            if (activeDetailInpatientId) {
+              void care.loadProgressNotes(activeDetailInpatientId, care.notesPage)
+            }
+          }}
           role={user.role}
           initialTab={detailTab}
-          vitalSnapshot={bedSnapshots[detailRecord.id]}
+          vitalSnapshot={
+            activeDetailInpatientId
+              ? monitoring.snapshotsByInpatient[activeDetailInpatientId]
+              : undefined
+          }
           vitalRecords={
             matchedDetailInpatient &&
             matchedDetailInpatient.inpatientId === monitoring.selectedInpatientId
@@ -416,13 +535,32 @@ export default function UnifiedInpatientWorkspace({
               : []
           }
           backLabel="← Quay lại Nội trú & giường bệnh"
-          onBack={() => setDetailRecordId(null)}
-          onTransfer={() =>
-            openDialog({ kind: "transfer", recordId: detailRecord.id })
+          onBack={closeRecord}
+          onAllocate={
+            care.selectedTarget.kind === "queue"
+              ? () => {
+                  if (care.selectedTarget?.kind !== "queue") return
+                  openDialog({
+                    kind: "allocate",
+                    queueItem: care.selectedTarget.item,
+                  })
+                }
+              : undefined
           }
-          onDischarge={() =>
-            openDialog({ kind: "discharge", recordId: detailRecord.id })
-          }
+          onTransfer={() => {
+            if (!care.bedDetail?.inpatientId || !care.bedDetail.bedId) return
+            openDialog({
+              kind: "transfer",
+              inpatientId: care.bedDetail.inpatientId,
+              patientName: care.bedDetail.patientName ?? "Người bệnh",
+              patientCode: care.bedDetail.patientCode,
+              departmentName:
+                care.bedDetail.departmentName || care.bedDetail.departmentCode,
+              currentBedId: care.bedDetail.bedId,
+              currentBedLabel: care.bedDetail.bedLabel || care.bedDetail.bedId,
+            })
+          }}
+          onDischarge={() => openDialog({ kind: "discharge" })}
           onAddNote={handleAddNote}
           vitalSection={
             matchedDetailInpatient ? (
@@ -433,7 +571,9 @@ export default function UnifiedInpatientWorkspace({
                       Theo dõi sinh hiệu trực tuyến trên máy chủ
                     </p>
                     <p className="text-xs text-cyan-800">
-                      Bệnh nhân {matchedDetailInpatient.patientFullName} ({matchedDetailInpatient.patientCode}) đang điều trị tại {matchedDetailInpatient.departmentCode}.
+                      Bệnh nhân {matchedDetailInpatient.patientFullName} (
+                      {matchedDetailInpatient.patientCode}) đang điều trị tại{" "}
+                      {matchedDetailInpatient.departmentCode}.
                     </p>
                   </div>
                   <Button
@@ -477,13 +617,13 @@ export default function UnifiedInpatientWorkspace({
           <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-brand-deep">
-                Nội trú · Sinh hiệu · Cảnh báo trực tuyến
+                Nội trú · Giường bệnh · Sinh hiệu trực tuyến
               </p>
               <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-slate-900">
                 Theo dõi nội trú &amp; sinh hiệu
               </h1>
               <p className="mt-1 text-sm text-slate-500">
-                Nhập và hủy phiếu sinh hiệu theo thời gian thực, nhận cảnh báo đỏ/vàng qua luồng SSE
+                Điều phối giường bệnh, ghi nhận diễn biến và theo dõi sinh hiệu theo thời gian thực qua SSE
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -501,13 +641,18 @@ export default function UnifiedInpatientWorkspace({
               </button>
               <Button
                 variant="secondary"
-                disabled={monitoring.resyncing || monitoring.inpatientsLoading}
-                onClick={() => void monitoring.refreshAll()}
+                disabled={monitoring.resyncing || care.bedsLoading}
+                onClick={() => {
+                  void monitoring.refreshAll()
+                  void care.refreshCareData()
+                }}
                 className="inline-flex items-center gap-1.5 !px-3 !py-1.5 text-xs"
               >
                 <RefreshCw
                   aria-hidden="true"
-                  className={`h-3.5 w-3.5 ${monitoring.resyncing ? "animate-spin" : ""}`}
+                  className={`h-3.5 w-3.5 ${
+                    monitoring.resyncing || care.bedsLoading ? "animate-spin" : ""
+                  }`}
                 />
                 Làm mới
               </Button>
@@ -529,8 +674,8 @@ export default function UnifiedInpatientWorkspace({
                     : tab.id === "alerts"
                       ? monitoring.alerts.length
                       : tab.id === "waiting"
-                        ? waitingRecords.length
-                        : counts.total
+                        ? waitingBadgeCount
+                        : care.beds.length
                 return (
                   <button
                     key={tab.id}
@@ -612,37 +757,59 @@ export default function UnifiedInpatientWorkspace({
                   aria-label="Lọc theo khoa"
                   value={department}
                   onChange={(event) => {
-                    const nextDept = event.target.value as Department | ""
+                    const nextDept = event.target.value
                     setDepartment(nextDept)
-                    if (
-                      room &&
-                      nextDept &&
-                      !ROOMS.some(
-                        (item) =>
-                          item.name === room && item.department === nextDept,
-                      )
-                    ) {
+                    setQueuePage(0)
+                    const nextRooms =
+                      care.filters.find((d) => d.departmentCode === nextDept)
+                        ?.rooms ?? []
+                    if (room && nextDept && !nextRooms.includes(room)) {
                       setRoom("")
                     }
                   }}
                   className={SELECT}
                 >
-                  <option value="">Tất cả khoa</option>
-                  {DEPARTMENTS.map((item) => (
-                    <option key={item}>{item}</option>
+                  <option value="">Tất cả khoa phụ trách</option>
+                  {care.filters.map((item) => (
+                    <option key={item.departmentCode} value={item.departmentCode}>
+                      {item.departmentName}
+                    </option>
                   ))}
                 </select>
-                <select
-                  aria-label="Lọc theo phòng"
-                  value={room}
-                  onChange={(event) => setRoom(event.target.value)}
-                  className={SELECT}
-                >
-                  <option value="">Tất cả phòng / khu</option>
-                  {roomOptions.map((item) => (
-                    <option key={item.name}>{item.name}</option>
-                  ))}
-                </select>
+
+                {activeTab === "beds" && (
+                  <>
+                    <select
+                      aria-label="Lọc theo phòng"
+                      value={room}
+                      onChange={(event) => setRoom(event.target.value)}
+                      className={SELECT}
+                    >
+                      <option value="">Tất cả phòng / khu</option>
+                      {roomOptions.map((item) => (
+                        <option key={item} value={item}>
+                          Phòng {item}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Lọc theo trạng thái giường"
+                      value={bedStatusFilter}
+                      onChange={(event) =>
+                        setBedStatusFilter(
+                          event.target.value as BedFilterStatus | "",
+                        )
+                      }
+                      className={SELECT}
+                    >
+                      <option value="">Tất cả trạng thái</option>
+                      <option value="AVAILABLE">Giường trống</option>
+                      <option value="OCCUPIED">Đang sử dụng</option>
+                      <option value="MAINTENANCE">Bảo trì / Khử khuẩn</option>
+                    </select>
+                  </>
+                )}
+
                 <div className="relative flex-1 md:max-w-md">
                   <NamedIcon
                     name="search"
@@ -656,13 +823,15 @@ export default function UnifiedInpatientWorkspace({
                     className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-cyan-600 focus:bg-white focus:ring-3 focus:ring-cyan-100"
                   />
                 </div>
-                {(department || room || search) && (
+                {(department || room || bedStatusFilter || search) && (
                   <Button
                     variant="ghost"
                     onClick={() => {
                       setDepartment("")
                       setRoom("")
+                      setBedStatusFilter("")
                       setSearch("")
+                      setQueuePage(0)
                     }}
                     className="text-xs text-slate-600"
                   >
@@ -809,7 +978,6 @@ export default function UnifiedInpatientWorkspace({
                   )
                 ) : (
                   <>
-                    {/* Patient Context & Latest Vitals Summary */}
                     <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
                       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                         <div>
@@ -840,7 +1008,8 @@ export default function UnifiedInpatientWorkspace({
                                 </strong>
                               </span>
                               <p className="text-xs text-slate-500">
-                                Đo lúc {formatMonitoringDateTime(latestVitals.measuredAt)}
+                                Đo lúc{" "}
+                                {formatMonitoringDateTime(latestVitals.measuredAt)}
                               </p>
                             </div>
                           )}
@@ -977,40 +1146,46 @@ export default function UnifiedInpatientWorkspace({
               aria-labelledby="unified-tab-beds"
             >
               <BedBoardPage
-                state={effectiveState}
+                beds={care.beds}
+                bedsLoading={care.bedsLoading}
+                bedsError={care.bedsError}
+                onRetryBeds={() => void care.loadBeds()}
+                filters={care.filters}
+                queueItems={care.queueItems}
+                queueMeta={care.queueMeta}
+                queueLoading={care.queueLoading}
+                queueError={care.queueError}
+                onRetryQueue={() => void care.loadQueue()}
+                onQueuePageChange={setQueuePage}
                 role={user.role}
                 department={department}
                 onDepartmentChange={setDepartment}
                 room={room}
                 onRoomChange={setRoom}
+                status={bedStatusFilter}
+                onStatusChange={setBedStatusFilter}
                 search={search}
                 onSearchChange={setSearch}
                 hideHeader
                 hideFilters
                 hideWaitingSidebar
-                vitalSnapshots={bedSnapshots}
+                vitalSnapshots={monitoring.snapshotsByInpatient}
+                flashingBedId={care.flashingBedId}
+                markingBedId={markingBedId}
                 onAllocate={(target) =>
-                  openDialog({ kind: "allocate", recordId: target.id })
+                  openDialog({ kind: "allocate", queueItem: target })
                 }
-                onPickEmptyBed={handlePickEmptyBed}
-                onTransfer={(target) =>
-                  openDialog({ kind: "transfer", recordId: target.id })
+                onPickEmptyBed={(bed) => void handlePickEmptyBed(bed)}
+                onTransfer={(card) => void handleOpenTransferFromCard(card)}
+                onViewRecord={(card) =>
+                  openBedDetailPanel(card, "Diễn biến bệnh")
                 }
-                onViewRecord={(target) => openDetail(target, "Diễn biến bệnh")}
-                onRecordVitals={(target) => {
-                  const matched = monitoring.inpatients.find(
-                    (item) =>
-                      item.inpatientId === target.id ||
-                      item.patientCode === target.patientCode ||
-                      (target.bedCode && item.bedId === target.bedCode),
-                  )
-                  if (matched) {
-                    openPatientVitals(matched.inpatientId)
-                  } else {
-                    openDetail(target, "Sinh hiệu")
+                onRecordVitals={(card) => {
+                  if (card.inpatientId) {
+                    openPatientVitals(card.inpatientId)
                   }
                 }}
-                onMarkReady={handleMarkReady}
+                onMarkReady={(bed) => void handleMarkReady(bed)}
               />
             </div>
           )}
@@ -1028,129 +1203,211 @@ export default function UnifiedInpatientWorkspace({
                     Danh sách chờ xếp giường
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    {waitingRecords.length} người bệnh đang chờ tiếp nhận giường nội trú
+                    {waitingBadgeCount} người bệnh đang chờ tiếp nhận giường nội trú
                   </p>
                 </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={care.queueLoading}
+                  onClick={() => void care.loadQueue()}
+                >
+                  Làm mới hàng chờ
+                </Button>
               </div>
-              {waitingRecords.length === 0 ? (
+
+              {care.queueError && (
+                <div
+                  role="alert"
+                  className="m-4 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <span>{care.queueError}</span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => void care.loadQueue()}
+                  >
+                    Thử lại
+                  </Button>
+                </div>
+              )}
+
+              {care.queueLoading && filteredQueueItems.length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-500">
+                  Đang tải hàng chờ xếp giường...
+                </div>
+              ) : filteredQueueItems.length === 0 ? (
                 <div className="py-16 text-center text-sm text-slate-500">
                   Không có người bệnh nào đang chờ xếp giường phù hợp bộ lọc.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-slate-50 text-xs text-slate-500">
-                      <tr>
-                        {[
-                          "Mã hồ sơ",
-                          "Người bệnh",
-                          "Khoa điều trị",
-                          "Bác sĩ phụ trách",
-                          "Chẩn đoán",
-                          "Ngày nhập viện",
-                          "Thao tác",
-                        ].map((heading) => (
-                          <th
-                            key={heading}
-                            className="whitespace-nowrap px-4 py-3 font-semibold"
-                          >
-                            {heading}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {waitingRecords.map((record) => (
-                        <tr key={record.id} className="hover:bg-slate-50/70">
-                          <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs font-bold text-cyan-800">
-                            {record.id}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3.5">
-                            <div className="font-bold text-slate-900">
-                              {record.patientName}
-                            </div>
-                            <div className="font-mono text-xs text-slate-500">
-                              {record.patientCode}
-                            </div>
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3.5 text-slate-700">
-                            {record.department}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3.5 text-slate-700">
-                            {record.doctor}
-                          </td>
-                          <td className="max-w-xs truncate px-4 py-3.5 text-slate-700">
-                            {record.diagnosis}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-slate-600">
-                            {record.admittedAt}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3.5">
-                            <div className="flex items-center gap-2">
-                              <Button
-                                variant="ghost"
-                                onClick={() =>
-                                  openDetail(record, "Thông tin nhập viện")
-                                }
-                                className="!px-2.5 !py-1.5 text-xs"
-                              >
-                                Hồ sơ
-                              </Button>
-                              {canAllocate(user.role) && (
-                                <Button
-                                  variant="secondary"
-                                  onClick={() =>
-                                    openDialog({
-                                      kind: "allocate",
-                                      recordId: record.id,
-                                    })
-                                  }
-                                  className="inline-flex items-center gap-1.5 !px-3 !py-1.5 text-xs"
-                                >
-                                  <NamedIcon name="bed" className="size-3.5" />
-                                  Xếp giường
-                                </Button>
-                              )}
-                            </div>
-                          </td>
+                <>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead className="bg-slate-50 text-xs text-slate-500">
+                        <tr>
+                          {[
+                            "Mã hồ sơ",
+                            "Người bệnh",
+                            "Khoa điều trị",
+                            "Bác sĩ phụ trách",
+                            "Chẩn đoán",
+                            "Chỉ định / Chờ",
+                            "Thao tác",
+                          ].map((heading) => (
+                            <th
+                              key={heading}
+                              className="whitespace-nowrap px-4 py-3 font-semibold"
+                            >
+                              {heading}
+                            </th>
+                          ))}
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {filteredQueueItems.map((record) => (
+                          <tr
+                            key={record.inpatientId}
+                            className="hover:bg-slate-50/70"
+                          >
+                            <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs font-bold text-cyan-800">
+                              {record.inpatientId}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5">
+                              <div className="font-bold text-slate-900">
+                                {record.patientFullName}
+                              </div>
+                              <div className="font-mono text-xs text-slate-500">
+                                {record.patientId}
+                              </div>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-slate-700">
+                              {record.departmentName}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-slate-700">
+                              {record.attendingDoctor?.fullName ?? "—"}
+                            </td>
+                            <td className="max-w-xs truncate px-4 py-3.5 text-slate-700">
+                              {record.icd10Code
+                                ? `${record.icd10Code} · `
+                                : ""}
+                              {record.admissionDiagnosis}
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5 text-xs text-slate-600">
+                              <div>
+                                {formatInpatientDateTime(record.indicatedAt)}
+                              </div>
+                              <div className="font-semibold text-amber-700">
+                                Chờ {formatWaitingDuration(record.waitingMinutes)}
+                              </div>
+                            </td>
+                            <td className="whitespace-nowrap px-4 py-3.5">
+                              <div className="flex items-center gap-2">
+                                <Button
+                                  variant="ghost"
+                                  onClick={() =>
+                                    openQueueDetailPanel(
+                                      record,
+                                      "Thông tin nhập viện",
+                                    )
+                                  }
+                                  className="!px-2.5 !py-1.5 text-xs"
+                                >
+                                  Hồ sơ
+                                </Button>
+                                {canAllocateBed(user.role) && (
+                                  <Button
+                                    variant="secondary"
+                                    onClick={() =>
+                                      openDialog({
+                                        kind: "allocate",
+                                        queueItem: record,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1.5 !px-3 !py-1.5 text-xs"
+                                  >
+                                    <NamedIcon name="bed" className="size-3.5" />
+                                    Xếp giường
+                                  </Button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {care.queueMeta && care.queueMeta.totalPages > 1 && (
+                    <div className="flex items-center justify-between border-t border-slate-200 px-5 py-3 text-xs text-slate-600">
+                      <span>
+                        Trang {care.queueMeta.page + 1} /{" "}
+                        {Math.max(1, care.queueMeta.totalPages)}
+                      </span>
+                      <div className="flex gap-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={
+                            !care.queueMeta.hasPrevious || care.queueLoading
+                          }
+                          onClick={() =>
+                            setQueuePage((p) => Math.max(0, p - 1))
+                          }
+                        >
+                          <ChevronLeft className="h-4 w-4" />
+                          Trước
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={!care.queueMeta.hasNext || care.queueLoading}
+                          onClick={() => setQueuePage((p) => p + 1)}
+                        >
+                          Sau
+                          <ChevronRight className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
             </div>
           )}
         </div>
       )}
 
-      {/* Existing Dialogs preserved for FE #36 */}
-      {dialog?.kind === "allocate" && dialogRecord && (
+      {dialog?.kind === "allocate" && (
         <AllocationDialog
-          record={dialogRecord}
-          freeBeds={emptyBeds(effectiveState, dialogRecord.department)}
-          initialBedCode={dialog.bedCode}
+          queueItem={dialog.queueItem}
+          initialBedId={dialog.initialBedId}
           error={dialogError}
+          submitting={dialogSubmitting}
           onClose={() => openDialog(null)}
-          onConfirm={handleAllocate}
+          onConfirm={(bedId) => void handleAllocate(bedId)}
         />
       )}
-      {dialog?.kind === "transfer" && dialogRecord && (
+      {dialog?.kind === "transfer" && (
         <TransferDialog
-          record={dialogRecord}
-          currentBed={findBed(effectiveState, dialogRecord.bedCode)}
-          freeBeds={emptyBeds(effectiveState)}
+          inpatientId={dialog.inpatientId}
+          patientName={dialog.patientName}
+          patientCode={dialog.patientCode}
+          departmentName={dialog.departmentName}
+          currentBedId={dialog.currentBedId}
+          currentBedLabel={dialog.currentBedLabel}
           error={dialogError}
+          submitting={dialogSubmitting}
           onClose={() => openDialog(null)}
-          onConfirm={handleTransfer}
+          onConfirm={(payload) => void handleTransfer(payload)}
         />
       )}
-      {dialog?.kind === "discharge" && dialogRecord && (
+      {dialog?.kind === "discharge" && care.bedDetail && (
         <DischargeModal
-          record={dialogRecord}
+          detail={care.bedDetail}
           error={dialogError}
+          submitting={dialogSubmitting}
           onClose={() => openDialog(null)}
-          onConfirm={handleDischarge}
+          onConfirm={(payload) => void handleDischarge(payload)}
         />
       )}
 
