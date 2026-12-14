@@ -1,7 +1,7 @@
 import type { BaseResponse } from "@/types/common";
 
 /**
- * Fallback Vietnamese messages aligned with Backend `AuthErrorCode`, `AccountErrorCode`, `SystemErrorCode`, `ParaclinicalErrorCode`, `PatientErrorCode`, `EncounterErrorCode`, `VitalSignErrorCode`, and `AlertErrorCode`.
+ * Fallback Vietnamese messages aligned with Backend `AuthErrorCode`, `AccountErrorCode`, `SystemErrorCode`, `ParaclinicalErrorCode`, `PatientErrorCode`, `EncounterErrorCode`, `VitalSignErrorCode`, `AlertErrorCode`, and `ReportErrorCode`.
  */
 export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   // AuthErrorCode
@@ -147,6 +147,22 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
     "Không thể hủy phiếu sinh hiệu khi bệnh nhân không còn đang điều trị.",
   ALT_001:
     "Không tìm thấy cảnh báo y tế hoặc cảnh báo không thuộc khoa phụ trách.",
+
+  // ReportErrorCode
+  RPT_001: "Ngày bắt đầu không được lớn hơn ngày kết thúc.",
+  RPT_002: "Ngày kết thúc không được lớn hơn ngày hôm nay.",
+  RPT_003:
+    "Khoa không tồn tại hoặc không phải khoa điều trị nội trú. Vui lòng chọn lại khoa hoặc chọn tất cả.",
+  RPT_004: "Tiêu chí lọc nhật ký hoặc thống kê không hợp lệ.",
+  RPT_005: "Mã bệnh nhân không đúng định dạng BN-YY-xxxx.",
+  RPT_006: "Không tìm thấy hồ sơ sức khỏe của bệnh nhân này.",
+  RPT_007: "Bệnh nhân chưa có dữ liệu dấu hiệu sinh tồn để phân tích.",
+  RPT_008:
+    "Bạn chưa từng khám hoặc điều trị bệnh nhân này nên không được xem diễn tiến sinh hiệu.",
+  RPT_010: "Không tìm thấy bản ghi nhật ký này.",
+  RPT_011: "Bạn không có quyền xuất báo cáo này.",
+  RPT_012: "Không có báo cáo với mã này.",
+  RPT_013: "Xuất báo cáo thất bại. Vui lòng thử lại sau.",
 };
 
 const HTTP_STATUS_MESSAGES: Readonly<Record<number, string>> = {

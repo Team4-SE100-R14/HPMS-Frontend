@@ -97,7 +97,7 @@ describe("apiError", () => {
     expect(isAbortError(new Error("Other"))).toBe(false);
   });
 
-  it("retains merged Account, Paraclinical, Patient, and Encounter error code mappings", () => {
+  it("retains merged Account, Paraclinical, Patient, Encounter, and Report error code mappings", () => {
     for (let i = 1; i <= 15; i++) {
       const code = `ACC_${String(i).padStart(3, "0")}`;
       expect(ERROR_CODE_MESSAGES[code]).toBeTruthy();
@@ -108,6 +108,18 @@ describe("apiError", () => {
     expect(ERROR_CODE_MESSAGES.PAT_010).toBeTruthy();
     expect(ERROR_CODE_MESSAGES.ENC_001).toBeTruthy();
     expect(ERROR_CODE_MESSAGES.ENC_006).toContain("bác sĩ");
+    expect(ERROR_CODE_MESSAGES.RPT_001).toBeTruthy();
+    expect(ERROR_CODE_MESSAGES.RPT_002).toBeTruthy();
+    expect(ERROR_CODE_MESSAGES.RPT_004).toBeTruthy();
+    expect(ERROR_CODE_MESSAGES.RPT_010).toBeTruthy();
+
+    const rptErr = parseBaseResponseError(404, {
+      status: 404,
+      success: false,
+      errorCode: "RPT_010",
+      message: " ",
+    });
+    expect(rptErr.message).toBe("Không tìm thấy bản ghi nhật ký này.");
   });
 
   it("maps VitalSignErrorCode (VIT_001..VIT_011) and AlertErrorCode (ALT_001)", () => {
