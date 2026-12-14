@@ -1,0 +1,391 @@
+import Button from "@/components/ui/Button";
+import {
+  AlertCircle,
+  AlertTriangle,
+  Eye,
+  EyeOff,
+  HeartPulse,
+  IdCard,
+  MapPin,
+  Phone,
+  RefreshCw,
+} from "@/components/ui/Icon";
+import {
+  formatPortalDate,
+  formatPortalGender,
+  getAllergySeverityMeta,
+  getUnmaskableProfileAttributes,
+} from "@/services/patientPortalService";
+import type { OwnUnmaskResponse, PatientProfileResponse } from "@/types/patient";
+
+export interface PatientProfileCardProps {
+  profile: PatientProfileResponse | null;
+  fallbackName: string;
+  fallbackId: string;
+  loading: boolean;
+  error: string;
+  onRetry: () => void;
+  revealedValues: OwnUnmaskResponse["values"] | null;
+  unmasking: boolean;
+  unmaskError: string;
+  onRevealPii: () => void;
+  onHidePii: () => void;
+}
+
+export default function PatientProfileCard({
+  profile,
+  fallbackName,
+  fallbackId,
+  loading,
+  error,
+  onRetry,
+  revealedValues,
+  unmasking,
+  unmaskError,
+  onRevealPii,
+  onHidePii,
+}: PatientProfileCardProps) {
+  const displayName = profile?.fullName || fallbackName;
+  const displayCode = profile?.patientCode || fallbackId;
+  const unmaskable = getUnmaskableProfileAttributes(profile);
+  const hasRevealed = Boolean(revealedValues);
+
+  const citizenDisplay = hasRevealed
+    ? revealedValues?.CITIZEN_ID || profile?.citizenIdMasked || "Chưa cập nhật"
+    : profile?.citizenIdMasked || "Chưa cập nhật";
+
+  const phoneDisplay = hasRevealed
+    ? revealedValues?.PHONE_NUMBER ||
+      profile?.phoneNumberMasked ||
+      "Chưa cập nhật"
+    : profile?.phoneNumberMasked || "Chưa cập nhật";
+
+  const emergencyPhoneDisplay = hasRevealed
+    ? revealedValues?.EMERGENCY_CONTACT_PHONE ||
+      profile?.emergencyContact?.phoneMasked ||
+      "Chưa cập nhật"
+    : profile?.emergencyContact?.phoneMasked || "Chưa cập nhật";
+
+  return (
+    <section
+      aria-labelledby="patient-summary-title"
+      className="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-clinical-xs"
+    >
+      <div className="bg-brand-surface/60 px-5 py-5 sm:px-7 sm:py-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p className="label-ui text-brand-deep">HỒ SƠ SỨC KHỎE CÁ NHÂN</p>
+            <h1
+              id="patient-summary-title"
+              className="display-kpi mt-1 text-text-primary"
+            >
+              {displayName}
+            </h1>
+            <p className="mono-data mt-1 text-text-muted">{displayCode}</p>
+          </div>
+          <div className="flex flex-col items-start gap-2.5 lg:items-end">
+            <div className="caption-meta flex flex-wrap gap-2">
+              <span className="rounded-full border border-border-subtle bg-surface px-3 py-1.5 text-text-secondary">
+                Mã bệnh nhân:{" "}
+                <strong className="mono-data text-text-primary">
+                  {displayCode}
+                </strong>
+              </span>
+              <span className="rounded-full border border-border-subtle bg-surface px-3 py-1.5 text-text-secondary">
+                Mã hồ sơ sức khỏe:{" "}
+                <strong className="mono-data text-text-primary">
+                  {profile?.healthRecordId || "Chưa đồng bộ"}
+                </strong>
+              </span>
+              {profile?.registrationDate && (
+                <span className="rounded-full border border-border-subtle bg-surface px-3 py-1.5 text-text-secondary">
+                  Ngày đăng ký:{" "}
+                  <strong className="text-text-primary">
+                    {formatPortalDate(profile.registrationDate)}
+                  </strong>
+                </span>
+              )}
+            </div>
+            {profile && unmaskable.length > 0 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={unmasking}
+                onClick={hasRevealed ? onHidePii : onRevealPii}
+                aria-label={
+                  hasRevealed
+                    ? "Ẩn thông tin định danh"
+                    : "Hiện đầy đủ CCCD và số điện thoại"
+                }
+              >
+                {unmasking ? (
+                  <>
+                    <RefreshCw
+                      aria-hidden="true"
+                      strokeWidth={1.75}
+                      className="h-4 w-4 animate-spin"
+                    />
+                    Đang giải mã...
+                  </>
+                ) : hasRevealed ? (
+                  <>
+                    <EyeOff
+                      aria-hidden="true"
+                      strokeWidth={1.75}
+                      className="h-4 w-4"
+                    />
+                    Ẩn thông tin nhạy cảm
+                  </>
+                ) : (
+                  <>
+                    <Eye
+                      aria-hidden="true"
+                      strokeWidth={1.75}
+                      className="h-4 w-4"
+                    />
+                    Hiện CCCD &amp; số điện thoại
+                  </>
+                )}
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="border-t border-border-subtle p-5 sm:p-6">
+        {loading && !profile && (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2, 3, 4, 5].map((item) => (
+              <div
+                key={item}
+                className="h-16 animate-pulse rounded-xl bg-subsurface"
+              />
+            ))}
+          </div>
+        )}
+
+        {error && (
+          <div
+            role="alert"
+            className="flex flex-col gap-3 rounded-xl border border-critical/25 bg-critical-bg p-4 text-critical sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle
+                aria-hidden="true"
+                strokeWidth={1.75}
+                className="mt-0.5 h-5 w-5 shrink-0"
+              />
+              <div>
+                <p className="label-ui font-bold">
+                  Không thể tải hồ sơ bệnh nhân
+                </p>
+                <p className="body-clinical mt-0.5">{error}</p>
+              </div>
+            </div>
+            <Button variant="secondary" size="sm" onClick={onRetry}>
+              <RefreshCw
+                aria-hidden="true"
+                strokeWidth={1.75}
+                className="h-4 w-4"
+              />
+              Thử lại
+            </Button>
+          </div>
+        )}
+
+        {unmaskError && (
+          <div
+            role="alert"
+            className="mb-4 flex items-start gap-2.5 rounded-xl border border-warning/30 bg-warning-bg p-3.5 text-warning"
+          >
+            <AlertTriangle
+              aria-hidden="true"
+              strokeWidth={1.75}
+              className="mt-0.5 h-5 w-5 shrink-0"
+            />
+            <p className="body-clinical">{unmaskError}</p>
+          </div>
+        )}
+
+        {profile && (
+          <div className="space-y-6">
+            <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="rounded-xl border border-border-subtle bg-subsurface/50 p-3.5">
+                <dt className="caption-meta text-text-muted">
+                  Ngày sinh &amp; Giới tính
+                </dt>
+                <dd className="body-patient mt-1 font-semibold text-text-primary">
+                  {formatPortalDate(profile.dateOfBirth)} ·{" "}
+                  {formatPortalGender(profile.gender)}
+                </dd>
+              </div>
+
+              <div className="rounded-xl border border-border-subtle bg-subsurface/50 p-3.5">
+                <dt className="caption-meta flex items-center gap-1.5 text-text-muted">
+                  <IdCard
+                    aria-hidden="true"
+                    strokeWidth={1.75}
+                    className="h-4 w-4"
+                  />
+                  Số CCCD
+                </dt>
+                <dd className="mono-data body-patient mt-1 font-semibold text-text-primary">
+                  {citizenDisplay}
+                </dd>
+              </div>
+
+              <div className="rounded-xl border border-border-subtle bg-subsurface/50 p-3.5">
+                <dt className="caption-meta flex items-center gap-1.5 text-text-muted">
+                  <Phone
+                    aria-hidden="true"
+                    strokeWidth={1.75}
+                    className="h-4 w-4"
+                  />
+                  Số điện thoại
+                </dt>
+                <dd className="mono-data body-patient mt-1 font-semibold text-text-primary">
+                  {phoneDisplay}
+                </dd>
+              </div>
+
+              <div className="rounded-xl border border-border-subtle bg-subsurface/50 p-3.5">
+                <dt className="caption-meta text-text-muted">Số thẻ BHYT</dt>
+                <dd className="mono-data body-patient mt-1 font-semibold text-text-primary">
+                  {profile.healthInsuranceNumber || "Chưa cập nhật"}
+                </dd>
+              </div>
+
+              <div className="rounded-xl border border-border-subtle bg-subsurface/50 p-3.5">
+                <dt className="caption-meta text-text-muted">
+                  Liên hệ khẩn cấp
+                </dt>
+                <dd className="body-patient mt-1 font-semibold text-text-primary">
+                  {profile.emergencyContact?.name || "Chưa cập nhật"}
+                  {emergencyPhoneDisplay !== "Chưa cập nhật" && (
+                    <span className="mono-data block text-sm font-medium text-text-secondary">
+                      {emergencyPhoneDisplay}
+                    </span>
+                  )}
+                </dd>
+              </div>
+
+              <div className="rounded-xl border border-border-subtle bg-subsurface/50 p-3.5">
+                <dt className="caption-meta flex items-center gap-1.5 text-text-muted">
+                  <MapPin
+                    aria-hidden="true"
+                    strokeWidth={1.75}
+                    className="h-4 w-4"
+                  />
+                  Địa chỉ
+                </dt>
+                <dd className="body-patient mt-1 font-medium text-text-primary">
+                  {profile.address || "Chưa cập nhật"}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className="rounded-xl border border-border-subtle bg-surface p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="heading-card flex items-center gap-2 text-text-primary">
+                    <AlertTriangle
+                      aria-hidden="true"
+                      strokeWidth={1.75}
+                      className="h-4 w-4 text-warning"
+                    />
+                    Tiền sử dị ứng thuốc
+                  </h2>
+                  <span className="caption-meta rounded-full bg-subsurface px-2.5 py-0.5 font-semibold text-text-secondary">
+                    {profile.allergies.length}
+                  </span>
+                </div>
+                {profile.allergies.length === 0 ? (
+                  <p className="body-clinical mt-3 text-text-muted">
+                    Chưa ghi nhận tiền sử dị ứng thuốc.
+                  </p>
+                ) : (
+                  <ul className="mt-3 space-y-2.5">
+                    {profile.allergies.map((allergy, index) => {
+                      const meta = getAllergySeverityMeta(allergy.severity);
+                      return (
+                        <li
+                          key={`${allergy.activeIngredient}-${allergy.recordedDate ?? "undated"}-${index}`}
+                          className="rounded-lg border border-border-subtle bg-subsurface/40 p-3"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-semibold text-text-primary">
+                              {allergy.activeIngredient}
+                            </span>
+                            <span
+                              className={`caption-meta rounded-full border px-2.5 py-0.5 font-semibold ${meta.className}`}
+                            >
+                              {meta.label}
+                            </span>
+                          </div>
+                          {allergy.manifestation && (
+                            <p className="body-clinical mt-1 text-text-secondary">
+                              Biểu hiện: {allergy.manifestation}
+                            </p>
+                          )}
+                          {allergy.recordedDate && (
+                            <p className="caption-meta mt-1 text-text-muted">
+                              Ghi nhận: {formatPortalDate(allergy.recordedDate)}
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+
+              <div className="rounded-xl border border-border-subtle bg-surface p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="heading-card flex items-center gap-2 text-text-primary">
+                    <HeartPulse
+                      aria-hidden="true"
+                      strokeWidth={1.75}
+                      className="h-4 w-4 text-brand-deep"
+                    />
+                    Bệnh lý mạn tính đã chẩn đoán
+                  </h2>
+                  <span className="caption-meta rounded-full bg-subsurface px-2.5 py-0.5 font-semibold text-text-secondary">
+                    {profile.chronicConditions.length}
+                  </span>
+                </div>
+                {profile.chronicConditions.length === 0 ? (
+                  <p className="body-clinical mt-3 text-text-muted">
+                    Chưa ghi nhận bệnh lý mạn tính.
+                  </p>
+                ) : (
+                  <ul className="mt-3 space-y-2.5">
+                    {profile.chronicConditions.map((condition) => (
+                      <li
+                        key={condition.icd10Code}
+                        className="rounded-lg border border-border-subtle bg-subsurface/40 p-3"
+                      >
+                        <div className="flex flex-wrap items-baseline gap-2">
+                          <span className="mono-data rounded bg-brand-surface px-2 py-0.5 text-xs font-bold text-brand-deep">
+                            {condition.icd10Code}
+                          </span>
+                          <span className="font-semibold text-text-primary">
+                            {condition.diseaseName}
+                          </span>
+                        </div>
+                        <p className="caption-meta mt-1.5 text-text-muted">
+                          Chẩn đoán đầu:{" "}
+                          {formatPortalDate(condition.firstDiagnosedDate)} · Gần
+                          nhất: {formatPortalDate(condition.lastDiagnosedDate)}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

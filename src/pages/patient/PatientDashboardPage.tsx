@@ -1,22 +1,57 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import Tooltip from "@/components/ui/Tooltip";
-import {
-  Bed,
-  FileImage,
-  FileText,
-  FlaskConical,
-  HeartPulse,
-  Info,
-  LogOut,
-  ShieldCheck,
-} from "@/components/ui/Icon";
+import EncounterDetailModal from "@/components/patient/EncounterDetailModal";
+import ParaclinicalResultDetailModal from "@/components/patient/ParaclinicalResultDetailModal";
+import PatientProfileCard from "@/components/patient/PatientProfileCard";
 import {
   SessionSecurityMenu,
   type SessionSecurityControls,
 } from "@/components/layout/SessionSecurityMenu";
+import Button from "@/components/ui/Button";
+import {
+  AlertCircle,
+  Bed,
+  ChevronLeft,
+  ChevronRight,
+  FileImage,
+  FileText,
+  FlaskConical,
+  HeartPulse,
+  LogOut,
+  RefreshCw,
+  ShieldCheck,
+} from "@/components/ui/Icon";
+import Tooltip from "@/components/ui/Tooltip";
 import { useAuth } from "@/hooks/useAuth";
 import { PATHS } from "@/router/paths";
+import { getErrorMessage, isAbortError } from "@/services/apiError";
+import {
+  applyPortalTabFetchError,
+  applyPortalTabFetchSuccess,
+  applyPortalTabPageChange,
+  applyPortalTabRefresh,
+  createInitialPortalTabSlice,
+  DEFAULT_PORTAL_PAGE_SIZE,
+  formatParaclinicalServiceType,
+  formatPortalDate,
+  formatPortalStatus,
+  getUnmaskableProfileAttributes,
+  isSafePortalDownloadUrl,
+  patientPortalService,
+  type PortalPageResult,
+  type PortalTabSlice,
+} from "@/services/patientPortalService";
+import type { PaginationMeta } from "@/types/common";
+import type {
+  OwnUnmaskResponse,
+  PatientEncounterDetailResponse,
+  PatientEncounterSummaryResponse,
+  PatientInpatientSummaryResponse,
+  PatientMedicationResponse,
+  PatientParaclinicalResultDetailResponse,
+  PatientParaclinicalResultSummaryResponse,
+  PatientProfileResponse,
+} from "@/types/patient";
 import { getUserInitials } from "@/utils/session";
 
 export interface PatientDashboardPageProps {
@@ -74,28 +109,141 @@ function BrandMark() {
   );
 }
 
-function EmptyTab({
+function PortalSectionShell({
   icon,
   title,
-  description,
+  subtitle,
+  loading,
+  error,
+  onRefresh,
+  meta,
+  onPageChange,
   children,
 }: {
   icon: ReactNode;
   title: string;
-  description: string;
-  children?: ReactNode;
+  subtitle: string;
+  loading: boolean;
+  error: string;
+  onRefresh: () => void;
+  meta: PaginationMeta | null;
+  onPageChange: (nextPage: number) => void;
+  children: ReactNode;
 }) {
+  const currentPage = meta?.page ?? 0;
+  const totalPages = meta?.totalPages ?? 0;
+  const totalElements = meta?.totalElements ?? 0;
+
   return (
-    <section className="rounded-xl border border-border-subtle bg-surface p-6 shadow-clinical-xs sm:p-8">
-      <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-surface text-brand-deep">
-        {icon}
+    <section className="rounded-xl border border-border-subtle bg-surface p-5 shadow-clinical-xs sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border-subtle pb-4">
+        <div className="flex items-start gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-surface text-brand-deep">
+            {icon}
+          </div>
+          <div>
+            <h2 className="heading-page text-text-primary">{title}</h2>
+            <p className="body-clinical mt-0.5 text-text-muted">{subtitle}</p>
+          </div>
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={loading}
+          onClick={onRefresh}
+        >
+          <RefreshCw
+            aria-hidden="true"
+            strokeWidth={1.75}
+            className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+          />
+          {loading ? "Đang tải..." : "Làm mới"}
+        </Button>
       </div>
-      <h2 className="heading-page text-text-primary">{title}</h2>
-      <p className="body-patient mt-2 max-w-2xl text-text-muted">
-        {description}
-      </p>
-      {children}
+
+      {error && (
+        <div
+          role="alert"
+          className="mt-4 flex flex-col gap-3 rounded-xl border border-critical/25 bg-critical-bg p-4 text-critical sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle
+              aria-hidden="true"
+              strokeWidth={1.75}
+              className="mt-0.5 h-5 w-5 shrink-0"
+            />
+            <p className="body-clinical">{error}</p>
+          </div>
+          <Button variant="secondary" size="sm" onClick={onRefresh}>
+            Thử lại
+          </Button>
+        </div>
+      )}
+
+      <div className="mt-4">{children}</div>
+
+      {meta && totalElements > 0 && (
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
+          <p className="caption-meta text-text-muted">
+            Tổng <strong className="text-text-primary">{totalElements}</strong>{" "}
+            bản ghi · Trang{" "}
+            <strong className="text-text-primary">{currentPage + 1}</strong> /{" "}
+            <strong className="text-text-primary">
+              {Math.max(1, totalPages)}
+            </strong>
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!meta.hasPrevious || loading}
+              onClick={() => onPageChange(Math.max(0, currentPage - 1))}
+            >
+              <ChevronLeft
+                aria-hidden="true"
+                strokeWidth={1.75}
+                className="h-4 w-4"
+              />
+              Trước
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={!meta.hasNext || loading}
+              onClick={() => onPageChange(currentPage + 1)}
+            >
+              Sau
+              <ChevronRight
+                aria-hidden="true"
+                strokeWidth={1.75}
+                className="h-4 w-4"
+              />
+            </Button>
+          </div>
+        </div>
+      )}
     </section>
+  );
+}
+
+function ListSkeleton() {
+  return (
+    <div className="space-y-3" aria-busy="true">
+      {[0, 1, 2].map((item) => (
+        <div
+          key={item}
+          className="h-20 animate-pulse rounded-xl bg-subsurface"
+        />
+      ))}
+    </div>
+  );
+}
+
+function EmptyMessage({ message }: { message: string }) {
+  return (
+    <div className="rounded-xl border border-dashed border-border-subtle bg-subsurface/40 px-5 py-8 text-center">
+      <p className="body-patient text-text-muted">{message}</p>
+    </div>
   );
 }
 
@@ -116,7 +264,417 @@ export default function PatientDashboardPage({
   const effectiveUser =
     user ?? (sessionUser?.role === "patient" ? sessionUser : undefined);
 
+  const [profile, setProfile] = useState<PatientProfileResponse | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
+  const [profileError, setProfileError] = useState("");
+  const [profileNonce, setProfileNonce] = useState(0);
+
+  const [revealedValues, setRevealedValues] = useState<
+    OwnUnmaskResponse["values"] | null
+  >(null);
+  const [unmasking, setUnmasking] = useState(false);
+  const [unmaskError, setUnmaskError] = useState("");
+
+  const [outpatientState, setOutpatientState] = useState<
+    PortalTabSlice<PatientEncounterSummaryResponse>
+  >(() => createInitialPortalTabSlice());
+  const [inpatientState, setInpatientState] = useState<
+    PortalTabSlice<PatientInpatientSummaryResponse>
+  >(() => createInitialPortalTabSlice());
+  const [medicationsState, setMedicationsState] = useState<
+    PortalTabSlice<PatientMedicationResponse>
+  >(() => createInitialPortalTabSlice());
+  const [resultsState, setResultsState] = useState<
+    PortalTabSlice<PatientParaclinicalResultSummaryResponse>
+  >(() => createInitialPortalTabSlice());
+
+  const [selectedEncounterId, setSelectedEncounterId] = useState<string | null>(
+    null,
+  );
+  const [encounterDetail, setEncounterDetail] =
+    useState<PatientEncounterDetailResponse | null>(null);
+  const [encounterDetailLoading, setEncounterDetailLoading] = useState(false);
+  const [encounterDetailError, setEncounterDetailError] = useState("");
+  const [encounterDetailNonce, setEncounterDetailNonce] = useState(0);
+
+  const [selectedResultId, setSelectedResultId] = useState<string | null>(null);
+  const [resultDetail, setResultDetail] =
+    useState<PatientParaclinicalResultDetailResponse | null>(null);
+  const [resultDetailLoading, setResultDetailLoading] = useState(false);
+  const [resultDetailError, setResultDetailError] = useState("");
+  const [resultDetailNonce, setResultDetailNonce] = useState(0);
+
+  const [downloadingAttachmentId, setDownloadingAttachmentId] = useState<
+    string | null
+  >(null);
+  const [downloadError, setDownloadError] = useState("");
+
+  const profileSeqRef = useRef(0);
+  const unmaskAbortRef = useRef<AbortController | null>(null);
+  const unmaskSeqRef = useRef(0);
+  const downloadAbortRef = useRef<AbortController | null>(null);
+  const downloadSeqRef = useRef(0);
+  const tabSeqRef = useRef<Record<PortalTab, number>>({
+    outpatient: 0,
+    inpatient: 0,
+    medications: 0,
+    results: 0,
+  });
+
+  useEffect(() => {
+    return () => {
+      unmaskAbortRef.current?.abort();
+      downloadAbortRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const reqId = ++profileSeqRef.current;
+
+    patientPortalService
+      .getProfile({ signal: controller.signal })
+      .then((data) => {
+        if (reqId !== profileSeqRef.current) return;
+        setProfile(data);
+        setProfileError("");
+        setProfileLoading(false);
+      })
+      .catch((error: unknown) => {
+        if (isAbortError(error) || reqId !== profileSeqRef.current) return;
+        setProfileError(
+          getErrorMessage(error, "Không thể tải hồ sơ cá nhân lúc này."),
+        );
+        setProfileLoading(false);
+      });
+
+    return () => {
+      controller.abort();
+    };
+  }, [profileNonce]);
+
+  const loadTabSlice = useCallback(
+    <T,>(
+      tab: PortalTab,
+      page: number,
+      fetcher: (query: {
+        page: number;
+        size: number;
+        signal: AbortSignal;
+      }) => Promise<PortalPageResult<T>>,
+      setSlice: React.Dispatch<React.SetStateAction<PortalTabSlice<T>>>,
+      signal: AbortSignal,
+    ) => {
+      const reqId = ++tabSeqRef.current[tab];
+
+      fetcher({ page, size: DEFAULT_PORTAL_PAGE_SIZE, signal })
+        .then((res) => {
+          if (reqId !== tabSeqRef.current[tab]) return;
+          setSlice((prev) => applyPortalTabFetchSuccess(prev, res));
+        })
+        .catch((error: unknown) => {
+          if (reqId !== tabSeqRef.current[tab]) return;
+          if (isAbortError(error)) {
+            setSlice((prev) =>
+              prev.loading ? { ...prev, loading: false } : prev,
+            );
+            return;
+          }
+          setSlice((prev) =>
+            applyPortalTabFetchError(
+              prev,
+              getErrorMessage(error, "Không thể tải dữ liệu lúc này."),
+            ),
+          );
+        });
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (activeTab !== "outpatient") return;
+    const controller = new AbortController();
+    loadTabSlice(
+      "outpatient",
+      outpatientState.page,
+      (q) => patientPortalService.listEncounters(q),
+      setOutpatientState,
+      controller.signal,
+    );
+    return () => controller.abort();
+  }, [activeTab, outpatientState.page, outpatientState.nonce, loadTabSlice]);
+
+  useEffect(() => {
+    if (activeTab !== "inpatient") return;
+    const controller = new AbortController();
+    loadTabSlice(
+      "inpatient",
+      inpatientState.page,
+      (q) => patientPortalService.listInpatientRecords(q),
+      setInpatientState,
+      controller.signal,
+    );
+    return () => controller.abort();
+  }, [activeTab, inpatientState.page, inpatientState.nonce, loadTabSlice]);
+
+  useEffect(() => {
+    if (activeTab !== "medications") return;
+    const controller = new AbortController();
+    loadTabSlice(
+      "medications",
+      medicationsState.page,
+      (q) => patientPortalService.listCurrentMedications(q),
+      setMedicationsState,
+      controller.signal,
+    );
+    return () => controller.abort();
+  }, [activeTab, medicationsState.page, medicationsState.nonce, loadTabSlice]);
+
+  useEffect(() => {
+    if (activeTab !== "results") return;
+    const controller = new AbortController();
+    loadTabSlice(
+      "results",
+      resultsState.page,
+      (q) => patientPortalService.listParaclinicalResults(q),
+      setResultsState,
+      controller.signal,
+    );
+    return () => controller.abort();
+  }, [activeTab, resultsState.page, resultsState.nonce, loadTabSlice]);
+
+  useEffect(() => {
+    if (!selectedEncounterId) return;
+    const controller = new AbortController();
+
+    patientPortalService
+      .getEncounterDetail(selectedEncounterId, { signal: controller.signal })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setEncounterDetail(data);
+        setEncounterDetailError("");
+        setEncounterDetailLoading(false);
+      })
+      .catch((error: unknown) => {
+        if (isAbortError(error) || controller.signal.aborted) return;
+        setEncounterDetailError(
+          getErrorMessage(error, "Không thể tải chi tiết lượt khám."),
+        );
+        setEncounterDetailLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [selectedEncounterId, encounterDetailNonce]);
+
+  useEffect(() => {
+    if (!selectedResultId) return;
+    const controller = new AbortController();
+
+    patientPortalService
+      .getParaclinicalResultDetail(selectedResultId, {
+        signal: controller.signal,
+      })
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setResultDetail(data);
+        setResultDetailError("");
+        setResultDetailLoading(false);
+      })
+      .catch((error: unknown) => {
+        if (isAbortError(error) || controller.signal.aborted) return;
+        setResultDetailError(
+          getErrorMessage(error, "Không thể tải chi tiết kết quả cận lâm sàng."),
+        );
+        setResultDetailLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [selectedResultId, resultDetailNonce]);
+
+  const abortActiveDownload = () => {
+    downloadSeqRef.current += 1;
+    downloadAbortRef.current?.abort();
+    downloadAbortRef.current = null;
+    setDownloadingAttachmentId(null);
+    setDownloadError("");
+  };
+
+  const abortActiveUnmask = () => {
+    unmaskSeqRef.current += 1;
+    unmaskAbortRef.current?.abort();
+    unmaskAbortRef.current = null;
+    setUnmasking(false);
+  };
+
+  const handleRetryProfile = () => {
+    abortActiveUnmask();
+    setProfileLoading(true);
+    setProfileError("");
+    setProfileNonce((n) => n + 1);
+  };
+
+  const handleOpenEncounter = (encounterId: string) => {
+    abortActiveDownload();
+    setSelectedEncounterId(encounterId);
+    setEncounterDetail(null);
+    setEncounterDetailError("");
+    setEncounterDetailLoading(true);
+  };
+
+  const handleRetryEncounter = () => {
+    setEncounterDetailError("");
+    setEncounterDetailLoading(true);
+    setEncounterDetailNonce((n) => n + 1);
+  };
+
+  const handleCloseEncounter = () => {
+    abortActiveDownload();
+    setSelectedEncounterId(null);
+    setEncounterDetail(null);
+    setEncounterDetailError("");
+    setEncounterDetailLoading(false);
+  };
+
+  const handleOpenResult = (detailId: string) => {
+    abortActiveDownload();
+    setSelectedResultId(detailId);
+    setResultDetail(null);
+    setResultDetailError("");
+    setResultDetailLoading(true);
+  };
+
+  const handleRetryResult = () => {
+    setResultDetailError("");
+    setResultDetailLoading(true);
+    setResultDetailNonce((n) => n + 1);
+  };
+
+  const handleCloseResult = () => {
+    abortActiveDownload();
+    setSelectedResultId(null);
+    setResultDetail(null);
+    setResultDetailError("");
+    setResultDetailLoading(false);
+  };
+
+  const handleRevealPii = async () => {
+    if (unmasking || !profile) return;
+    const attributes = getUnmaskableProfileAttributes(profile);
+    if (attributes.length === 0) return;
+
+    unmaskAbortRef.current?.abort();
+    const controller = new AbortController();
+    unmaskAbortRef.current = controller;
+    const reqId = ++unmaskSeqRef.current;
+
+    setUnmasking(true);
+    setUnmaskError("");
+    try {
+      const response = await patientPortalService.unmaskOwnPii(attributes, {
+        signal: controller.signal,
+      });
+      if (reqId !== unmaskSeqRef.current || controller.signal.aborted) return;
+      setRevealedValues(response.values ?? {});
+    } catch (error) {
+      if (
+        isAbortError(error) ||
+        reqId !== unmaskSeqRef.current ||
+        controller.signal.aborted
+      ) {
+        return;
+      }
+      setUnmaskError(
+        getErrorMessage(
+          error,
+          "Không thể hiển thị thông tin nhạy cảm lúc này.",
+        ),
+      );
+    } finally {
+      if (reqId === unmaskSeqRef.current) {
+        unmaskAbortRef.current = null;
+        setUnmasking(false);
+      }
+    }
+  };
+
+  const handleHidePii = () => {
+    abortActiveUnmask();
+    setRevealedValues(null);
+    setUnmaskError("");
+  };
+
+  const handleDownloadAttachment = async (
+    detailId: string,
+    attachmentId: string,
+    fileName: string,
+  ) => {
+    if (downloadingAttachmentId) return;
+    downloadAbortRef.current?.abort();
+    const controller = new AbortController();
+    downloadAbortRef.current = controller;
+    const reqId = ++downloadSeqRef.current;
+
+    setDownloadingAttachmentId(attachmentId);
+    setDownloadError("");
+    try {
+      const response = await patientPortalService.getAttachmentDownloadUrl(
+        detailId,
+        attachmentId,
+        { signal: controller.signal },
+      );
+      if (reqId !== downloadSeqRef.current || controller.signal.aborted) {
+        return;
+      }
+      if (!isSafePortalDownloadUrl(response.url)) {
+        setDownloadError(
+          `Liên kết tải tệp "${fileName}" không hợp lệ hoặc không an toàn.`,
+        );
+        return;
+      }
+      if (typeof window !== "undefined") {
+        const opened = window.open(
+          response.url.trim(),
+          "_blank",
+          "noopener,noreferrer",
+        );
+        if (!opened) {
+          setDownloadError(
+            `Trình duyệt đã chặn cửa sổ mở tệp "${fileName}". Vui lòng cho phép pop-up và thử lại.`,
+          );
+        }
+      }
+    } catch (error) {
+      if (
+        isAbortError(error) ||
+        reqId !== downloadSeqRef.current ||
+        controller.signal.aborted
+      ) {
+        return;
+      }
+      setDownloadError(
+        getErrorMessage(
+          error,
+          `Không thể tạo liên kết tải tệp "${fileName}".`,
+        ),
+      );
+    } finally {
+      if (reqId === downloadSeqRef.current) {
+        downloadAbortRef.current = null;
+        setDownloadingAttachmentId(null);
+      }
+    }
+  };
+
   const handleTabChange = (tabId: PortalTab) => {
+    if (tabId === "outpatient") {
+      setOutpatientState((prev) => ({ ...prev, loading: true, error: "" }));
+    } else if (tabId === "inpatient") {
+      setInpatientState((prev) => ({ ...prev, loading: true, error: "" }));
+    } else if (tabId === "medications") {
+      setMedicationsState((prev) => ({ ...prev, loading: true, error: "" }));
+    } else {
+      setResultsState((prev) => ({ ...prev, loading: true, error: "" }));
+    }
     setLocalTab(tabId);
     setSearchParams(
       (prev) => {
@@ -149,8 +707,10 @@ export default function PatientDashboardPage({
     },
   };
 
-  const patientName = effectiveUser?.name || "Bệnh nhân";
-  const patientId = effectiveUser?.id || "Chưa xác định";
+  const patientName =
+    profile?.fullName || effectiveUser?.name || "Bệnh nhân";
+  const patientId =
+    profile?.patientCode || effectiveUser?.id || "Chưa xác định";
   const headerInitials = getUserInitials(patientName);
 
   return (
@@ -215,64 +775,19 @@ export default function PatientDashboardPage({
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
-        <section
-          aria-labelledby="patient-summary-title"
-          className="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-clinical-xs"
-        >
-          <div className="bg-brand-surface/60 px-5 py-5 sm:px-7 sm:py-6">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="label-ui text-brand-deep">
-                  HỒ SƠ SỨC KHỎE CÁ NHÂN
-                </p>
-                <h1
-                  id="patient-summary-title"
-                  className="display-kpi mt-1 text-text-primary"
-                >
-                  {patientName}
-                </h1>
-                <p className="mono-data mt-1 text-text-muted">{patientId}</p>
-              </div>
-              <div className="flex flex-col items-start gap-3 lg:items-end">
-                <div className="caption-meta flex flex-wrap gap-2">
-                  <span className="rounded-full border border-border-subtle bg-surface px-3 py-2 text-text-secondary">
-                    Mã định danh tài khoản:{" "}
-                    <strong className="mono-data text-text-primary">
-                      {patientId}
-                    </strong>
-                  </span>
-                  <span className="rounded-full border border-border-subtle bg-surface px-3 py-2 text-text-secondary">
-                    Hồ sơ y tế:{" "}
-                    <strong className="text-text-primary">
-                      Chưa đồng bộ theo tài khoản
-                    </strong>
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className="border-t border-border-subtle p-5 sm:p-6">
-            <div className="flex items-start gap-3 rounded-xl border border-info/20 bg-info-bg p-4 text-info">
-              <Info
-                aria-hidden="true"
-                strokeWidth={1.75}
-                className="mt-0.5 h-5 w-5 shrink-0"
-              />
-              <div>
-                <p className="label-ui font-bold">
-                  CHƯA TẢI DỮ LIỆU HỒ SƠ Y TẾ THEO TÀI KHOẢN
-                </p>
-                <p className="body-clinical mt-1">
-                  Thông tin hành chính, tiền sử dị ứng, bệnh lý mạn tính và lịch
-                  sử khám chữa bệnh cho tài khoản{" "}
-                  <span className="mono-data font-semibold">{patientId}</span>{" "}
-                  chưa được đồng bộ từ hệ thống bệnh án. Dữ liệu mẫu được ẩn để
-                  tránh nhầm lẫn với hồ sơ y khoa của bạn.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
+        <PatientProfileCard
+          profile={profile}
+          fallbackName={patientName}
+          fallbackId={patientId}
+          loading={profileLoading}
+          error={profileError}
+          onRetry={handleRetryProfile}
+          revealedValues={revealedValues}
+          unmasking={unmasking}
+          unmaskError={unmaskError}
+          onRevealPii={handleRevealPii}
+          onHidePii={handleHidePii}
+        />
 
         <nav
           className="mt-6 overflow-x-auto rounded-xl border border-border-subtle bg-surface p-1.5 shadow-sm"
@@ -282,6 +797,7 @@ export default function PatientDashboardPage({
             {TABS.map((tab) => (
               <button
                 key={tab.id}
+                id={`tab-${tab.id}`}
                 type="button"
                 role="tab"
                 aria-selected={activeTab === tab.id}
@@ -300,11 +816,25 @@ export default function PatientDashboardPage({
           </div>
         </nav>
 
-        <div className="mt-5" id={`panel-${activeTab}`} role="tabpanel">
+        <div
+          className="mt-5"
+          id={`panel-${activeTab}`}
+          role="tabpanel"
+          aria-labelledby={`tab-${activeTab}`}
+        >
           {activeTab === "outpatient" && (
-            <EmptyTab
+            <PortalSectionShell
               title="Lịch sử khám ngoại trú"
-              description="Chưa tải được dữ liệu khám ngoại trú theo tài khoản của bạn. Dữ liệu mẫu được ẩn để đảm bảo an toàn thông tin y khoa."
+              subtitle="Các lượt khám ngoại trú đã hoàn tất và ký duyệt trên hệ thống."
+              loading={outpatientState.loading || !outpatientState.loaded}
+              error={outpatientState.error}
+              onRefresh={() => setOutpatientState(applyPortalTabRefresh)}
+              meta={outpatientState.meta}
+              onPageChange={(page) =>
+                setOutpatientState((prev) =>
+                  applyPortalTabPageChange(prev, page),
+                )
+              }
               icon={
                 <FileText
                   aria-hidden="true"
@@ -312,13 +842,68 @@ export default function PatientDashboardPage({
                   className="h-6 w-6"
                 />
               }
-            />
+            >
+              {(outpatientState.loading || !outpatientState.loaded) &&
+              outpatientState.items.length === 0 ? (
+                <ListSkeleton />
+              ) : outpatientState.items.length === 0 ? (
+                <EmptyMessage message="Bạn chưa có lượt khám ngoại trú đã hoàn tất nào được ghi nhận." />
+              ) : (
+                <div className="space-y-3">
+                  {outpatientState.items.map((item) => (
+                    <article
+                      key={item.encounterId}
+                      className="flex flex-col justify-between gap-4 rounded-xl border border-border-subtle bg-subsurface/30 p-4 sm:flex-row sm:items-center"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="mono-data rounded bg-brand-surface px-2 py-0.5 text-xs font-bold text-brand-deep">
+                            {item.encounterId}
+                          </span>
+                          <span className="caption-meta text-text-muted">
+                            Ngày khám: {formatPortalDate(item.examDate)}
+                          </span>
+                          <span className="caption-meta rounded-full bg-normal-bg px-2.5 py-0.5 font-medium text-normal">
+                            {formatPortalStatus(item.status)}
+                          </span>
+                        </div>
+                        <p className="body-patient font-semibold text-text-primary">
+                          {item.diagnosis
+                            ? `${item.diagnosis.icd10Code} — ${item.diagnosis.diseaseName}`
+                            : "Chưa ghi nhận chẩn đoán ICD-10"}
+                        </p>
+                        <p className="caption-meta text-text-secondary">
+                          Bác sĩ: {item.doctorName || "Chưa cập nhật"} · Khoa:{" "}
+                          {item.departmentName || "Chưa cập nhật"}
+                        </p>
+                      </div>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleOpenEncounter(item.encounterId)}
+                      >
+                        Xem chi tiết
+                      </Button>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </PortalSectionShell>
           )}
 
           {activeTab === "inpatient" && (
-            <EmptyTab
+            <PortalSectionShell
               title="Hồ sơ điều trị nội trú"
-              description="Chưa tải được dữ liệu điều trị nội trú theo tài khoản của bạn. Dữ liệu mẫu được ẩn để đảm bảo an toàn thông tin y khoa."
+              subtitle="Các đợt điều trị nội trú đã hoàn tất xuất viện."
+              loading={inpatientState.loading || !inpatientState.loaded}
+              error={inpatientState.error}
+              onRefresh={() => setInpatientState(applyPortalTabRefresh)}
+              meta={inpatientState.meta}
+              onPageChange={(page) =>
+                setInpatientState((prev) =>
+                  applyPortalTabPageChange(prev, page),
+                )
+              }
               icon={
                 <Bed
                   aria-hidden="true"
@@ -326,13 +911,82 @@ export default function PatientDashboardPage({
                   className="h-6 w-6"
                 />
               }
-            />
+            >
+              {(inpatientState.loading || !inpatientState.loaded) &&
+              inpatientState.items.length === 0 ? (
+                <ListSkeleton />
+              ) : inpatientState.items.length === 0 ? (
+                <EmptyMessage message="Bạn chưa có hồ sơ điều trị nội trú đã xuất viện nào." />
+              ) : (
+                <div className="space-y-3">
+                  {inpatientState.items.map((item) => (
+                    <article
+                      key={item.inpatientId}
+                      className="rounded-xl border border-border-subtle bg-subsurface/30 p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="mono-data rounded bg-brand-surface px-2 py-0.5 text-xs font-bold text-brand-deep">
+                            {item.inpatientId}
+                          </span>
+                          <span className="font-semibold text-text-primary">
+                            {item.departmentName || "Khoa nội trú"}
+                          </span>
+                        </div>
+                        <span className="caption-meta rounded-full bg-normal-bg px-2.5 py-0.5 font-medium text-normal">
+                          {formatPortalStatus(item.status)}
+                        </span>
+                      </div>
+                      <p className="caption-meta mt-2 text-text-muted">
+                        Nhập viện: {formatPortalDate(item.admittedAt)} · Xuất
+                        viện: {formatPortalDate(item.dischargedAt)}
+                      </p>
+                      <div className="mt-2.5 space-y-1">
+                        {item.admissionDiagnosis && (
+                          <p className="body-clinical text-text-secondary">
+                            <strong className="text-text-primary">
+                              Chẩn đoán nhập viện:
+                            </strong>{" "}
+                            {item.admissionDiagnosis}
+                          </p>
+                        )}
+                        <p className="body-clinical text-text-secondary">
+                          <strong className="text-text-primary">
+                            Chẩn đoán ra viện:
+                          </strong>{" "}
+                          {item.diagnosis
+                            ? `${item.diagnosis.icd10Code} — ${item.diagnosis.diseaseName}`
+                            : "Chưa cập nhật"}
+                        </p>
+                        {item.dischargeConclusion && (
+                          <p className="body-clinical text-text-secondary">
+                            <strong className="text-text-primary">
+                              Kết luận xuất viện:
+                            </strong>{" "}
+                            {item.dischargeConclusion}
+                          </p>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </PortalSectionShell>
           )}
 
           {activeTab === "medications" && (
-            <EmptyTab
+            <PortalSectionShell
               title="Đơn thuốc đang dùng"
-              description="Chưa tải được danh sách đơn thuốc theo tài khoản của bạn. Dữ liệu mẫu được ẩn để tránh nhầm lẫn liều dùng thực tế."
+              subtitle="Các thuốc còn trong thời gian điều trị tính theo ngày kê đơn và thời lượng dùng."
+              loading={medicationsState.loading || !medicationsState.loaded}
+              error={medicationsState.error}
+              onRefresh={() => setMedicationsState(applyPortalTabRefresh)}
+              meta={medicationsState.meta}
+              onPageChange={(page) =>
+                setMedicationsState((prev) =>
+                  applyPortalTabPageChange(prev, page),
+                )
+              }
               icon={
                 <FlaskConical
                   aria-hidden="true"
@@ -340,13 +994,98 @@ export default function PatientDashboardPage({
                   className="h-6 w-6"
                 />
               }
-            />
+            >
+              {(medicationsState.loading || !medicationsState.loaded) &&
+              medicationsState.items.length === 0 ? (
+                <ListSkeleton />
+              ) : medicationsState.items.length === 0 ? (
+                <EmptyMessage message="Hiện không có thuốc nào đang trong đợt sử dụng." />
+              ) : (
+                <div className="space-y-3">
+                  {medicationsState.items.map((med, idx) => (
+                    <article
+                      key={`${med.prescriptionCode}-${med.medicationName}-${idx}`}
+                      className="rounded-xl border border-border-subtle bg-subsurface/30 p-4"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3 className="heading-card text-text-primary">
+                              {med.medicationName}
+                              {med.strength ? ` (${med.strength})` : ""}
+                            </h3>
+                            <span className="caption-meta rounded-full bg-normal-bg px-2.5 py-0.5 font-medium text-normal">
+                              {formatPortalStatus(med.status)}
+                            </span>
+                          </div>
+                          {med.activeIngredient && (
+                            <p className="caption-meta mt-0.5 text-text-muted">
+                              Hoạt chất: {med.activeIngredient}
+                            </p>
+                          )}
+                        </div>
+                        <span className="caption-meta rounded-full border border-info/20 bg-info-bg px-3 py-1 font-semibold text-info">
+                          {med.daysLeft === 0
+                            ? "Ngày cuối liệu trình"
+                            : `Còn ${med.daysLeft} ngày`}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        <p className="body-clinical text-text-secondary">
+                          <strong className="text-text-primary">Cách dùng:</strong>{" "}
+                          {med.usageFrequency || "Theo chỉ định"}
+                          {med.administrationRoute
+                            ? ` (${med.administrationRoute})`
+                            : ""}
+                        </p>
+                        <p className="body-clinical text-text-secondary">
+                          <strong className="text-text-primary">Số lượng:</strong>{" "}
+                          {med.quantity ?? "—"} {med.unit || ""} ·{" "}
+                          {med.durationDays ?? "—"} ngày
+                        </p>
+                        <p className="body-clinical text-text-secondary">
+                          <strong className="text-text-primary">
+                            Thời gian:
+                          </strong>{" "}
+                          {formatPortalDate(med.startDate)} →{" "}
+                          {formatPortalDate(med.endDate)}
+                        </p>
+                      </div>
+
+                      {med.dosageInstructions && (
+                        <p className="body-clinical mt-2 rounded-lg bg-surface px-3 py-2 text-text-secondary">
+                          Hướng dẫn: {med.dosageInstructions}
+                        </p>
+                      )}
+
+                      <p className="caption-meta mt-2.5 text-text-muted">
+                        Đơn:{" "}
+                        <span className="mono-data font-semibold">
+                          {med.prescriptionCode}
+                        </span>{" "}
+                        · Bác sĩ: {med.doctorName || "Chưa cập nhật"} · Lượt
+                        khám:{" "}
+                        <span className="mono-data">{med.encounterId}</span>
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </PortalSectionShell>
           )}
 
           {activeTab === "results" && (
-            <EmptyTab
+            <PortalSectionShell
               title="Kết quả Cận lâm sàng & Hình ảnh"
-              description="Chưa tải được kết quả xét nghiệm và chẩn đoán hình ảnh theo tài khoản của bạn. Dữ liệu mẫu được ẩn cho đến khi đồng bộ hồ sơ thực tế."
+              subtitle="Chỉ hiển thị các kết quả xét nghiệm và chẩn đoán hình ảnh đã được bác sĩ xác nhận."
+              loading={resultsState.loading || !resultsState.loaded}
+              error={resultsState.error}
+              onRefresh={() => setResultsState(applyPortalTabRefresh)}
+              meta={resultsState.meta}
+              onPageChange={(page) =>
+                setResultsState((prev) => applyPortalTabPageChange(prev, page))
+              }
               icon={
                 <FileImage
                   aria-hidden="true"
@@ -354,7 +1093,49 @@ export default function PatientDashboardPage({
                   className="h-6 w-6"
                 />
               }
-            />
+            >
+              {(resultsState.loading || !resultsState.loaded) &&
+              resultsState.items.length === 0 ? (
+                <ListSkeleton />
+              ) : resultsState.items.length === 0 ? (
+                <EmptyMessage message="Chưa có kết quả cận lâm sàng nào được công bố." />
+              ) : (
+                <div className="space-y-3">
+                  {resultsState.items.map((item) => (
+                    <article
+                      key={item.detailId}
+                      className="flex flex-col justify-between gap-4 rounded-xl border border-border-subtle bg-subsurface/30 p-4 sm:flex-row sm:items-center"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-text-primary">
+                            {item.serviceName}
+                          </span>
+                          <span className="caption-meta rounded-full bg-brand-surface px-2.5 py-0.5 font-medium text-brand-deep">
+                            {formatParaclinicalServiceType(item.serviceType)}
+                          </span>
+                          <span className="caption-meta rounded-full bg-normal-bg px-2.5 py-0.5 font-medium text-normal">
+                            {formatPortalStatus(item.status)}
+                          </span>
+                        </div>
+                        <p className="caption-meta text-text-muted">
+                          Hoàn tất: {formatPortalDate(item.completedAt)} · Phiếu{" "}
+                          <span className="mono-data">{item.orderId}</span> · Tệp
+                          đính kèm: {item.attachmentCount}
+                        </p>
+                      </div>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleOpenResult(item.detailId)}
+                      >
+                        Xem kết quả
+                      </Button>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </PortalSectionShell>
           )}
         </div>
 
@@ -371,6 +1152,34 @@ export default function PatientDashboardPage({
           </p>
         </footer>
       </main>
+
+      {selectedEncounterId && (
+        <EncounterDetailModal
+          encounterId={selectedEncounterId}
+          detail={encounterDetail}
+          loading={encounterDetailLoading}
+          error={encounterDetailError}
+          downloadingAttachmentId={downloadingAttachmentId}
+          downloadError={downloadError}
+          onRetry={handleRetryEncounter}
+          onClose={handleCloseEncounter}
+          onDownloadAttachment={handleDownloadAttachment}
+        />
+      )}
+
+      {selectedResultId && (
+        <ParaclinicalResultDetailModal
+          detailId={selectedResultId}
+          detail={resultDetail}
+          loading={resultDetailLoading}
+          error={resultDetailError}
+          downloadingAttachmentId={downloadingAttachmentId}
+          downloadError={downloadError}
+          onRetry={handleRetryResult}
+          onClose={handleCloseResult}
+          onDownloadAttachment={handleDownloadAttachment}
+        />
+      )}
     </div>
   );
 }
