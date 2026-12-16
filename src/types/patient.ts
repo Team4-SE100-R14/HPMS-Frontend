@@ -196,4 +196,173 @@ export interface UnmaskResponse {
   displaySeconds: number;
 }
 
+// ==============================================================================
+// Patient Portal API Contracts (/api/v1/patient/**)
+// ==============================================================================
+
+export interface PatientPortalDiagnosis {
+  icd10Code: string;
+  diseaseName: string;
+}
+
+export interface PatientPortalAllergy {
+  activeIngredient: string;
+  severity: AllergySeverity | string;
+  manifestation: string | null;
+  recordedDate: ISODateString | null;
+}
+
+export interface PatientPortalChronicCondition {
+  icd10Code: string;
+  diseaseName: string;
+  firstDiagnosedDate: ISODateString | null;
+  lastDiagnosedDate: ISODateString | null;
+}
+
+export interface PatientPortalEmergencyContact {
+  name: string | null;
+  phoneMasked: string | null;
+}
+
+export interface PatientProfileResponse {
+  patientCode: string;
+  healthRecordId: string | null;
+  fullName: string;
+  dateOfBirth: ISODateString | null;
+  gender: Gender | string | null;
+  address: string | null;
+  citizenIdMasked: string | null;
+  phoneNumberMasked: string | null;
+  emergencyContact: PatientPortalEmergencyContact | null;
+  healthInsuranceNumber: string | null;
+  registrationDate: ISODateString | null;
+  allergies: PatientPortalAllergy[];
+  chronicConditions: PatientPortalChronicCondition[];
+}
+
+export interface OwnUnmaskRequest {
+  attributes: PiiAttribute[];
+}
+
+export interface OwnUnmaskResponse {
+  values: Partial<Record<PiiAttribute, string | null>>;
+}
+
+export interface PatientPortalAttachment {
+  attachmentId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+export interface PatientEncounterSummaryResponse {
+  encounterId: string;
+  examDate: ISODateString;
+  status: string;
+  doctorName: string | null;
+  departmentName: string | null;
+  diagnosis: PatientPortalDiagnosis | null;
+}
+
+export interface PatientEncounterDoctor {
+  fullName: string | null;
+  departmentName: string | null;
+}
+
+export interface PatientEncounterMedicine {
+  medicationName: string;
+  activeIngredient: string | null;
+  strength: string | null;
+  quantity: number | null;
+  unit: string | null;
+  usageFrequency: string | null;
+  dosageInstructions: string | null;
+  administrationRoute: string | null;
+  durationDays: number | null;
+}
+
+export interface PatientEncounterPrescription {
+  prescriptionCode: string;
+  prescribedAt: ISODateTimeString | null;
+  medicines: PatientEncounterMedicine[];
+}
+
+export interface PatientEncounterParaclinicalResult {
+  detailId: string;
+  serviceName: string;
+  serviceType: string;
+  completedAt: ISODateTimeString | null;
+  quantitativeResult: string | null;
+  qualitativeConclusion: string | null;
+  attachments: PatientPortalAttachment[];
+}
+
+export interface PatientEncounterDetailResponse {
+  encounterId: string;
+  examDate: ISODateString;
+  completedAt: ISODateTimeString | null;
+  status: string;
+  doctor: PatientEncounterDoctor | null;
+  diagnosis: PatientPortalDiagnosis | null;
+  conclusion: string | null;
+  doctorInstructions: string | null;
+  prescriptions: PatientEncounterPrescription[];
+  paraclinicalResults: PatientEncounterParaclinicalResult[];
+}
+
+export interface PatientInpatientSummaryResponse {
+  inpatientId: string;
+  departmentName: string | null;
+  admittedAt: ISODateString | null;
+  dischargedAt: ISODateString | null;
+  status: string;
+  admissionDiagnosis: string | null;
+  diagnosis: PatientPortalDiagnosis | null;
+  dischargeConclusion: string | null;
+}
+
+export interface PatientMedicationResponse {
+  medicationName: string;
+  activeIngredient: string | null;
+  strength: string | null;
+  usageFrequency: string | null;
+  dosageInstructions: string | null;
+  administrationRoute: string | null;
+  quantity: number | null;
+  unit: string | null;
+  durationDays: number | null;
+  startDate: ISODateString | null;
+  endDate: ISODateString | null;
+  daysLeft: number;
+  status: string;
+  prescriptionCode: string;
+  encounterId: string;
+  doctorName: string | null;
+}
+
+export interface PatientParaclinicalResultSummaryResponse {
+  detailId: string;
+  orderId: string;
+  serviceName: string;
+  serviceType: string;
+  completedAt: ISODateString | null;
+  status: string;
+  encounterId: string;
+  attachmentCount: number;
+}
+
+export interface PatientParaclinicalResultDetailResponse {
+  detailId: string;
+  orderId: string;
+  serviceName: string;
+  serviceType: string;
+  completedAt: ISODateTimeString | null;
+  status: string;
+  encounterId: string;
+  orderedBy: string | null;
+  quantitativeResult: string | null;
+  qualitativeConclusion: string | null;
+  attachments: PatientPortalAttachment[];
+}
+
 

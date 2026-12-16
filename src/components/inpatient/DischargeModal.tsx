@@ -1,40 +1,43 @@
 import { useState } from "react"
-import {
-  treatmentDays,
-  type DischargeInput,
-  type InpatientRecord,
-} from "@/utils/inpatient"
 import Button from "@/components/ui/Button"
 import FieldLabel from "@/components/ui/FieldLabel"
 import NamedIcon from "@/components/ui/NamedIcon"
+import {
+  DISCHARGE_TEXT_MAX_LENGTH,
+  DISCHARGE_TEXT_MIN_LENGTH,
+  formatInpatientDateTime,
+  validateDischargeForm,
+} from "@/services/inpatientCareService"
+import type { BedDetailResponse, DischargeRequest } from "@/types/inpatient"
 import DialogShell, { ErrorBanner } from "./DialogShell"
 
 const CONTROL =
   "w-full rounded-lg border border-slate-300 bg-white text-sm text-slate-800 outline-none focus:border-cyan-600 focus:ring-3 focus:ring-cyan-100"
 
 export default function DischargeModal({
-  record,
+  detail,
   error,
+  submitting = false,
   onClose,
   onConfirm,
 }: {
-  record: InpatientRecord
+  detail: BedDetailResponse
   error?: string
+  submitting?: boolean
   onClose: () => void
-  onConfirm: (input: DischargeInput) => void
+  onConfirm: (input: DischargeRequest) => void
 }) {
-  const [condition, setCondition] = useState("")
+  const [dischargeCondition, setDischargeCondition] = useState("")
   const [conclusion, setConclusion] = useState("")
-  const [instructions, setInstructions] = useState("")
-  const [followUpDate, setFollowUpDate] = useState("")
+  const [followUpInstructions, setFollowUpInstructions] = useState("")
   const [confirmed, setConfirmed] = useState(false)
-  const valid =
-    confirmed &&
-    condition &&
-    conclusion.trim().length > 0 &&
-    instructions.trim().length > 0 &&
-    followUpDate
-  const days = treatmentDays(record)
+
+  const validation = validateDischargeForm({
+    conclusion,
+    dischargeCondition,
+    followUpInstructions,
+  })
+  const valid = confirmed && Boolean(validation.payload) && !submitting
 
   return (
     <DialogShell
@@ -42,24 +45,18 @@ export default function DischargeModal({
       title="Hoàn tất xuất viện"
       eyebrow="Kết thúc điều trị nội trú"
       onClose={onClose}
+      dismissible={!submitting}
       wide
       footer={
         <>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={onClose} disabled={submitting}>
             Hủy
           </Button>
           <Button
             disabled={!valid}
-            onClick={() =>
-              onConfirm({
-                condition,
-                conclusion: conclusion.trim(),
-                instructions: instructions.trim(),
-                followUpDate,
-              })
-            }
+            onClick={() => validation.payload && onConfirm(validation.payload)}
           >
-            Xác nhận xuất viện
+            {submitting ? "Đang xử lý xuất viện..." : "Xác nhận xuất viện"}
           </Button>
         </>
       }
@@ -67,11 +64,14 @@ export default function DischargeModal({
       {error && <ErrorBanner title="Không thể xuất viện">{error}</ErrorBanner>}
       <div className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-5">
         {[
-          ["Bệnh án", record.id],
-          ["Người bệnh", record.patientName],
-          ["Giường bệnh", record.bedCode ?? "—"],
-          ["Ngày nhập viện", record.admittedAt.slice(0, 10)],
-          ["Thời gian điều trị", days ? `${days} ngày` : "—"],
+          ["Bệnh án", detail.inpatientId ?? "—"],
+          ["Người bệnh", detail.patientName ?? "—"],
+          ["Giường bệnh", detail.bedLabel || detail.bedId || "—"],
+          ["Nhập viện", formatInpatientDateTime(detail.admittedAt)],
+          [
+            "Thời gian điều trị",
+            detail.daysInHospital != null ? `${detail.daysInHospital} ngày` : "—",
+          ],
         ].map(([label, value]) => (
           <div key={label}>
             <div className="text-xs font-medium text-slate-500">{label}</div>
@@ -82,26 +82,7 @@ export default function DischargeModal({
         ))}
       </div>
 
-      <div className="mt-5 space-y-5">
-        <div>
-          <FieldLabel htmlFor="discharge-condition" required>
-            Tình trạng ra viện
-          </FieldLabel>
-          <select
-            id="discharge-condition"
-            value={condition}
-            onChange={(event) => setCondition(event.target.value)}
-            className={`${CONTROL} h-11 px-3`}
-          >
-            <option value="">Chọn tình trạng ra viện</option>
-            <option>Khỏi</option>
-            <option>Đỡ / Giảm</option>
-            <option>Không thay đổi</option>
-            <option>Nặng hơn</option>
-            <option>Chuyển viện</option>
-          </select>
-        </div>
-
+      <div className="mt-5 space-y-4">
         <div>
           <FieldLabel htmlFor="discharge-conclusion" required>
             Kết luận điều trị
@@ -109,57 +90,106 @@ export default function DischargeModal({
           <textarea
             id="discharge-conclusion"
             value={conclusion}
+            maxLength={DISCHARGE_TEXT_MAX_LENGTH}
+            disabled={submitting}
             onChange={(event) => setConclusion(event.target.value)}
             rows={3}
-            placeholder="Tóm tắt kết quả điều trị và tình trạng người bệnh khi ra viện..."
+            placeholder="Tóm tắt chẩn đoán cuối, diễn biến chính và kết quả điều trị..."
             className={`${CONTROL} resize-none p-3 leading-6 placeholder:text-slate-400`}
           />
+          <div className="mt-1 flex justify-between text-xs">
+            <span
+              className={
+                conclusion.length > 0 && validation.errors.conclusion
+                  ? "text-red-600"
+                  : "text-slate-500"
+              }
+            >
+              Từ {DISCHARGE_TEXT_MIN_LENGTH} đến {DISCHARGE_TEXT_MAX_LENGTH} ký tự
+            </span>
+            <span className="font-medium text-slate-500">
+              {conclusion.trim().length} / {DISCHARGE_TEXT_MAX_LENGTH}
+            </span>
+          </div>
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-[1fr_220px]">
-          <div>
-            <FieldLabel htmlFor="discharge-instructions" required>
-              Lời dặn / Hướng dẫn tái khám
-            </FieldLabel>
-            <textarea
-              id="discharge-instructions"
-              value={instructions}
-              onChange={(event) => setInstructions(event.target.value)}
-              rows={3}
-              placeholder="Hướng dẫn dùng thuốc, chăm sóc và dấu hiệu cần tái khám sớm..."
-              className={`${CONTROL} resize-none p-3 leading-6 placeholder:text-slate-400`}
-            />
+        <div>
+          <FieldLabel htmlFor="discharge-condition" required>
+            Tình trạng bệnh nhân khi xuất viện
+          </FieldLabel>
+          <textarea
+            id="discharge-condition"
+            value={dischargeCondition}
+            maxLength={DISCHARGE_TEXT_MAX_LENGTH}
+            disabled={submitting}
+            onChange={(event) => setDischargeCondition(event.target.value)}
+            rows={2}
+            placeholder="Mô tả rõ tình trạng lâm sàng và sinh hiệu lúc ra viện (tối thiểu 10 ký tự)..."
+            className={`${CONTROL} resize-none p-3 leading-6 placeholder:text-slate-400`}
+          />
+          <div className="mt-1 flex justify-between text-xs">
+            <span
+              className={
+                dischargeCondition.length > 0 &&
+                validation.errors.dischargeCondition
+                  ? "text-red-600"
+                  : "text-slate-500"
+              }
+            >
+              Từ {DISCHARGE_TEXT_MIN_LENGTH} đến {DISCHARGE_TEXT_MAX_LENGTH} ký tự
+            </span>
+            <span className="font-medium text-slate-500">
+              {dischargeCondition.trim().length} / {DISCHARGE_TEXT_MAX_LENGTH}
+            </span>
           </div>
-          <div>
-            <FieldLabel htmlFor="discharge-followup" required>
-              Ngày tái khám
-            </FieldLabel>
-            <input
-              id="discharge-followup"
-              type="date"
-              value={followUpDate}
-              onChange={(event) => setFollowUpDate(event.target.value)}
-              className={`${CONTROL} h-11 px-3`}
-            />
-            <p className="mt-2 text-xs leading-5 text-slate-500">
-              Ngày sẽ được hiển thị theo định dạng ngày/tháng/năm.
-            </p>
+        </div>
+
+        <div>
+          <FieldLabel htmlFor="discharge-instructions" required>
+            Hướng dẫn theo dõi &amp; tái khám sau xuất viện
+          </FieldLabel>
+          <textarea
+            id="discharge-instructions"
+            value={followUpInstructions}
+            maxLength={DISCHARGE_TEXT_MAX_LENGTH}
+            disabled={submitting}
+            onChange={(event) => setFollowUpInstructions(event.target.value)}
+            rows={3}
+            placeholder="Hướng dẫn dùng thuốc, chế độ chăm sóc, dấu hiệu cảnh báo và lịch hẹn tái khám..."
+            className={`${CONTROL} resize-none p-3 leading-6 placeholder:text-slate-400`}
+          />
+          <div className="mt-1 flex justify-between text-xs">
+            <span
+              className={
+                followUpInstructions.length > 0 &&
+                validation.errors.followUpInstructions
+                  ? "text-red-600"
+                  : "text-slate-500"
+              }
+            >
+              Từ {DISCHARGE_TEXT_MIN_LENGTH} đến {DISCHARGE_TEXT_MAX_LENGTH} ký tự
+            </span>
+            <span className="font-medium text-slate-500">
+              {followUpInstructions.trim().length} / {DISCHARGE_TEXT_MAX_LENGTH}
+            </span>
           </div>
         </div>
       </div>
 
-      <div className="mt-5 flex items-start gap-3 rounded-xl border border-red-300 bg-red-50/50 p-4 text-sm leading-6 text-red-800">
+      <div className="mt-5 flex items-start gap-3 rounded-xl border border-red-300 bg-red-50/60 p-4 text-sm leading-6 text-red-800">
         <NamedIcon name="alert" className="mt-0.5 size-5 shrink-0" />
         <p>
-          Sau khi xác nhận, bệnh án sẽ bị khóa vĩnh viễn ở chế độ chỉ đọc. Giường
-          bệnh sẽ chuyển sang trạng thái Bảo trì.
+          Chỉ <strong>bác sĩ phụ trách</strong> của bệnh án mới được hoàn tất
+          xuất viện. Sau khi xác nhận, bệnh án sẽ bị khóa và giường chuyển sang{" "}
+          <strong>Bảo trì / Chờ khử khuẩn</strong>.
         </p>
       </div>
 
-      <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-4 transition hover:border-cyan-300">
+      <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-4 transition hover:border-cyan-300">
         <input
           type="checkbox"
           checked={confirmed}
+          disabled={submitting}
           onChange={(event) => setConfirmed(event.target.checked)}
           className="mt-0.5 size-4 accent-cyan-700"
         />
@@ -170,4 +200,3 @@ export default function DischargeModal({
     </DialogShell>
   )
 }
-

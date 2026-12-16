@@ -1,11 +1,11 @@
 import type { UserRole } from "@/types/account"
+import type { BedVitalReadingDto } from "@/types/inpatient"
 import type {
   AlertParameterResponse,
   VitalLevelName,
   VitalParameterName,
   VitalSignsResponse,
 } from "@/types/monitoring"
-import type { Bed } from "@/utils/inpatient"
 
 export type MetricKey = "rr" | "spo2" | "pulse" | "sys" | "dia" | "temp"
 export type Level = "normal" | "yellow" | "red" | "missing"
@@ -60,6 +60,24 @@ export const EMPTY_VALUES: VitalValues = {
 
 export const canRecordVitals = (role: UserRole): boolean =>
   role === "nurse" || role === "physician"
+
+export const canAllocateBed = (role: UserRole): boolean =>
+  role === "nurse" || role === "physician"
+
+export const canTransferBed = (role: UserRole): boolean =>
+  role === "nurse" || role === "physician"
+
+export const canMarkBedReady = (role: UserRole): boolean =>
+  role === "nurse" || role === "physician"
+
+export const canRecordProgressNote = (role: UserRole): boolean =>
+  role === "physician"
+
+export const canDischargeInpatient = (role: UserRole): boolean =>
+  role === "physician"
+
+export const canAdmitInpatient = (role: UserRole): boolean =>
+  role === "physician"
 
 export function classify(key: MetricKey, value: number | null): Level {
   if (value === null || Number.isNaN(value)) return "missing"
@@ -215,36 +233,37 @@ export function vitalSignsToSnapshot(vitals: VitalSignsResponse): RecordVitalSna
   }
 }
 
-/**
- * Overlay real vital snapshots onto legacy `Bed` cards (matched by `recordId` when IDs align).
- */
-export function resolveBedWithVitals(
-  bed: Bed,
-  snapshots: Record<string, RecordVitalSnapshot>,
-): Bed {
-  if (bed.status !== "occupied" || !bed.recordId) {
-    return bed
-  }
-  const snapshot = snapshots[bed.recordId]
-  if (!snapshot) return bed
+const VALID_LEVELS = new Set<string>(["NORMAL", "YELLOW", "RED", "MISSING"])
+const VALID_PARAMS = new Set<string>(Object.keys(PARAM_TO_METRIC))
 
-  if (snapshot.status === "red") {
-    return {
-      ...bed,
-      alert: "critical",
-      alertText: snapshot.alertText ?? bed.alertText ?? "Cảnh báo đỏ",
-    }
+/**
+ * Convert `BedCardResponse.readings` / `BedDetailResponse.readings` into a `RecordVitalSnapshot`.
+ */
+export function bedReadingsToSnapshot(
+  measuredAt: string | null | undefined,
+  readings: readonly BedVitalReadingDto[] | undefined,
+): RecordVitalSnapshot | undefined {
+  if (!readings || readings.length === 0) return undefined
+  const converted: AlertParameterResponse[] = []
+  for (const reading of readings) {
+    if (!VALID_PARAMS.has(reading.parameter)) continue
+    const rawText =
+      reading.value === null || reading.value === undefined
+        ? ""
+        : String(reading.value).trim()
+    const raw = rawText === "" ? null : Number(rawText.replace(",", "."))
+    const numeric = raw !== null && Number.isFinite(raw) ? raw : null
+    const level: VitalLevelName = VALID_LEVELS.has(reading.level)
+      ? (reading.level as VitalLevelName)
+      : numeric === null
+        ? "MISSING"
+        : "NORMAL"
+    converted.push({
+      parameter: reading.parameter as VitalParameterName,
+      value: numeric,
+      level,
+    })
   }
-  if (snapshot.status === "yellow") {
-    return {
-      ...bed,
-      alert: "warning",
-      alertText: snapshot.alertText ?? bed.alertText ?? "Cảnh báo vàng",
-    }
-  }
-  return {
-    ...bed,
-    alert: undefined,
-    alertText: undefined,
-  }
+  if (converted.length === 0) return undefined
+  return readingsToSnapshot(measuredAt ?? "", converted)
 }

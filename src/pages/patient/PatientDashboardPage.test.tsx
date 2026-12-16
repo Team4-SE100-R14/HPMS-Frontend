@@ -1,8 +1,27 @@
+import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import EncounterDetailModal from "@/components/patient/EncounterDetailModal";
+import ParaclinicalResultDetailModal from "@/components/patient/ParaclinicalResultDetailModal";
+import PatientProfileCard from "@/components/patient/PatientProfileCard";
 import { AuthContext, type AuthContextValue } from "@/contexts/authContext";
+import type { PatientProfileResponse } from "@/types/patient";
 import PatientDashboardPage from "./PatientDashboardPage";
+
+vi.mock("react-dom", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("react-dom")>();
+  return {
+    ...actual,
+    createPortal: (node: ReactNode) => node,
+  };
+});
+
+vi.mock("@/components/ui/Modal", () => ({
+  Modal: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  ModalShell: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  default: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
 
 const FORBIDDEN_SAMPLE_STRINGS = [
   "HSSK-26-0001",
@@ -57,7 +76,7 @@ describe("PatientDashboardPage", () => {
 
     expect(html).toContain("Trần Thị B");
     expect(html).toContain("PAT-REAL-99");
-    expect(html).toContain("Chưa đồng bộ theo tài khoản");
+    expect(html).toContain("Chưa đồng bộ");
 
     for (const sample of FORBIDDEN_SAMPLE_STRINGS) {
       expect(html).not.toContain(sample);
@@ -79,3 +98,237 @@ describe("PatientDashboardPage", () => {
   );
 });
 
+describe("PatientProfileCard", () => {
+  const realProfile: PatientProfileResponse = {
+    patientCode: "BN-26-0999",
+    healthRecordId: "HSSK-26-0999",
+    fullName: "Phạm Thị Hồng",
+    dateOfBirth: "1991-03-18",
+    gender: "FEMALE",
+    address: "123 Lê Lợi, TP.HCM",
+    citizenIdMasked: "079******999",
+    phoneNumberMasked: "098****111",
+    emergencyContact: {
+      name: "Phạm Văn Hải",
+      phoneMasked: "091****222",
+    },
+    healthInsuranceNumber: "SV4791234567001",
+    registrationDate: "2026-02-01",
+    allergies: [
+      {
+        activeIngredient: "Cefuroxime",
+        severity: "MODERATE",
+        manifestation: "Nổi mề đay",
+        recordedDate: "2026-03-01",
+      },
+    ],
+    chronicConditions: [
+      {
+        icd10Code: "I10",
+        diseaseName: "Tăng huyết áp vô căn",
+        firstDiagnosedDate: "2025-06-15",
+        lastDiagnosedDate: "2026-11-20",
+      },
+    ],
+  };
+
+  it("renders masked profile data, allergies, and chronic conditions when unmasked values are hidden", () => {
+    const html = renderToStaticMarkup(
+      <PatientProfileCard
+        profile={realProfile}
+        fallbackName="Phạm Thị Hồng"
+        fallbackId="BN-26-0999"
+        loading={false}
+        error=""
+        onRetry={vi.fn()}
+        revealedValues={null}
+        unmasking={false}
+        unmaskError=""
+        onRevealPii={vi.fn()}
+        onHidePii={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain("BN-26-0999");
+    expect(html).toContain("HSSK-26-0999");
+    expect(html).toContain("079******999");
+    expect(html).toContain("098****111");
+    expect(html).toContain("091****222");
+    expect(html).toContain("Cefuroxime");
+    expect(html).toContain("I10");
+    expect(html).toContain("Hiện CCCD");
+  });
+
+  it("renders unmasked PII values and toggle-hide button once revealed", () => {
+    const html = renderToStaticMarkup(
+      <PatientProfileCard
+        profile={realProfile}
+        fallbackName="Phạm Thị Hồng"
+        fallbackId="BN-26-0999"
+        loading={false}
+        error=""
+        onRetry={vi.fn()}
+        revealedValues={{
+          CITIZEN_ID: "079191009999",
+          PHONE_NUMBER: "0981111111",
+          EMERGENCY_CONTACT_PHONE: "0912222222",
+        }}
+        unmasking={false}
+        unmaskError=""
+        onRevealPii={vi.fn()}
+        onHidePii={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain("079191009999");
+    expect(html).toContain("0981111111");
+    expect(html).toContain("0912222222");
+    expect(html).toContain("Ẩn thông tin nhạy cảm");
+  });
+
+  it("renders error, retry action, unmask error, and empty clinical arrays cleanly", () => {
+    const html = renderToStaticMarkup(
+      <PatientProfileCard
+        profile={{
+          ...realProfile,
+          allergies: [],
+          chronicConditions: [],
+        }}
+        fallbackName="Phạm Thị Hồng"
+        fallbackId="BN-26-0999"
+        loading={false}
+        error="Tài khoản chưa liên kết hồ sơ"
+        onRetry={vi.fn()}
+        revealedValues={null}
+        unmasking={false}
+        unmaskError="Không thể giải mã số điện thoại"
+        onRevealPii={vi.fn()}
+        onHidePii={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain("Tài khoản chưa liên kết hồ sơ");
+    expect(html).toContain("Thử lại");
+    expect(html).toContain("Không thể giải mã số điện thoại");
+    expect(html).toContain("Chưa ghi nhận tiền sử dị ứng thuốc.");
+    expect(html).toContain("Chưa ghi nhận bệnh lý mạn tính.");
+  });
+});
+
+describe("EncounterDetailModal & ParaclinicalResultDetailModal", () => {
+  it("renders encounter detail with prescriptions, doctor instructions, and paraclinical attachments", () => {
+    const html = renderToStaticMarkup(
+      <EncounterDetailModal
+        encounterId="PK-26-0888"
+        detail={{
+          encounterId: "PK-26-0888",
+          examDate: "2026-12-10",
+          completedAt: "2026-12-10T09:15:00Z",
+          status: "COMPLETED",
+          doctor: {
+            fullName: "BS. Trần Văn Hùng",
+            departmentName: "Nội tổng hợp",
+          },
+          diagnosis: {
+            icd10Code: "J06.9",
+            diseaseName: "Nhiễm trùng hô hấp cấp",
+          },
+          conclusion: "Theo dõi hạ sốt và uống đủ nước.",
+          doctorInstructions: "Tái khám sau 5 ngày nếu còn sốt.",
+          prescriptions: [
+            {
+              prescriptionCode: "DT-26-0888",
+              prescribedAt: "2026-12-10T09:10:00Z",
+              medicines: [
+                {
+                  medicationName: "Paracetamol",
+                  activeIngredient: "Acetaminophen",
+                  strength: "500mg",
+                  quantity: 10,
+                  unit: "Viên",
+                  usageFrequency: "2 lần/ngày",
+                  dosageInstructions: "Uống sau ăn",
+                  administrationRoute: "Uống",
+                  durationDays: 5,
+                },
+              ],
+            },
+          ],
+          paraclinicalResults: [
+            {
+              detailId: "CT-26-001",
+              serviceName: "X-Quang ngực thẳng",
+              serviceType: "IMAGING",
+              completedAt: "2026-12-10T08:45:00Z",
+              quantitativeResult: null,
+              qualitativeConclusion: "Phổi sáng, không tổn thương",
+              attachments: [
+                {
+                  attachmentId: "ATT-1",
+                  fileName: "chest-xray.png",
+                  mimeType: "image/png",
+                  sizeBytes: 204800,
+                },
+              ],
+            },
+          ],
+        }}
+        loading={false}
+        error=""
+        downloadingAttachmentId={null}
+        downloadError=""
+        onRetry={vi.fn()}
+        onClose={vi.fn()}
+        onDownloadAttachment={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain("PK-26-0888");
+    expect(html).toContain("BS. Trần Văn Hùng");
+    expect(html).toContain("J06.9");
+    expect(html).toContain("DT-26-0888");
+    expect(html).toContain("Paracetamol (500mg)");
+    expect(html).toContain("X-Quang ngực thẳng");
+    expect(html).toContain("chest-xray.png");
+  });
+
+  it("renders paraclinical result detail modal and download error banner", () => {
+    const html = renderToStaticMarkup(
+      <ParaclinicalResultDetailModal
+        detailId="CT-26-002"
+        detail={{
+          detailId: "CT-26-002",
+          orderId: "CLS-26-002",
+          serviceName: "Tổng phân tích tế bào máu",
+          serviceType: "LABORATORY",
+          completedAt: "2026-12-11T04:00:00Z",
+          status: "COMPLETED",
+          encounterId: "PK-26-0888",
+          orderedBy: "BS. Trần Văn Hùng",
+          quantitativeResult: "WBC 7.2 G/L, RBC 4.8 T/L",
+          qualitativeConclusion: "Trong giới hạn bình thường",
+          attachments: [
+            {
+              attachmentId: "ATT-2",
+              fileName: "cbc-report.pdf",
+              mimeType: "application/pdf",
+              sizeBytes: 102400,
+            },
+          ],
+        }}
+        loading={false}
+        error=""
+        downloadingAttachmentId={null}
+        downloadError="Liên kết tải tệp không hợp lệ."
+        onRetry={vi.fn()}
+        onClose={vi.fn()}
+        onDownloadAttachment={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain("Tổng phân tích tế bào máu");
+    expect(html).toContain("WBC 7.2 G/L");
+    expect(html).toContain("cbc-report.pdf");
+    expect(html).toContain("Liên kết tải tệp không hợp lệ.");
+  });
+});
