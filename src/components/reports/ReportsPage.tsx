@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useToast } from "@/components/ui/useToast"
 import type { AuthUser } from "@/types/account"
+import type { ExportedReportFile } from "@/types/analytics"
 import BedCapacityReport from "./BedCapacityReport"
 import IcdPatternReport from "./IcdPatternReport"
 import MedicationSafetyReport from "./MedicationSafetyReport"
@@ -14,6 +15,8 @@ const REPORT_ITEMS = [
 ] as const
 
 export type ReportId = (typeof REPORT_ITEMS)[number]["id"]
+
+export type ReportExportSuccess = Pick<ExportedReportFile, "fileName" | "sha256">
 
 export default function ReportsPage({
   user,
@@ -30,10 +33,16 @@ export default function ReportsPage({
   const active = activeReport ?? internalActive
   const setActive = onSelectReport ?? setInternalActive
   const { show, node } = useToast()
-  const onExported = (fileName: string) =>
+
+  const onExported = ({ fileName, sha256 }: ReportExportSuccess) => {
+    const hashNote = sha256 ? ` · SHA-256: ${sha256.slice(0, 12)}...` : ""
     show(
-      `Đã tạo tệp báo cáo ${fileName}. Thao tác xuất đã được ghi vào Nhật ký kiểm toán.`,
+      `Đã tải tệp ${fileName}${hashNote}. Bản ghi xuất báo cáo đã được lưu vào Nhật ký kiểm toán.`,
+      "success",
     )
+  }
+
+  const onExportError = (message: string) => show(message, "error")
 
   return (
     <div>
@@ -68,16 +77,29 @@ export default function ReportsPage({
       )}
 
       {active === "rpt01" && (
-        <PatientVolumeReport user={user} onExported={onExported} />
+        <PatientVolumeReport
+          onExported={onExported}
+          onExportError={onExportError}
+        />
       )}
       {active === "rpt02" && (
-        <BedCapacityReport user={user} onExported={onExported} />
+        <BedCapacityReport
+          onExported={onExported}
+          onExportError={onExportError}
+        />
       )}
       {active === "rpt03" && (
-        <IcdPatternReport user={user} onExported={onExported} />
+        <IcdPatternReport
+          onExported={onExported}
+          onExportError={onExportError}
+        />
       )}
       {active === "rpt06" && (
-        <MedicationSafetyReport user={user} onExported={onExported} />
+        <MedicationSafetyReport
+          user={user}
+          onExported={onExported}
+          onExportError={onExportError}
+        />
       )}
       {node}
     </div>

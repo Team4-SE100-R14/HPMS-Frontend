@@ -223,5 +223,95 @@ describe("httpClient & single-flight refresh", () => {
       isAborted: true,
     });
   });
+
+  it("serializes array query parameters with repeated keys", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          timestamp: "2026-12-14T10:00:00Z",
+          status: 200,
+          success: true,
+          data: { ok: true },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await httpClient.get("/v1/reports/medication-safety", {
+      skipAuth: true,
+      query: {
+        from: "2026-12-01",
+        severity: ["SEVERE", "MODERATE"],
+      },
+    });
+
+    const [url] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(
+      "/api/v1/reports/medication-safety?from=2026-12-01&severity=SEVERE&severity=MODERATE",
+    );
+  });
+
+  it("requestBlob returns blob + headers, refreshes on 401, and parses JSON error responses", async () => {
+    const oldToken = makeAccessJwt("USR-ADM");
+    const newToken = makeAccessJwt("USR-ADM", 1800);
+    setSession(oldToken);
+
+    const refreshSpy = vi.fn().mockImplementation(async () => {
+      setSession(newToken);
+      return newToken;
+    });
+    registerRefreshHandler(refreshSpy);
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ status: 401, success: false, errorCode: "SYS_008" }),
+          { status: 401, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(new Blob(["%PDF-1.7"], { type: "application/pdf" }), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/pdf",
+            "X-Report-SHA256": "abc123",
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            status: 403,
+            success: false,
+            errorCode: "RPT_011",
+            message: "Bạn không có quyền xuất báo cáo này",
+          }),
+          { status: 403, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await httpClient.requestBlob("/v1/reports/UC-REPORT-01A/export", {
+      method: "POST",
+      body: { format: "PDF" },
+    });
+
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
+    expect(result.status).toBe(200);
+    expect(result.headers.get("X-Report-SHA256")).toBe("abc123");
+    expect(await result.blob.text()).toBe("%PDF-1.7");
+
+    await expect(
+      httpClient.requestBlob("/v1/reports/UC-REPORT-01A/export", {
+        method: "POST",
+        body: { format: "PDF" },
+      }),
+    ).rejects.toMatchObject({
+      status: 403,
+      errorCode: "RPT_011",
+    });
+  });
 });
 
