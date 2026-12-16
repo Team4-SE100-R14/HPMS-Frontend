@@ -8,7 +8,7 @@
 import type { ISODateTimeString } from "./common";
 import type { Department, MedicalStaff } from "./auth";
 import type { ClinicalEncounter } from "./consultation";
-import type { InpatientRecord } from "./inpatient";
+import type { BedCardResponse, InpatientRecord } from "./inpatient";
 
 /**
  * Vital signs measurement workflow context.
@@ -301,7 +301,7 @@ export interface VitalsVoidedEvent {
 
 export interface BedUpdatedEvent {
   department: string;
-  card: Record<string, unknown>;
+  card: BedCardResponse;
 }
 
 export interface AlertResyncEvent {

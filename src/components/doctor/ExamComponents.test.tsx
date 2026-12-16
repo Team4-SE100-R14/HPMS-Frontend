@@ -1,6 +1,12 @@
 import type { ReactNode } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import {
+  createIdempotencyKey as createBarrelIdempotencyKey,
+  encounterService,
+} from "@/services"
+import { createIdempotencyKey as createEncounterIdempotencyKey } from "@/services/encounterService"
+import { createIdempotencyKey as createInpatientIdempotencyKey } from "@/services/inpatientCareService"
 import type { AuthUser } from "@/components/layout/TopNav"
 import type { ExaminationHealthRecordResponse } from "@/types/consultation"
 import type { ParaclinicalOrderResponse } from "@/types/paraclinical"
@@ -192,5 +198,39 @@ describe("Doctor EXAM workspace components", () => {
     expect(html).toContain("WBC: 12.4 G/L [Cao]")
     expect(html).toContain("ket-qua-cbc.pdf")
     expect(html).toContain("Xác nhận đã xem kết quả")
+  })
+
+  it("shares a single createIdempotencyKey helper across barrel, encounterService, and inpatientCareService", () => {
+    expect(createBarrelIdempotencyKey).toBe(createEncounterIdempotencyKey)
+    expect(createBarrelIdempotencyKey).toBe(createInpatientIdempotencyKey)
+    expect(encounterService).toBeDefined()
+    expect(createBarrelIdempotencyKey("cls")).toMatch(/^[A-Za-z0-9_-]{16,64}$/)
+  })
+
+  it("supports refreshTrigger on PatientQueue and onRegisterSaveDraft on ClinicalExamPage", () => {
+    const queueHtml = renderToStaticMarkup(
+      <PatientQueue
+        user={DOCTOR_USER}
+        onLogout={() => {}}
+        onOpenExam={() => {}}
+        onOpenPrescription={() => {}}
+        embedded
+        refreshTrigger={2}
+      />,
+    )
+    expect(queueHtml).toContain("Hàng đợi phòng khám")
+
+    const examHtml = renderToStaticMarkup(
+      <ClinicalExamPage
+        user={DOCTOR_USER}
+        onLogout={() => {}}
+        encounterId={null}
+        onBackToQueue={() => {}}
+        onOpenPrescription={() => {}}
+        embedded
+        onRegisterSaveDraft={() => {}}
+      />,
+    )
+    expect(examHtml).toContain("Chưa chọn lượt khám")
   })
 })

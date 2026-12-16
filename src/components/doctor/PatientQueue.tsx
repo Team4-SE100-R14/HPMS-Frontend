@@ -34,12 +34,14 @@ export default function PatientQueue({
   onOpenExam,
   onOpenPrescription,
   embedded = false,
+  refreshTrigger = 0,
 }: {
   user: AuthUser
   onLogout: () => void
   onOpenExam: (encounterId: string, patientId: string) => void
   onOpenPrescription: () => void
   embedded?: boolean
+  refreshTrigger?: number
 }) {
   const [departmentFilter, setDepartmentFilter] = useState<string>("")
   const [priority, setPriority] = useState<"all" | "emergency" | "normal">(
@@ -57,7 +59,8 @@ export default function PatientQueue({
   const [callingId, setCallingId] = useState<string | null>(null)
   const [streamState, setStreamState] = useState<SseConnectionState>("closed")
 
-  const loading = settledNonce !== reloadNonce
+  const effectiveNonce = reloadNonce + refreshTrigger
+  const loading = settledNonce !== effectiveNonce
 
   const loadQueueAndMine = useCallback(async (signal?: AbortSignal) => {
     const [mine, queueResult] = await Promise.all([
@@ -77,7 +80,7 @@ export default function PatientQueue({
         setMyEncounters(mine)
         setWaitingItems(queueItems)
         setLoadError(null)
-        setSettledNonce(reloadNonce)
+        setSettledNonce(effectiveNonce)
       })
       .catch((err) => {
         if (!active || isAbortError(err)) return
@@ -87,14 +90,14 @@ export default function PatientQueue({
             "Không thể tải hàng đợi khám bệnh từ máy chủ.",
           ),
         )
-        setSettledNonce(reloadNonce)
+        setSettledNonce(effectiveNonce)
       })
 
     return () => {
       active = false
       controller.abort()
     }
-  }, [loadQueueAndMine, reloadNonce])
+  }, [effectiveNonce, loadQueueAndMine])
 
   useEffect(() => {
     const subscription = encounterService.subscribeQueueEvents({

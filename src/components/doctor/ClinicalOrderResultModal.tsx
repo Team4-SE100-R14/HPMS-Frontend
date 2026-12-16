@@ -15,6 +15,7 @@ import { Notice } from "@/components/ui/Notice"
 import {
   formatParaclinicalStatusLabel,
   getDetailedErrorMessage,
+  isSafePortalDownloadUrl,
   paraclinicalService,
 } from "@/services"
 import type {
@@ -58,7 +59,11 @@ export default function ClinicalOrderResultModal({
         detailId,
         attachmentId,
       )
-      window.open(download.url, "_blank", "noopener,noreferrer")
+      if (!isSafePortalDownloadUrl(download.url)) {
+        setError("Liên kết tải tệp đính kèm không hợp lệ hoặc không an toàn.")
+        return
+      }
+      window.open(download.url.trim(), "_blank", "noopener,noreferrer")
     } catch (err) {
       setError(
         getDetailedErrorMessage(err, "Không thể lấy đường dẫn tải tệp đính kèm."),

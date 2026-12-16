@@ -1,7 +1,7 @@
 import type { BaseResponse } from "@/types/common";
 
 /**
- * Fallback Vietnamese messages aligned with Backend `AuthErrorCode`, `AccountErrorCode`, `SystemErrorCode`, `ParaclinicalErrorCode`, `PatientErrorCode`, `EncounterErrorCode`, `VitalSignErrorCode`, `AlertErrorCode`, and `ReportErrorCode`.
+ * Fallback Vietnamese messages aligned with Backend `AuthErrorCode`, `AccountErrorCode`, `SystemErrorCode`, `ParaclinicalErrorCode`, `PatientErrorCode`, `EncounterErrorCode`, `InpatientErrorCode`, `VitalSignErrorCode`, `AlertErrorCode`, and `ReportErrorCode`.
  */
 export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   // AuthErrorCode
@@ -152,6 +152,37 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
     "Thiếu hoặc sai định dạng khóa chống gửi trùng (Idempotency-Key).",
   CLI_012:
     "Khóa chống gửi trùng này đã được dùng cho một phụ lục có nội dung khác.",
+
+  // InpatientErrorCode
+  INP_001:
+    "Bệnh nhân đã có bệnh án nội trú đang hoạt động. Không được nhập viện đồng thời nhiều bệnh án.",
+  INP_002:
+    "Khoa điều trị không tồn tại, đã ngừng hoạt động hoặc không nhận bệnh nhân nội trú.",
+  INP_003:
+    "Bác sĩ phụ trách phải là bác sĩ đang hoạt động và thuộc khoa điều trị đã chọn.",
+  INP_004:
+    "Khóa chống gửi trùng này đã được dùng cho một yêu cầu nhập viện khác.",
+  INP_005:
+    "Hồ sơ sức khỏe của bệnh nhân đã bị khóa nên chưa thể lập bệnh án nội trú.",
+  INP_006: "Không tìm thấy bệnh án nội trú.",
+  INP_007:
+    "Bệnh án nội trú không ở trạng thái đang điều trị nên không thể thực hiện thao tác này.",
+  INP_008:
+    "Chỉ bác sĩ phụ trách của bệnh án mới được ghi nhận diễn biến điều trị hoặc hoàn tất xuất viện.",
+  INP_009:
+    "Khóa chống gửi trùng này đã được dùng cho một diễn biến điều trị khác.",
+  INP_010: "Không tìm thấy giường bệnh.",
+  INP_011: "Bạn không có quyền xem giường của khoa này.",
+  INP_012:
+    "Giường vừa được người khác nhận hoặc không còn trống. Vui lòng chọn giường khác.",
+  INP_013:
+    "Bệnh án nội trú không còn ở trạng thái chờ giường hoặc đã được xếp giường.",
+  INP_014: "Giường không thuộc khoa điều trị của bệnh án.",
+  INP_015:
+    "Giường hiện tại không còn gắn với bệnh nhân. Vui lòng tải lại dữ liệu.",
+  INP_016:
+    "Giường không ở trạng thái bảo trì hoặc vẫn còn bệnh nhân nên không thể xác nhận sẵn sàng.",
+  INP_017: "Giường đích phải khác giường hiện tại của bệnh nhân.",
 
   // VitalSignErrorCode & AlertErrorCode
   VIT_001: "Không tìm thấy phiếu sinh hiệu.",

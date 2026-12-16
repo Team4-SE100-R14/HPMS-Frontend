@@ -28,8 +28,7 @@ import type {
   ParaclinicalOrderResponse,
 } from "@/types/paraclinical"
 import { formatAuditTimestamp } from "@/utils/auditLog"
-import { activeRecordFor, canAdmit } from "@/utils/inpatient"
-import useInpatient from "@/hooks/useInpatient"
+import { canAdmitInpatient } from "../inpatient/inpatientVitals"
 import AdmissionModal from "../inpatient/AdmissionModal"
 import ClinicalOrderModal from "./ClinicalOrderModal"
 import ClinicalOrderResultModal from "./ClinicalOrderResultModal"
@@ -40,12 +39,13 @@ import PatientHealthRecordPanel, {
   type RecentSignedEncounterSummary,
 } from "./PatientHealthRecordPanel"
 
+type SignOffDisposition = Exclude<EncounterDisposition, "INPATIENT_ADMISSION">
+
 const DISPOSITION_OPTIONS: ReadonlyArray<{
-  value: EncounterDisposition
+  value: SignOffDisposition
   label: string
 }> = [
   { value: "OUTPATIENT_COMPLETED", label: "Khám xong, cho về kê đơn" },
-  { value: "INPATIENT_ADMISSION", label: "Chỉ định nhập viện" },
   { value: "TRANSFER_OUT", label: "Chuyển viện" },
 ]
 
@@ -123,7 +123,7 @@ export default function ClinicalExamPage({
   onPatientResolved,
   embedded = false,
   onDirtyChange,
-  saveDraftRequest = 0,
+  onRegisterSaveDraft,
 }: {
   user: AuthUser
   onLogout: () => void
@@ -133,7 +133,7 @@ export default function ClinicalExamPage({
   onPatientResolved?: (patientId: string) => void
   embedded?: boolean
   onDirtyChange?: (dirty: boolean) => void
-  saveDraftRequest?: number
+  onRegisterSaveDraft?: (handler: (() => Promise<boolean>) | null) => void
 }) {
   const [reloadNonce, setReloadNonce] = useState(0)
   const loadKey = encounterId ? `${encounterId}|${reloadNonce}` : ""
@@ -174,12 +174,18 @@ export default function ClinicalExamPage({
   const [finalDiagnosis, setFinalDiagnosis] =
     useState<ExaminationDiagnosis | null>(null)
   const [treatmentConclusion, setTreatmentConclusion] = useState("")
-  const [disposition, setDisposition] = useState<EncounterDisposition>(
+  const [disposition, setDisposition] = useState<SignOffDisposition>(
     "OUTPATIENT_COMPLETED",
   )
 
   const [notice, setNotice] = useState("")
   const [actionError, setActionError] = useState("")
+  const [refreshErrorState, setRefreshErrorState] = useState<{
+    key: string
+    message: string
+  } | null>(null)
+  const refreshError =
+    refreshErrorState?.key === loadKey ? refreshErrorState.message : ""
   const [savingDraft, setSavingDraft] = useState(false)
   const [signingOff, setSigningOff] = useState(false)
   const [signedSnapshot, setSignedSnapshot] = useState<{
@@ -209,13 +215,20 @@ export default function ClinicalExamPage({
   const [lookupError, setLookupError] = useState<string | null>(null)
 
   const [admissionOpen, setAdmissionOpen] = useState(false)
-  const inpatient = useInpatient()
-  const resolvedPatientId = examination?.patient?.patientId ?? ""
-  const activeAdmission = resolvedPatientId
-    ? activeRecordFor(inpatient, resolvedPatientId)
-    : undefined
+  const [admittedRecord, setAdmittedRecord] = useState<{
+    encounterId: string
+    inpatientId: string
+  } | null>(null)
+  const admittedRecordId =
+    admittedRecord?.encounterId === encounterId ? admittedRecord.inpatientId : null
 
-  const lastSaveRequest = useRef(saveDraftRequest)
+  const mountedEncounterRef = useRef<string | null>(encounterId)
+  useEffect(() => {
+    mountedEncounterRef.current = encounterId
+    return () => {
+      mountedEncounterRef.current = null
+    }
+  }, [encounterId])
 
   useEffect(() => {
     if (!encounterId) return
@@ -295,28 +308,55 @@ export default function ClinicalExamPage({
 
   useEffect(() => {
     if (!encounterId) return
+    let active = true
+    let refreshController: AbortController | null = null
+
     const subscription = paraclinicalService.subscribeOrderCompletedEvents({
       onOrderCompleted: (notification) => {
-        if (notification.encounterId !== encounterId) return
+        if (!active || notification.encounterId !== encounterId) return
+        refreshController?.abort()
+        const controller = new AbortController()
+        refreshController = controller
         Promise.all([
-          paraclinicalService.listOrders(encounterId),
-          encounterService.getExamination(encounterId),
+          paraclinicalService.listOrders(encounterId, {
+            signal: controller.signal,
+          }),
+          encounterService.getExamination(encounterId, {
+            signal: controller.signal,
+          }),
         ])
           .then(([nextOrders, nextExam]) => {
+            if (!active || controller.signal.aborted) return
             setExamState((prev) => ({
               ...prev,
               orders: nextOrders,
               examination: nextExam,
             }))
+            setRefreshErrorState(null)
             setNotice(
               `Đã nhận đủ kết quả phiếu ${notification.orderId}. Mở xem và xác nhận kết quả trước khi ký duyệt.`,
             )
           })
-          .catch(() => {})
+          .catch((err) => {
+            if (!active || controller.signal.aborted || isAbortError(err)) {
+              return
+            }
+            setRefreshErrorState({
+              key: loadKey,
+              message: getDetailedErrorMessage(
+                err,
+                "Đã có kết quả CLS mới nhưng không thể đồng bộ lại phiếu khám. Vui lòng tải lại.",
+              ),
+            })
+          })
       },
     })
-    return () => subscription.close()
-  }, [encounterId])
+    return () => {
+      active = false
+      refreshController?.abort()
+      subscription.close()
+    }
+  }, [encounterId, loadKey])
 
   const editable = Boolean(examination?.editable) && !signedSnapshot
   const locked =
@@ -351,7 +391,8 @@ export default function ClinicalExamPage({
   }, [draftDirty, onDirtyChange])
 
   const saveDraft = useCallback(async () => {
-    if (!encounterId || !editable || savingDraft) return true
+    if (!encounterId || !editable) return true
+    if (savingDraft) return false
     const cleanComplaint = chiefComplaint.trim()
     if (cleanComplaint.length < 3 || cleanComplaint.length > 255) {
       setActionError("Lý do khám phải từ 3 đến 255 ký tự.")
@@ -403,10 +444,9 @@ export default function ClinicalExamPage({
   ])
 
   useEffect(() => {
-    if (saveDraftRequest === lastSaveRequest.current) return
-    lastSaveRequest.current = saveDraftRequest
-    void saveDraft()
-  }, [saveDraft, saveDraftRequest])
+    onRegisterSaveDraft?.(saveDraft)
+    return () => onRegisterSaveDraft?.(null)
+  }, [onRegisterSaveDraft, saveDraft])
 
   const awaitingResults = orders.some((order) => order.status !== "COMPLETED")
   const unacknowledgedCompleted = orders.some(
@@ -657,6 +697,25 @@ export default function ClinicalExamPage({
             {actionError && (
               <div className="mb-5">
                 <Notice tone="error">{actionError}</Notice>
+              </div>
+            )}
+            {refreshError && (
+              <div className="mb-5">
+                <Notice tone="error">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span>{refreshError}</span>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setRefreshErrorState(null)
+                        setReloadNonce((n) => n + 1)
+                      }}
+                    >
+                      Tải lại phiếu khám
+                    </Button>
+                  </div>
+                </Notice>
               </div>
             )}
             {examination.status === "AWAITING_LAB" && (
@@ -935,7 +994,7 @@ export default function ClinicalExamPage({
                     value={disposition}
                     disabled={!editable}
                     onChange={(event) =>
-                      setDisposition(event.target.value as EncounterDisposition)
+                      setDisposition(event.target.value as SignOffDisposition)
                     }
                     className="w-full rounded-lg border border-border-subtle bg-canvas px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/20 disabled:cursor-not-allowed disabled:bg-subsurface"
                   >
@@ -945,6 +1004,10 @@ export default function ClinicalExamPage({
                       </option>
                     ))}
                   </select>
+                  <div className="mt-2 text-xs text-text-muted">
+                    Nếu người bệnh cần điều trị nội trú, vui lòng dùng nút{" "}
+                    <strong>Chỉ định nhập viện</strong> ở thanh thao tác bên dưới.
+                  </div>
                 </Field>
 
                 <Field label="Kết luận điều trị">
@@ -1036,18 +1099,19 @@ export default function ClinicalExamPage({
               <Button variant="ghost" onClick={onBackToQueue}>
                 Hủy
               </Button>
-              {canAdmit(user.role) && patientSummary && (
+              {canAdmitInpatient(user.role) && patientSummary && (
                 <Button
                   variant="secondary"
+                  disabled={!editable || Boolean(admittedRecordId)}
                   onClick={() => setAdmissionOpen(true)}
                   title={
-                    activeAdmission
-                      ? `Đang có bệnh án nội trú ${activeAdmission.id}`
+                    admittedRecordId
+                      ? `Đang có bệnh án nội trú ${admittedRecordId}`
                       : undefined
                   }
                 >
-                  {activeAdmission
-                    ? `Nội trú: ${activeAdmission.id}`
+                  {admittedRecordId
+                    ? `Nội trú: ${admittedRecordId}`
                     : "Chỉ định nhập viện"}
                 </Button>
               )}
@@ -1125,25 +1189,42 @@ export default function ClinicalExamPage({
           patientId={patientSummary.patientId}
           onClose={() => setViewingResultOrderId(null)}
           onAcknowledged={(updatedOrder) => {
+            const targetEncounterId = examination.encounterId
             setExamState((prev) => ({
               ...prev,
               orders: prev.orders.map((o) =>
                 o.orderId === updatedOrder.orderId ? updatedOrder : o,
               ),
             }))
+            setViewingResultOrderId(null)
+            setRefreshErrorState(null)
+            setNotice(
+              `Đã xác nhận xem đầy đủ kết quả phiếu ${updatedOrder.orderId}.`,
+            )
             void encounterService
-              .getExamination(examination.encounterId)
+              .getExamination(targetEncounterId)
               .then((refreshedExam) => {
+                if (mountedEncounterRef.current !== targetEncounterId) return
                 setExamState((prev) => ({
                   ...prev,
                   examination: refreshedExam,
                 }))
               })
-              .catch(() => {})
-            setViewingResultOrderId(null)
-            setNotice(
-              `Đã xác nhận xem đầy đủ kết quả phiếu ${updatedOrder.orderId}.`,
-            )
+              .catch((err) => {
+                if (
+                  mountedEncounterRef.current !== targetEncounterId ||
+                  isAbortError(err)
+                ) {
+                  return
+                }
+                setRefreshErrorState({
+                  key: loadKey,
+                  message: getDetailedErrorMessage(
+                    err,
+                    "Đã xác nhận xem kết quả CLS nhưng không thể tải lại trạng thái phiếu khám. Vui lòng tải lại.",
+                  ),
+                })
+              })
           }}
         />
       )}
@@ -1181,8 +1262,22 @@ export default function ClinicalExamPage({
           onClose={() => setAdmissionOpen(false)}
           onSuccess={(record) => {
             setAdmissionOpen(false)
+            setAdmittedRecord({
+              encounterId: examination.encounterId,
+              inpatientId: record.inpatientId,
+            })
+            setExamState((prev) => ({
+              ...prev,
+              examination: prev.examination
+                ? {
+                    ...prev.examination,
+                    status: record.sourceEncounter?.status ?? "COMPLETED",
+                    editable: false,
+                  }
+                : null,
+            }))
             setNotice(
-              `Đã tạo bệnh án nội trú ${record.id}. ${patientSummary.fullName} đã vào hàng chờ xếp giường (${record.department}).`,
+              `Đã tạo bệnh án nội trú ${record.inpatientId}. ${patientSummary.fullName} đã vào hàng chờ xếp giường (${record.treatmentDepartmentCode}).`,
             )
           }}
         />

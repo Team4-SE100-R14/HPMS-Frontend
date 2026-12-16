@@ -14,6 +14,7 @@ import type { SseConnectionState, SseSubscription } from "@/services/sseClient";
 import type { PaginationMeta } from "@/types/common";
 import type {
   AdmittedPatientResponse,
+  BedUpdatedEvent,
   InpatientVitalsContextResponse,
   MedicalAlertResponse,
   MonitoringStreamEvent,
@@ -26,6 +27,8 @@ export interface UseWardMonitoringOptions {
   enabled: boolean;
   soundEnabled: boolean;
   onToast?: (message: string, variant?: "success" | "info" | "error") => void;
+  onBedUpdated?: (event: BedUpdatedEvent) => void;
+  onResync?: () => void;
 }
 
 export interface SuppressedAlertNotice {
@@ -102,6 +105,8 @@ export function useWardMonitoring({
   enabled,
   soundEnabled,
   onToast,
+  onBedUpdated,
+  onResync,
 }: UseWardMonitoringOptions) {
   const [inpatients, setInpatients] = useState<AdmittedPatientResponse[]>([]);
   const [inpatientsLoading, setInpatientsLoading] = useState(enabled);
@@ -152,6 +157,8 @@ export function useWardMonitoring({
   const historyPageRef = useRef(historyPage);
   const soundEnabledRef = useRef(soundEnabled);
   const onToastRef = useRef(onToast);
+  const onBedUpdatedRef = useRef(onBedUpdated);
+  const onResyncRef = useRef(onResync);
   const prevSseStateRef = useRef<SseConnectionState>(sseState);
   const subscriptionRef = useRef<SseSubscription | null>(null);
   const bellTimerRef = useRef<number | null>(null);
@@ -185,6 +192,14 @@ export function useWardMonitoring({
   useEffect(() => {
     onToastRef.current = onToast;
   }, [onToast]);
+
+  useEffect(() => {
+    onBedUpdatedRef.current = onBedUpdated;
+  }, [onBedUpdated]);
+
+  useEffect(() => {
+    onResyncRef.current = onResync;
+  }, [onResync]);
 
   const pulseBell = useCallback(() => {
     if (bellTimerRef.current !== null) {
@@ -575,12 +590,14 @@ export function useWardMonitoring({
         }
 
         case "BED_UPDATED": {
+          onBedUpdatedRef.current?.(event.payload);
           void loadInpatients(undefined, true);
           break;
         }
 
         case "RESYNC": {
           setResyncing(true);
+          onResyncRef.current?.();
           const activeId = selectedInpatientIdRef.current;
           void Promise.all([
             loadInpatients(undefined, true),
@@ -619,6 +636,7 @@ export function useWardMonitoring({
         }
         if (prev === "reconnecting" && nextState === "open") {
           setResyncing(true);
+          onResyncRef.current?.();
           const activeId = selectedInpatientIdRef.current;
           void Promise.all([
             loadInpatients(undefined, true),
