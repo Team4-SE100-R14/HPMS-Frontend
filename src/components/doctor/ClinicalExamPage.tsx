@@ -1,210 +1,622 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { AuthUser } from "@/components/layout/TopNav"
+import Button from "@/components/ui/Button"
+import { Check, Clock, FileCheck, Lock, Plus, Search, X } from "@/components/ui/Icon"
+import { Notice } from "@/components/ui/Notice"
+import { TextArea, TextInput } from "@/components/ui/TextInput"
+import Tooltip from "@/components/ui/Tooltip"
 import {
-  acknowledgeClinicalOrder,
-  addEncounterAddendum,
-  addHistoricalEncounterAddendum,
-  CLINICAL_WORKFLOW_EVENT,
-  createClinicalOrders,
-  getClinicalPatient,
-  lockEncounter,
-  readClinicalOrders,
-  readEncounter,
-  saveEncounterDraft,
-  type ClinicalOrder,
-  type HistoricalEncounter,
-} from "@/utils/clinicalWorkflow"
+  encounterService,
+  formatDepartmentLabel,
+  formatParaclinicalStatusLabel,
+  formatPatientGender,
+  getDetailedErrorMessage,
+  isAbortError,
+  paraclinicalService,
+} from "@/services"
+import type {
+  AddendumResponse,
+  EncounterDisposition,
+  ExaminationDiagnosis,
+  ExaminationHealthRecordResponse,
+  ExaminationResponse,
+  Icd10SuggestionResponse,
+  SaveExaminationRequest,
+} from "@/types/consultation"
+import type {
+  BackendParaclinicalStatus,
+  ParaclinicalOrderResponse,
+} from "@/types/paraclinical"
+import { formatAuditTimestamp } from "@/utils/auditLog"
 import { canAdmitInpatient } from "../inpatient/inpatientVitals"
 import AdmissionModal from "../inpatient/AdmissionModal"
-import Button from "@/components/ui/Button"
-import Tooltip from "@/components/ui/Tooltip"
-import { Check, Clock, FileCheck, Lock, Plus, Search, Zap } from "@/components/ui/Icon"
-import { TextArea, TextInput } from "@/components/ui/TextInput"
 import ClinicalOrderModal from "./ClinicalOrderModal"
 import ClinicalOrderResultModal from "./ClinicalOrderResultModal"
 import DoctorEncounterHeader from "./DoctorEncounterHeader"
 import HistoricalEncounterDrawer from "./HistoricalEncounterDrawer"
 import MedicalRecordAddendumModal from "./MedicalRecordAddendumModal"
-import PatientHealthRecordPanel from "./PatientHealthRecordPanel"
+import PatientHealthRecordPanel, {
+  type RecentSignedEncounterSummary,
+} from "./PatientHealthRecordPanel"
+
+type SignOffDisposition = Exclude<EncounterDisposition, "INPATIENT_ADMISSION">
+
+const DISPOSITION_OPTIONS: ReadonlyArray<{
+  value: SignOffDisposition
+  label: string
+}> = [
+  { value: "OUTPATIENT_COMPLETED", label: "Khám xong, cho về kê đơn" },
+  { value: "TRANSFER_OUT", label: "Chuyển viện" },
+]
+
+const STATUS_LABELS: Readonly<Record<string, string>> = {
+  WAITING: "Chờ khám",
+  IN_PROGRESS: "Đang khám",
+  AWAITING_LAB: "Chờ kết quả CLS",
+  COMPLETED: "Đã hoàn tất & khóa",
+}
+
+const ORDER_STATUS_BADGE: Readonly<
+  Record<string, { label: string; badgeClass: string; tooltip: string }>
+> = {
+  PENDING: {
+    label: "Chờ thực hiện",
+    badgeClass: "bg-warning-bg text-warning",
+    tooltip: "Y lệnh đã gửi sang phòng cận lâm sàng, đang chờ tiếp nhận",
+  },
+  PROCESSING: {
+    label: "Đang thực hiện",
+    badgeClass: "bg-info-bg text-info",
+    tooltip: "Kỹ thuật viên đang thực hiện xét nghiệm / chụp chiếu",
+  },
+  COMPLETED: {
+    label: "Đã có kết quả",
+    badgeClass: "bg-normal-bg text-normal",
+    tooltip: "Đã hoàn tất kết quả cận lâm sàng",
+  },
+}
+
+function buildExaminationPatch(
+  baseline: ExaminationResponse | null,
+  draft: {
+    chiefComplaint: string
+    clinicalSymptoms: string
+    preliminaryDiagnosis: ExaminationDiagnosis | null
+    finalDiagnosis: ExaminationDiagnosis | null
+  },
+): SaveExaminationRequest | null {
+  if (!baseline) return null
+  const patch: SaveExaminationRequest = {}
+  const nextComplaint = draft.chiefComplaint.trim()
+  const prevComplaint = (baseline.chiefComplaint ?? "").trim()
+  if (nextComplaint && nextComplaint !== prevComplaint) {
+    patch.chiefComplaint = nextComplaint
+  }
+
+  const nextSymptoms = draft.clinicalSymptoms.trim()
+  const prevSymptoms = (baseline.clinicalSymptoms ?? "").trim()
+  if (nextSymptoms !== prevSymptoms) {
+    patch.clinicalSymptoms = nextSymptoms
+  }
+
+  const nextPrelim = draft.preliminaryDiagnosis?.icd10Code ?? ""
+  const prevPrelim = baseline.preliminaryDiagnosis?.icd10Code ?? ""
+  if (nextPrelim !== prevPrelim) {
+    patch.preliminaryIcd10Code = nextPrelim
+  }
+
+  const nextFinal = draft.finalDiagnosis?.icd10Code ?? ""
+  const prevFinal = baseline.finalDiagnosis?.icd10Code ?? ""
+  if (nextFinal !== prevFinal) {
+    patch.finalIcd10Code = nextFinal
+  }
+
+  return Object.keys(patch).length > 0 ? patch : null
+}
 
 export default function ClinicalExamPage({
   user,
   onLogout,
-  patientId,
+  encounterId,
   onBackToQueue,
   onOpenPrescription,
+  onPatientResolved,
   embedded = false,
   onDirtyChange,
-  saveDraftRequest = 0,
+  onRegisterSaveDraft,
 }: {
   user: AuthUser
   onLogout: () => void
-  patientId: string
+  encounterId: string | null
   onBackToQueue: () => void
   onOpenPrescription: () => void
+  onPatientResolved?: (patientId: string) => void
   embedded?: boolean
   onDirtyChange?: (dirty: boolean) => void
-  saveDraftRequest?: number
+  onRegisterSaveDraft?: (handler: (() => Promise<boolean>) | null) => void
 }) {
-  const patient = getClinicalPatient(patientId)
-  const initialEncounter = readEncounter(patient)
-  const [symptoms, setSymptoms] = useState(initialEncounter.symptoms)
-  const [diagnosis, setDiagnosis] = useState(initialEncounter.diagnosis)
-  const [finalDiagnosis, setFinalDiagnosis] = useState(
-    initialEncounter.finalDiagnosis ?? "",
+  const [reloadNonce, setReloadNonce] = useState(0)
+  const loadKey = encounterId ? `${encounterId}|${reloadNonce}` : ""
+
+  const [examState, setExamState] = useState<{
+    settledKey: string
+    examination: ExaminationResponse | null
+    healthRecord: ExaminationHealthRecordResponse | null
+    healthRecordError: string | null
+    orders: ParaclinicalOrderResponse[]
+    addenda: AddendumResponse[]
+    error: string | null
+  }>({
+    settledKey: "",
+    examination: null,
+    healthRecord: null,
+    healthRecordError: null,
+    orders: [],
+    addenda: [],
+    error: null,
+  })
+
+  const loading = Boolean(encounterId) && examState.settledKey !== loadKey
+  const examination = loading ? null : examState.examination
+  const healthRecord = loading ? null : examState.healthRecord
+  const healthRecordError = loading ? null : examState.healthRecordError
+  const orders = useMemo(
+    () => (loading ? [] : examState.orders),
+    [loading, examState.orders],
   )
-  const [conclusion, setConclusion] = useState(initialEncounter.conclusion)
-  const [locked, setLocked] = useState(initialEncounter.locked)
-  const [addenda, setAddenda] = useState(initialEncounter.addenda)
-  const [orders, setOrders] = useState<ClinicalOrder[]>(readClinicalOrders)
-  const [orderOpen, setOrderOpen] = useState(false)
-  const [viewingResultOrderId, setViewingResultOrderId] = useState<string | null>(null)
-  const [viewingHistoryEncounter, setViewingHistoryEncounter] =
-    useState<HistoricalEncounter | null>(null)
-  const [addendumTarget, setAddendumTarget] = useState<
-    | { type: "current" }
-    | { type: "historical"; encounter: HistoricalEncounter }
-    | null
-  >(null)
-  const [historicalAddendaVersion, setHistoricalAddendaVersion] = useState(0)
-  const [admissionOpen, setAdmissionOpen] = useState(false)
-  const [admittedRecordId, setAdmittedRecordId] = useState<string | null>(null)
-  const [notice, setNotice] = useState("")
-  const [draftDirty, setDraftDirty] = useState(false)
-  const lastSaveRequest = useRef(saveDraftRequest)
-  const completedOrderIds = useRef(
-    new Set(
-      readClinicalOrders()
-        .filter(
-          (order) =>
-            order.patientId === patient.id && order.status === "completed",
-        )
-        .map((order) => order.id),
-    ),
+  const addenda = loading ? [] : examState.addenda
+  const loadError = loading ? null : examState.error
+
+  const [chiefComplaint, setChiefComplaint] = useState("")
+  const [clinicalSymptoms, setClinicalSymptoms] = useState("")
+  const [preliminaryDiagnosis, setPreliminaryDiagnosis] =
+    useState<ExaminationDiagnosis | null>(null)
+  const [finalDiagnosis, setFinalDiagnosis] =
+    useState<ExaminationDiagnosis | null>(null)
+  const [treatmentConclusion, setTreatmentConclusion] = useState("")
+  const [disposition, setDisposition] = useState<SignOffDisposition>(
+    "OUTPATIENT_COMPLETED",
   )
 
-  const patientOrders = useMemo(
-    () => orders.filter((order) => order.patientId === patient.id),
-    [orders, patient.id],
+  const [notice, setNotice] = useState("")
+  const [actionError, setActionError] = useState("")
+  const [refreshErrorState, setRefreshErrorState] = useState<{
+    key: string
+    message: string
+  } | null>(null)
+  const refreshError =
+    refreshErrorState?.key === loadKey ? refreshErrorState.message : ""
+  const [savingDraft, setSavingDraft] = useState(false)
+  const [signingOff, setSigningOff] = useState(false)
+  const [signedSnapshot, setSignedSnapshot] = useState<{
+    completedAt: string
+    conclusion: string
+  } | null>(null)
+
+  const [orderOpen, setOrderOpen] = useState(false)
+  const [viewingResultOrderId, setViewingResultOrderId] = useState<string | null>(
+    null,
   )
-  const awaitingResults = patientOrders.some(
-    (order) => order.status !== "completed",
+  const [addendumTarget, setAddendumTarget] = useState<{
+    encounterId: string
+    patientName: string
+    source: "current" | "historical"
+  } | null>(null)
+
+  const [recentSignedEncounters, setRecentSignedEncounters] = useState<
+    RecentSignedEncounterSummary[]
+  >([])
+  const [historyDrawer, setHistoryDrawer] = useState<{
+    examination: ExaminationResponse
+    addenda: AddendumResponse[]
+    orders: ParaclinicalOrderResponse[]
+  } | null>(null)
+  const [lookupLoading, setLookupLoading] = useState(false)
+  const [lookupError, setLookupError] = useState<string | null>(null)
+
+  const [admissionOpen, setAdmissionOpen] = useState(false)
+  const [admittedRecord, setAdmittedRecord] = useState<{
+    encounterId: string
+    inpatientId: string
+  } | null>(null)
+  const admittedRecordId =
+    admittedRecord?.encounterId === encounterId ? admittedRecord.inpatientId : null
+
+  const mountedEncounterRef = useRef<string | null>(encounterId)
+  useEffect(() => {
+    mountedEncounterRef.current = encounterId
+    return () => {
+      mountedEncounterRef.current = null
+    }
+  }, [encounterId])
+
+  useEffect(() => {
+    if (!encounterId) return
+    const controller = new AbortController()
+    let active = true
+
+    Promise.all([
+      encounterService.getExamination(encounterId, {
+        signal: controller.signal,
+      }),
+      encounterService
+        .getExaminationHealthRecord(encounterId, { signal: controller.signal })
+        .then((record) => ({ record, error: null as string | null }))
+        .catch((err) => {
+          if (isAbortError(err)) throw err
+          return {
+            record: null,
+            error: getDetailedErrorMessage(
+              err,
+              "Không thể tải hồ sơ sức khỏe bệnh nhân.",
+            ),
+          }
+        }),
+      paraclinicalService
+        .listOrders(encounterId, { signal: controller.signal })
+        .catch((err) => {
+          if (isAbortError(err)) throw err
+          return [] as ParaclinicalOrderResponse[]
+        }),
+      encounterService
+        .listAddenda(encounterId, { signal: controller.signal })
+        .catch((err) => {
+          if (isAbortError(err)) throw err
+          return [] as AddendumResponse[]
+        }),
+    ])
+      .then(([exam, hrResult, orderList, addendaList]) => {
+        if (!active) return
+        setExamState({
+          settledKey: loadKey,
+          examination: exam,
+          healthRecord: hrResult.record,
+          healthRecordError: hrResult.error,
+          orders: orderList,
+          addenda: addendaList,
+          error: null,
+        })
+        setChiefComplaint(exam.chiefComplaint ?? "")
+        setClinicalSymptoms(exam.clinicalSymptoms ?? "")
+        setPreliminaryDiagnosis(exam.preliminaryDiagnosis)
+        setFinalDiagnosis(exam.finalDiagnosis)
+        if (exam.patient?.patientId) {
+          onPatientResolved?.(exam.patient.patientId)
+        }
+      })
+      .catch((err) => {
+        if (!active || isAbortError(err)) return
+        setExamState({
+          settledKey: loadKey,
+          examination: null,
+          healthRecord: null,
+          healthRecordError: null,
+          orders: [],
+          addenda: [],
+          error: getDetailedErrorMessage(
+            err,
+            "Không thể tải thông tin phiếu khám.",
+          ),
+        })
+      })
+
+    return () => {
+      active = false
+      controller.abort()
+    }
+  }, [encounterId, loadKey, onPatientResolved])
+
+  useEffect(() => {
+    if (!encounterId) return
+    let active = true
+    let refreshController: AbortController | null = null
+
+    const subscription = paraclinicalService.subscribeOrderCompletedEvents({
+      onOrderCompleted: (notification) => {
+        if (!active || notification.encounterId !== encounterId) return
+        refreshController?.abort()
+        const controller = new AbortController()
+        refreshController = controller
+        Promise.all([
+          paraclinicalService.listOrders(encounterId, {
+            signal: controller.signal,
+          }),
+          encounterService.getExamination(encounterId, {
+            signal: controller.signal,
+          }),
+        ])
+          .then(([nextOrders, nextExam]) => {
+            if (!active || controller.signal.aborted) return
+            setExamState((prev) => ({
+              ...prev,
+              orders: nextOrders,
+              examination: nextExam,
+            }))
+            setRefreshErrorState(null)
+            setNotice(
+              `Đã nhận đủ kết quả phiếu ${notification.orderId}. Mở xem và xác nhận kết quả trước khi ký duyệt.`,
+            )
+          })
+          .catch((err) => {
+            if (!active || controller.signal.aborted || isAbortError(err)) {
+              return
+            }
+            setRefreshErrorState({
+              key: loadKey,
+              message: getDetailedErrorMessage(
+                err,
+                "Đã có kết quả CLS mới nhưng không thể đồng bộ lại phiếu khám. Vui lòng tải lại.",
+              ),
+            })
+          })
+      },
+    })
+    return () => {
+      active = false
+      refreshController?.abort()
+      subscription.close()
+    }
+  }, [encounterId, loadKey])
+
+  const editable = Boolean(examination?.editable) && !signedSnapshot
+  const locked =
+    Boolean(signedSnapshot) ||
+    examination?.status === "COMPLETED" ||
+    (examination !== null && !examination.editable && examination.status !== "AWAITING_LAB")
+
+  const examPatch = useMemo(
+    () =>
+      buildExaminationPatch(examination, {
+        chiefComplaint,
+        clinicalSymptoms,
+        preliminaryDiagnosis,
+        finalDiagnosis,
+      }),
+    [
+      chiefComplaint,
+      clinicalSymptoms,
+      examination,
+      finalDiagnosis,
+      preliminaryDiagnosis,
+    ],
   )
-  const hasCompletedResult = patientOrders.some(
-    (order) => order.status === "completed",
-  )
-  const unacknowledgedCompleted = patientOrders.some(
-    (order) => order.status === "completed" && !order.acknowledgedAt,
+
+  const draftDirty =
+    editable &&
+    (examPatch !== null ||
+      (treatmentConclusion.trim().length > 0 && !signedSnapshot))
+
+  useEffect(() => {
+    onDirtyChange?.(draftDirty)
+  }, [draftDirty, onDirtyChange])
+
+  const saveDraft = useCallback(async () => {
+    if (!encounterId || !editable) return true
+    if (savingDraft) return false
+    const cleanComplaint = chiefComplaint.trim()
+    if (cleanComplaint.length < 3 || cleanComplaint.length > 255) {
+      setActionError("Lý do khám phải từ 3 đến 255 ký tự.")
+      return false
+    }
+    const cleanSymptoms = clinicalSymptoms.trim()
+    if (cleanSymptoms.length > 0 && (cleanSymptoms.length < 5 || cleanSymptoms.length > 2000)) {
+      setActionError("Triệu chứng lâm sàng phải từ 5 đến 2000 ký tự.")
+      return false
+    }
+    if (!examPatch) {
+      setNotice("Thông tin khám hiện tại đã được đồng bộ với máy chủ.")
+      return true
+    }
+
+    setActionError("")
+    setSavingDraft(true)
+    try {
+      const saved = await encounterService.saveExamination(
+        encounterId,
+        examPatch,
+      )
+      setExamState((prev) => ({ ...prev, examination: saved }))
+      setChiefComplaint(saved.chiefComplaint ?? "")
+      setClinicalSymptoms(saved.clinicalSymptoms ?? "")
+      setPreliminaryDiagnosis(saved.preliminaryDiagnosis)
+      setFinalDiagnosis(saved.finalDiagnosis)
+      setNotice(
+        saved.savedAt
+          ? `Đã lưu bản nháp lúc ${formatAuditTimestamp(saved.savedAt)}.`
+          : "Đã lưu bản nháp phiếu khám.",
+      )
+      return true
+    } catch (err) {
+      setActionError(
+        getDetailedErrorMessage(err, "Không thể lưu bản nháp phiếu khám."),
+      )
+      return false
+    } finally {
+      setSavingDraft(false)
+    }
+  }, [
+    chiefComplaint,
+    clinicalSymptoms,
+    editable,
+    examPatch,
+    encounterId,
+    savingDraft,
+  ])
+
+  useEffect(() => {
+    onRegisterSaveDraft?.(saveDraft)
+    return () => onRegisterSaveDraft?.(null)
+  }, [onRegisterSaveDraft, saveDraft])
+
+  const awaitingResults = orders.some((order) => order.status !== "COMPLETED")
+  const unacknowledgedCompleted = orders.some(
+    (order) => order.status === "COMPLETED" && !order.acknowledgedAt,
   )
   const existingPendingCodes = useMemo(
     () =>
-      patientOrders
-        .filter((order) => order.status !== "completed")
-        .flatMap((order) =>
-          order.services
-            .map((service) => service.serviceCode || service.name)
-            .filter(Boolean),
-        ),
-    [patientOrders],
+      orders
+        .filter((order) => order.status !== "COMPLETED")
+        .flatMap((order) => order.details.map((d) => d.serviceCode)),
+    [orders],
   )
   const viewingResultOrder = useMemo(
-    () =>
-      patientOrders.find((order) => order.id === viewingResultOrderId) ?? null,
-    [patientOrders, viewingResultOrderId],
+    () => orders.find((order) => order.orderId === viewingResultOrderId) ?? null,
+    [orders, viewingResultOrderId],
   )
 
-  useEffect(() => {
-    const refresh = () => {
-      const nextOrders = readClinicalOrders()
-      const newlyCompleted = nextOrders.find(
-        (order) =>
-          order.patientId === patient.id &&
-          order.status === "completed" &&
-          !completedOrderIds.current.has(order.id),
+  const completeExam = async () => {
+    if (!encounterId || !examination || signingOff) return
+    setActionError("")
+
+    if (clinicalSymptoms.trim().length < 5) {
+      setActionError(
+        "Từ chối ký duyệt: Cần mô tả triệu chứng lâm sàng (tối thiểu 5 ký tự).",
       )
-      completedOrderIds.current = new Set(
-        nextOrders
-          .filter(
-            (order) =>
-              order.patientId === patient.id && order.status === "completed",
-          )
-          .map((order) => order.id),
+      return
+    }
+    if (!finalDiagnosis) {
+      setActionError(
+        "Từ chối ký duyệt: Cần chọn mã ICD-10 chẩn đoán xác định ở phần Kết luận.",
       )
-      setOrders(nextOrders)
-      if (newlyCompleted) {
-        setNotice(
-          `Đã nhận đủ kết quả phiếu ${newlyCompleted.id}. Bạn có thể hoàn thiện kết luận và ký duyệt lượt khám.`,
-        )
-      }
-      const encounter = readEncounter(patient)
-      setLocked(encounter.locked)
-      setAddenda(encounter.addenda)
-      if (encounter.locked) {
-        setSymptoms(encounter.symptoms)
-        setDiagnosis(encounter.diagnosis)
-        setFinalDiagnosis(encounter.finalDiagnosis ?? "")
-        setConclusion(encounter.conclusion)
-      }
+      return
     }
-    window.addEventListener(CLINICAL_WORKFLOW_EVENT, refresh)
-    window.addEventListener("storage", refresh)
-    window.addEventListener("focus", refresh)
-    return () => {
-      window.removeEventListener(CLINICAL_WORKFLOW_EVENT, refresh)
-      window.removeEventListener("storage", refresh)
-      window.removeEventListener("focus", refresh)
+    if (!treatmentConclusion.trim()) {
+      setActionError(
+        "Từ chối ký duyệt: Yêu cầu nhập Kết luận điều trị trước khi ký duyệt.",
+      )
+      return
     }
-  }, [patient])
-
-  const sealedFinal = !locked && (awaitingResults || !hasCompletedResult)
-
-  useEffect(() => {
-    onDirtyChange?.(draftDirty && !locked)
-  }, [draftDirty, locked, onDirtyChange])
-
-  useEffect(() => {
-    if (saveDraftRequest === lastSaveRequest.current) return
-    lastSaveRequest.current = saveDraftRequest
-    saveEncounterDraft(patient.id, {
-      symptoms,
-      diagnosis,
-      finalDiagnosis,
-      conclusion,
-    })
-  }, [conclusion, diagnosis, finalDiagnosis, patient.id, saveDraftRequest, symptoms])
-
-  const completeExam = () => {
-    if (awaitingResults || !hasCompletedResult) {
-      setNotice(
-        "Chưa thể ký duyệt: cần nhận đầy đủ kết quả cận lâm sàng trước khi hoàn tất khám.",
+    if (awaitingResults) {
+      setActionError(
+        "Chưa thể ký duyệt: đang có chỉ định cận lâm sàng chưa hoàn tất kết quả.",
       )
       return
     }
     if (unacknowledgedCompleted) {
-      setNotice(
-        "Chưa thể ký duyệt: vui lòng mở xem chi tiết và xác nhận đã xem toàn bộ kết quả cận lâm sàng đã hoàn tất.",
+      setActionError(
+        "Chưa thể ký duyệt: vui lòng mở xem chi tiết và xác nhận đã xem kết quả cận lâm sàng.",
       )
       return
     }
-    if (!finalDiagnosis.trim()) {
-      setNotice("Chưa thể ký duyệt: cần chọn mã ICD-10 chẩn đoán xác định ở phần Kết luận.")
-      return
+
+    setSigningOff(true)
+    try {
+      if (examPatch) {
+        const saved = await encounterService.saveExamination(
+          encounterId,
+          examPatch,
+        )
+        setExamState((prev) => ({ ...prev, examination: saved }))
+      }
+      const signed = await encounterService.signOffEncounter(encounterId, {
+        treatmentConclusion: treatmentConclusion.trim(),
+        disposition,
+      })
+      setSignedSnapshot({
+        completedAt: signed.completedAt,
+        conclusion: signed.treatmentConclusion,
+      })
+      setExamState((prev) => ({
+        ...prev,
+        examination: prev.examination
+          ? { ...prev.examination, status: signed.status, editable: false }
+          : null,
+      }))
+      setRecentSignedEncounters((prev) => [
+        {
+          encounterId: signed.encounterId,
+          diagnosisLabel: `${finalDiagnosis.icd10Code} - ${finalDiagnosis.diseaseName}`,
+          completedAt: formatAuditTimestamp(signed.completedAt),
+        },
+        ...prev.filter((item) => item.encounterId !== signed.encounterId),
+      ])
+      setNotice(
+        "Phiếu khám đã được ký duyệt và khóa bất biến. Mọi bổ sung tiếp theo phải lưu dưới dạng phụ lục.",
+      )
+    } catch (err) {
+      setActionError(
+        getDetailedErrorMessage(err, "Không thể ký duyệt phiếu khám."),
+      )
+    } finally {
+      setSigningOff(false)
     }
-    lockEncounter(patient.id, { symptoms, diagnosis, finalDiagnosis, conclusion })
-    setLocked(true)
-    setDraftDirty(false)
-    setNotice(
-      "Phiếu khám đã được ký duyệt và khóa bất biến. Mọi thay đổi tiếp theo phải được lưu dưới dạng phụ lục.",
+  }
+
+  const handleLookupEncounter = async (targetEncounterId: string) => {
+    if (lookupLoading) return
+    setLookupError(null)
+    setLookupLoading(true)
+    try {
+      const [exam, addendaList, orderList] = await Promise.all([
+        encounterService.getExamination(targetEncounterId),
+        encounterService.listAddenda(targetEncounterId).catch(() => []),
+        paraclinicalService.listOrders(targetEncounterId).catch(() => []),
+      ])
+      setHistoryDrawer({
+        examination: exam,
+        addenda: addendaList,
+        orders: orderList,
+      })
+    } catch (err) {
+      setLookupError(
+        getDetailedErrorMessage(
+          err,
+          "Không tìm thấy phiếu khám hoặc bạn không có quyền xem.",
+        ),
+      )
+    } finally {
+      setLookupLoading(false)
+    }
+  }
+
+  if (!encounterId) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-12">
+        <div className="rounded-xl border border-dashed border-border-strong bg-surface p-8 text-center">
+          <div className="font-display text-xl font-bold text-text-primary">
+            Chưa chọn lượt khám
+          </div>
+          <p className="mt-2 text-sm text-text-muted">
+            Vui lòng chọn bệnh nhân từ hàng đợi phòng khám hoặc tiếp tục một
+            phiên khám đang mở.
+          </p>
+          <Button className="mt-5" onClick={onBackToQueue}>
+            Về hàng đợi phòng khám
+          </Button>
+        </div>
+      </div>
     )
   }
+
+  const patientSummary = examination?.patient
+  const departmentLabel = examination?.departmentCode
+    ? formatDepartmentLabel(examination.departmentCode)
+    : "—"
+  const primaryAllergy = healthRecord?.allergies[0]
+    ? `${healthRecord.allergies[0].activeIngredient} (${healthRecord.allergies[0].severity})`
+    : undefined
 
   return (
     <div className={`${embedded ? "min-h-full" : "min-h-screen"} bg-canvas pb-28`}>
       <DoctorEncounterHeader
         user={user}
         onLogout={onLogout}
-        patient={patient}
-        status={locked ? "Đã khóa" : "Đang khám"}
+        patient={
+          patientSummary
+            ? {
+                id: patientSummary.patientId,
+                name: patientSummary.fullName,
+                age: patientSummary.age,
+                gender: formatPatientGender(patientSummary.gender),
+                allergy: primaryAllergy,
+              }
+            : undefined
+        }
+        status={
+          examination
+            ? STATUS_LABELS[examination.status] ?? examination.status
+            : "Đang tải..."
+        }
         embedded={embedded}
       />
 
@@ -234,471 +646,638 @@ export default function ClinicalExamPage({
           </div>
         )}
 
-        <div className="mb-6">
-          <div className="text-xs font-semibold uppercase tracking-wider text-brand-deep">
-            Mã phiếu {patient.encounterId}
+        {loading ? (
+          <div className="rounded-xl border border-border-subtle bg-surface p-10 text-center text-sm text-text-muted">
+            Đang tải dữ liệu lượt khám {encounterId}...
           </div>
-          <div className="mt-2 font-display text-3xl font-bold text-text-primary">
-            Phiếu Khám Bệnh: BN {patient.name}
-          </div>
-          <div className="mt-2 text-sm text-text-muted">
-            Ghi nhận thông tin khám, chẩn đoán và kết luận điều trị.
-          </div>
-        </div>
-
-        {notice && (
-          <div
-            role="status"
-            className="mb-5 flex items-start gap-3 rounded-xl border border-normal/20 bg-normal-bg p-4 text-sm font-semibold text-normal"
-          >
-            <Check aria-hidden="true" strokeWidth={1.75} className="h-5 w-5 shrink-0" />
-            {notice}
-          </div>
-        )}
-
-        <div className="space-y-6">
-          <ClinicalSection
-            number="01"
-            title="Thông tin bệnh nhân"
-            description="Thông tin định danh của bệnh nhân."
-          >
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <PatientDatum label="Họ và tên" value={patient.name} />
-              <PatientDatum label="Mã bệnh nhân" value={patient.id} mono />
-              <PatientDatum
-                label="Tuổi & Giới tính"
-                value={`${patient.age} tuổi · ${patient.gender}`}
-              />
-              <PatientDatum label="Phòng khám" value={patient.room} />
-            </div>
-          </ClinicalSection>
-
-          <ClinicalSection
-            number="02"
-            title="Hồ sơ sức khỏe"
-            description="Tự động truy vấn khi gọi bệnh nhân · Chỉ đọc"
-            action={
-              <Tooltip content="Dữ liệu từ hồ sơ bệnh nhân. Không chỉnh sửa trực tiếp.">
-                <span className="cursor-help inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3 py-1 text-xs font-semibold text-text-secondary">
-                  <Lock aria-hidden="true" strokeWidth={2} className="h-3.5 w-3.5" />
-                  Chỉ đọc
-                </span>
-              </Tooltip>
-            }
-          >
-            <PatientHealthRecordPanel
-              patient={patient}
-              historicalAddendaVersion={historicalAddendaVersion}
-              onOpenEncounter={(encounter) =>
-                setViewingHistoryEncounter(encounter)
-              }
-            />
-          </ClinicalSection>
-
-          <ClinicalSection
-            number="03"
-            title="Khám lâm sàng"
-            description="Ghi nhận triệu chứng và chọn mã ICD-10 chẩn đoán sơ bộ."
-          >
-            <Field label="Triệu chứng lâm sàng">
-              <TextArea
-                rows={5}
-                value={symptoms}
-                disabled={locked}
-                onChange={(event) => {
-                  setSymptoms(event.target.value)
-                  setDraftDirty(true)
-                }}
-              />
-            </Field>
-            <Field label="Chẩn đoán sơ bộ (ICD-10)">
-              <IcdPicker
-                value={diagnosis}
-                disabled={locked}
-                suggested="J00"
-                onChange={(value) => {
-                  setDiagnosis(value)
-                  setDraftDirty(true)
-                }}
-              />
-              <div className="mt-2 text-xs text-text-muted">
-                Dựa trên đánh giá triệu chứng lâm sàng, trước khi có kết quả cận lâm sàng.
-              </div>
-            </Field>
-          </ClinicalSection>
-
-          <ClinicalSection
-            number="04"
-            title="Cận lâm sàng"
-            description="Theo dõi chỉ định và kết quả cận lâm sàng."
-            action={
-              <Button
-                variant="ghost"
-                className="border border-brand-primary bg-brand-surface text-brand-deep"
-                disabled={locked}
-                onClick={() => setOrderOpen(true)}
-              >
-                <Plus aria-hidden="true" strokeWidth={1.75} className="mr-2 inline h-4 w-4" />
-                Chỉ định CLS mới
-              </Button>
-            }
-          >
-            <div className="overflow-hidden rounded-xl border border-border-subtle">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-2xl text-left text-sm">
-                  <thead className="bg-subsurface text-xs uppercase tracking-wide text-text-muted">
-                    <tr>
-                      {["Phiếu cha / Dịch vụ", "Trạng thái", "Kết quả"].map((heading) => (
-                        <th
-                          key={heading}
-                          className="px-4 py-3 font-semibold"
-                        >
-                          {heading}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {patientOrders.map((order) => {
-                      const completedServicesCount = order.services.filter(
-                        (service) => service.status === "completed",
-                      ).length
-                      const hasAnyResult = completedServicesCount > 0
-                      return (
-                        <tr
-                          key={order.id}
-                          className="border-t border-border-subtle"
-                        >
-                          <td className="px-4 py-4">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono font-semibold text-brand-deep">
-                                {order.id}
-                              </span>
-                              <span className="text-xs font-semibold text-text-secondary">
-                                · {completedServicesCount}/{order.services.length} dịch vụ xong
-                              </span>
-                              {order.priority === "urgent" && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-critical-bg px-2 py-0.5 text-[11px] font-bold text-critical">
-                                  <Zap aria-hidden="true" strokeWidth={2} className="h-3 w-3" />
-                                  STAT
-                                </span>
-                              )}
-                            </div>
-                            <div className="mt-1 text-xs text-text-muted">
-                              CĐ sơ bộ: {order.preliminaryDiagnosis}
-                            </div>
-                            <div className="mt-2.5 space-y-1.5">
-                              {order.services.map((service) => (
-                                <div
-                                  key={service.id}
-                                  className="flex flex-wrap items-center gap-2 text-xs text-text-secondary"
-                                >
-                                  {service.serviceCode && (
-                                    <span className="rounded bg-subsurface px-1.5 py-0.5 font-mono text-[11px] font-semibold text-brand-deep">
-                                      {service.serviceCode}
-                                    </span>
-                                  )}
-                                  <span>{service.name}</span>
-                                  <OrderStatusBadge status={service.status} />
-                                </div>
-                              ))}
-                            </div>
-                          </td>
-                          <td className="px-4 py-4 align-top">
-                            <div className="flex flex-col items-start gap-2">
-                              <OrderStatusBadge status={order.status} />
-                              {order.status === "completed" &&
-                                (order.acknowledgedAt ? (
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-normal-bg px-2.5 py-0.5 text-[11px] font-semibold text-normal">
-                                    <FileCheck aria-hidden="true" strokeWidth={2} className="h-3 w-3" />
-                                    Đã xác nhận xem
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-warning-bg px-2.5 py-0.5 text-[11px] font-semibold text-warning">
-                                    <Clock aria-hidden="true" strokeWidth={2} className="h-3 w-3" />
-                                    Chờ BS xác nhận
-                                  </span>
-                                ))}
-                            </div>
-                          </td>
-                          <td className="px-4 py-4 align-top">
-                            {hasAnyResult ? (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => setViewingResultOrderId(order.id)}
-                              >
-                                {order.status === "completed"
-                                  ? order.acknowledgedAt
-                                    ? "Xem chi tiết KQ"
-                                    : "Xem & Xác nhận KQ"
-                                  : "Xem KQ từng phần"}
-                              </Button>
-                            ) : (
-                              <span className="text-text-muted">
-                                Đang chờ kết quả
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-                {!patientOrders.length && (
-                  <div className="p-8 text-center text-sm text-text-muted">
-                    Chưa có chỉ định cận lâm sàng.
-                  </div>
-                )}
+        ) : loadError || !examination ? (
+          <Notice tone="error">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span>{loadError || "Không tải được thông tin lượt khám."}</span>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setReloadNonce((n) => n + 1)}
+                >
+                  Thử lại
+                </Button>
+                <Button size="sm" variant="ghost" onClick={onBackToQueue}>
+                  Quay lại hàng đợi
+                </Button>
               </div>
             </div>
-          </ClinicalSection>
-
-          <ClinicalSection
-            number="05"
-            title="Kết luận"
-            description="Chọn chẩn đoán xác định sau cận lâm sàng và hoàn thiện kết luận."
-          >
-            <Field label="Chẩn đoán xác định (ICD-10)">
-              {sealedFinal ? (
-                <div className="rounded-lg border border-border-subtle bg-canvas p-4 text-sm text-text-muted">
-                  Chọn sau khi nhận đủ kết quả cận lâm sàng.
-                  {diagnosis && (
-                    <div className="mt-1 text-xs">
-                      Chẩn đoán sơ bộ hiện tại: <span className="font-semibold text-text-secondary">{diagnosis}</span>
-                    </div>
-                  )}
+          </Notice>
+        ) : (
+          <>
+            <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-wider text-brand-deep">
+                  Mã phiếu {examination.encounterId}
+                  {examination.queueNumber ? ` · STT #${examination.queueNumber}` : ""}
                 </div>
-              ) : (
-                <>
-                  <IcdPicker
-                    value={finalDiagnosis}
-                    disabled={locked}
-                    onChange={(value) => {
-                      setFinalDiagnosis(value)
-                      setDraftDirty(true)
+                <div className="mt-2 font-display text-3xl font-bold text-text-primary">
+                  Phiếu Khám Bệnh: {patientSummary?.fullName ?? "Bệnh nhân"}
+                </div>
+                <div className="mt-2 text-sm text-text-muted">
+                  Ghi nhận thông tin khám, chỉ định cận lâm sàng, chẩn đoán ICD-10
+                  và ký duyệt hoàn tất.
+                </div>
+              </div>
+              <Button variant="ghost" onClick={onBackToQueue}>
+                Quay lại hàng đợi
+              </Button>
+            </div>
+
+            {notice && (
+              <div className="mb-5">
+                <Notice tone="success">{notice}</Notice>
+              </div>
+            )}
+            {actionError && (
+              <div className="mb-5">
+                <Notice tone="error">{actionError}</Notice>
+              </div>
+            )}
+            {refreshError && (
+              <div className="mb-5">
+                <Notice tone="error">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span>{refreshError}</span>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setRefreshErrorState(null)
+                        setReloadNonce((n) => n + 1)
+                      }}
+                    >
+                      Tải lại phiếu khám
+                    </Button>
+                  </div>
+                </Notice>
+              </div>
+            )}
+            {examination.status === "AWAITING_LAB" && (
+              <div className="mb-5">
+                <Notice tone="warning">
+                  Phiếu khám đang ở trạng thái <strong>Chờ kết quả CLS</strong>.
+                  Khi có kết quả cận lâm sàng, vui lòng mở xem và xác nhận đã xem
+                  để tiếp tục chỉnh sửa và ký duyệt.
+                </Notice>
+              </div>
+            )}
+
+            <div className="space-y-6">
+              <ClinicalSection
+                number="01"
+                title="Thông tin bệnh nhân"
+                description="Dữ liệu tiếp nhận từ hệ thống."
+              >
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <PatientDatum
+                    label="Họ và tên"
+                    value={patientSummary?.fullName ?? "—"}
+                  />
+                  <PatientDatum
+                    label="Mã bệnh nhân"
+                    value={patientSummary?.patientId ?? "—"}
+                    mono
+                  />
+                  <PatientDatum
+                    label="Tuổi & Giới tính"
+                    value={
+                      patientSummary
+                        ? `${patientSummary.age} tuổi · ${formatPatientGender(patientSummary.gender)}`
+                        : "—"
+                    }
+                  />
+                  <PatientDatum label="Khoa khám" value={departmentLabel} />
+                </div>
+              </ClinicalSection>
+
+              <ClinicalSection
+                number="02"
+                title="Hồ sơ sức khỏe"
+                description="Truy vấn từ hồ sơ sức khỏe bệnh nhân · Chỉ đọc"
+                action={
+                  <Tooltip content="Dữ liệu từ hồ sơ bệnh nhân. Không chỉnh sửa trực tiếp.">
+                    <span className="inline-flex cursor-help items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3 py-1 text-xs font-semibold text-text-secondary">
+                      <Lock
+                        aria-hidden="true"
+                        strokeWidth={2}
+                        className="h-3.5 w-3.5"
+                      />
+                      Chỉ đọc
+                    </span>
+                  </Tooltip>
+                }
+              >
+                <PatientHealthRecordPanel
+                  healthRecord={healthRecord}
+                  loading={loading}
+                  error={healthRecordError}
+                  recentSignedEncounters={recentSignedEncounters}
+                  lookupLoading={lookupLoading}
+                  lookupError={lookupError}
+                  onLookupEncounter={(id) => void handleLookupEncounter(id)}
+                />
+              </ClinicalSection>
+
+              <ClinicalSection
+                number="03"
+                title="Khám lâm sàng"
+                description="Ghi nhận lý do khám, triệu chứng và chọn mã ICD-10 chẩn đoán sơ bộ."
+              >
+                <Field label="Lý do khám">
+                  <TextInput
+                    value={chiefComplaint}
+                    disabled={!editable}
+                    maxLength={255}
+                    onChange={(event) => {
+                      setChiefComplaint(event.target.value)
+                      setActionError("")
                     }}
                   />
-                  {diagnosis && finalDiagnosis && diagnosis !== finalDiagnosis && (
-                    <div className="mt-2 text-xs text-warning">
-                      Khác chẩn đoán sơ bộ: {diagnosis}
-                    </div>
-                  )}
-                </>
-              )}
-            </Field>
-            <Field label="Kết luận điều trị">
-              <TextArea
-                rows={5}
-                value={conclusion}
-                disabled={locked}
-                onChange={(event) => {
-                  setConclusion(event.target.value)
-                  setDraftDirty(true)
-                }}
-              />
-            </Field>
-            {locked && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-strong border-l-4 border-l-text-secondary bg-subsurface p-4">
-                  <div>
-                    <div className="font-heading font-semibold text-text-primary">
-                      Bệnh án đã được khóa bất biến
-                    </div>
-                    <div className="mt-1 text-xs text-text-secondary">
-                      Dữ liệu gốc chỉ đọc. Có thể bổ sung thông tin bằng phụ
-                      lục.
-                    </div>
+                </Field>
+                <Field label="Triệu chứng lâm sàng">
+                  <TextArea
+                    rows={5}
+                    value={clinicalSymptoms}
+                    disabled={!editable}
+                    maxLength={2000}
+                    placeholder="Nhập mô tả triệu chứng lâm sàng (5 - 2000 ký tự)..."
+                    onChange={(event) => {
+                      setClinicalSymptoms(event.target.value)
+                      setActionError("")
+                    }}
+                  />
+                </Field>
+                <Field label="Chẩn đoán sơ bộ (ICD-10)">
+                  <IcdSearchPicker
+                    value={preliminaryDiagnosis}
+                    disabled={!editable}
+                    onChange={(next) => {
+                      setPreliminaryDiagnosis(next)
+                      setActionError("")
+                    }}
+                  />
+                  <div className="mt-2 text-xs text-text-muted">
+                    Chọn từ danh mục ICD-10 chuẩn trước khi chỉ định cận lâm sàng.
                   </div>
-                  <Button onClick={() => setAddendumTarget({ type: "current" })}>
-                    Thêm phụ lục bệnh án
-                  </Button>
-                </div>
-                {addenda.map((addendum, index) => (
-                  <div
-                    key={addendum.id}
-                    className="rounded-xl border border-border-subtle border-l-4 border-l-brand-primary bg-surface p-4 shadow-clinical-xs"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="text-sm font-semibold text-text-primary">
-                        Phụ lục {index + 1}
-                        {addendum.author ? ` · ${addendum.author}` : ""}
-                      </div>
-                      <div className="font-mono text-xs text-text-muted">
-                        {addendum.createdAt}
-                      </div>
-                    </div>
-                    {addendum.reason && (
-                      <div className="mt-1 text-xs font-semibold text-brand-deep">
-                        Lý do: {addendum.reason}
-                      </div>
-                    )}
-                    <div className="mt-2 text-sm leading-relaxed text-text-secondary">
-                      {addendum.content}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </ClinicalSection>
-        </div>
-      </main>
+                </Field>
+              </ClinicalSection>
 
-      <div className={`fixed inset-x-0 bottom-0 z-40 border-t border-border-subtle bg-surface/95 px-4 py-3 shadow-lg backdrop-blur sm:px-6 ${embedded ? "lg:left-60" : ""}`}>
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-xs font-medium text-text-muted">
-            <Lock aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
-            {awaitingResults || !hasCompletedResult
-              ? "Đang chờ đầy đủ kết quả CLS trước khi ký duyệt."
-              : "Sau khi ký duyệt, phiếu khám không thể chỉnh sửa trực tiếp."}
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" onClick={onBackToQueue}>
-              Hủy
-            </Button>
-            {canAdmitInpatient(user.role) && (
-              <Button
-                variant="secondary"
-                disabled={Boolean(admittedRecordId)}
-                onClick={() => setAdmissionOpen(true)}
-                title={
-                  admittedRecordId
-                    ? `Đang có bệnh án nội trú ${admittedRecordId}`
-                    : undefined
+              <ClinicalSection
+                number="04"
+                title="Cận lâm sàng"
+                description="Theo dõi phiếu chỉ định và kết quả cận lâm sàng thực tế."
+                action={
+                  <Button
+                    variant="ghost"
+                    className="border border-brand-primary bg-brand-surface text-brand-deep"
+                    disabled={!editable}
+                    onClick={() => setOrderOpen(true)}
+                  >
+                    <Plus
+                      aria-hidden="true"
+                      strokeWidth={1.75}
+                      className="mr-2 inline h-4 w-4"
+                    />
+                    Chỉ định CLS mới
+                  </Button>
                 }
               >
-                {admittedRecordId
-                  ? `Nội trú: ${admittedRecordId}`
-                  : "Chỉ định nhập viện"}
+                <div className="overflow-hidden rounded-xl border border-border-subtle">
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-2xl text-left text-sm">
+                      <thead className="bg-subsurface text-xs uppercase tracking-wide text-text-muted">
+                        <tr>
+                          {["Phiếu chỉ định / Dịch vụ", "Trạng thái", "Kết quả"].map(
+                            (heading) => (
+                              <th
+                                key={heading}
+                                className="px-4 py-3 font-semibold"
+                              >
+                                {heading}
+                              </th>
+                            ),
+                          )}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {orders.map((order) => {
+                          const completedCount = order.details.filter(
+                            (d) => d.status === "COMPLETED",
+                          ).length
+                          const hasAnyResult = completedCount > 0
+                          return (
+                            <tr
+                              key={order.orderId}
+                              className="border-t border-border-subtle"
+                            >
+                              <td className="px-4 py-4">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-mono font-semibold text-brand-deep">
+                                    {order.orderId}
+                                  </span>
+                                  <span className="text-xs font-semibold text-text-secondary">
+                                    · {completedCount}/{order.details.length} dịch vụ xong
+                                  </span>
+                                </div>
+                                <div className="mt-1 text-xs text-text-muted">
+                                  CĐ sơ bộ: {order.provisionalDiagnosis}
+                                </div>
+                                <div className="mt-2.5 space-y-1.5">
+                                  {order.details.map((detail) => (
+                                    <div
+                                      key={detail.detailId}
+                                      className="flex flex-wrap items-center gap-2 text-xs text-text-secondary"
+                                    >
+                                      <span className="rounded bg-subsurface px-1.5 py-0.5 font-mono text-[11px] font-semibold text-brand-deep">
+                                        {detail.serviceCode}
+                                      </span>
+                                      <span>{detail.serviceName}</span>
+                                      <OrderStatusBadge status={detail.status} />
+                                    </div>
+                                  ))}
+                                </div>
+                              </td>
+                              <td className="px-4 py-4 align-top">
+                                <div className="flex flex-col items-start gap-2">
+                                  <OrderStatusBadge status={order.status} />
+                                  {order.status === "COMPLETED" &&
+                                    (order.acknowledgedAt ? (
+                                      <span className="inline-flex items-center gap-1 rounded-full bg-normal-bg px-2.5 py-0.5 text-[11px] font-semibold text-normal">
+                                        <FileCheck
+                                          aria-hidden="true"
+                                          strokeWidth={2}
+                                          className="h-3 w-3"
+                                        />
+                                        Đã xác nhận xem
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 rounded-full bg-warning-bg px-2.5 py-0.5 text-[11px] font-semibold text-warning">
+                                        <Clock
+                                          aria-hidden="true"
+                                          strokeWidth={2}
+                                          className="h-3 w-3"
+                                        />
+                                        Chờ BS xác nhận
+                                      </span>
+                                    ))}
+                                </div>
+                              </td>
+                              <td className="px-4 py-4 align-top">
+                                {hasAnyResult ? (
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    onClick={() =>
+                                      setViewingResultOrderId(order.orderId)
+                                    }
+                                  >
+                                    {order.status === "COMPLETED"
+                                      ? order.acknowledgedAt
+                                        ? "Xem chi tiết KQ"
+                                        : "Xem & Xác nhận KQ"
+                                      : "Xem KQ từng phần"}
+                                  </Button>
+                                ) : (
+                                  <span className="text-text-muted">
+                                    Đang chờ kết quả
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                    {!orders.length && (
+                      <div className="p-8 text-center text-sm text-text-muted">
+                        Chưa có chỉ định cận lâm sàng.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </ClinicalSection>
+
+              <ClinicalSection
+                number="05"
+                title="Kết luận & Ký duyệt"
+                description="Chọn chẩn đoán xác định ICD-10, hướng xử trí và hoàn tất kết luận điều trị."
+              >
+                <Field label="Chẩn đoán xác định (ICD-10)">
+                  <IcdSearchPicker
+                    value={finalDiagnosis}
+                    disabled={!editable}
+                    onChange={(next) => {
+                      setFinalDiagnosis(next)
+                      setActionError("")
+                    }}
+                  />
+                  {preliminaryDiagnosis &&
+                    finalDiagnosis &&
+                    preliminaryDiagnosis.icd10Code !==
+                      finalDiagnosis.icd10Code && (
+                      <div className="mt-2 text-xs text-warning">
+                        Khác chẩn đoán sơ bộ:{" "}
+                        {preliminaryDiagnosis.icd10Code} -{" "}
+                        {preliminaryDiagnosis.diseaseName}
+                      </div>
+                    )}
+                </Field>
+
+                <Field label="Hướng xử trí sau khám">
+                  <select
+                    value={disposition}
+                    disabled={!editable}
+                    onChange={(event) =>
+                      setDisposition(event.target.value as SignOffDisposition)
+                    }
+                    className="w-full rounded-lg border border-border-subtle bg-canvas px-3 py-2.5 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/20 disabled:cursor-not-allowed disabled:bg-subsurface"
+                  >
+                    {DISPOSITION_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="mt-2 text-xs text-text-muted">
+                    Nếu người bệnh cần điều trị nội trú, vui lòng dùng nút{" "}
+                    <strong>Chỉ định nhập viện</strong> ở thanh thao tác bên dưới.
+                  </div>
+                </Field>
+
+                <Field label="Kết luận điều trị">
+                  <TextArea
+                    rows={5}
+                    value={signedSnapshot?.conclusion ?? treatmentConclusion}
+                    disabled={!editable}
+                    maxLength={2000}
+                    placeholder="Nhập kết luận điều trị và dặn dò bệnh nhân..."
+                    onChange={(event) => {
+                      setTreatmentConclusion(event.target.value)
+                      setActionError("")
+                    }}
+                  />
+                </Field>
+
+                {locked && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-strong border-l-4 border-l-text-secondary bg-subsurface p-4">
+                      <div>
+                        <div className="font-heading font-semibold text-text-primary">
+                          Bệnh án đã được khóa bất biến
+                        </div>
+                        <div className="mt-1 text-xs text-text-secondary">
+                          {signedSnapshot
+                            ? `Đã ký duyệt lúc ${formatAuditTimestamp(signedSnapshot.completedAt)}. `
+                            : ""}
+                          Dữ liệu gốc chỉ đọc; có thể bổ sung thông tin bằng
+                          phụ lục.
+                        </div>
+                      </div>
+                      <Button
+                        onClick={() =>
+                          setAddendumTarget({
+                            encounterId: examination.encounterId,
+                            patientName: patientSummary?.fullName ?? "Bệnh nhân",
+                            source: "current",
+                          })
+                        }
+                      >
+                        Thêm phụ lục bệnh án
+                      </Button>
+                    </div>
+                    {addenda.map((addendum, index) => (
+                      <div
+                        key={addendum.addendumId}
+                        className="rounded-xl border border-border-subtle border-l-4 border-l-brand-primary bg-surface p-4 shadow-clinical-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-sm font-semibold text-text-primary">
+                            Phụ lục {index + 1} · {addendum.createdByName}
+                          </div>
+                          <div className="font-mono text-xs text-text-muted">
+                            {formatAuditTimestamp(addendum.createdAt)}
+                          </div>
+                        </div>
+                        <div className="mt-1 text-xs font-semibold text-brand-deep">
+                          Lý do: {addendum.reason}
+                        </div>
+                        <div className="mt-2 text-sm leading-relaxed text-text-secondary">
+                          {addendum.content}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </ClinicalSection>
+            </div>
+          </>
+        )}
+      </main>
+
+      {examination && (
+        <div
+          className={`fixed inset-x-0 bottom-0 z-40 border-t border-border-subtle bg-surface/95 px-4 py-3 shadow-lg backdrop-blur sm:px-6 ${
+            embedded ? "lg:left-60" : ""
+          }`}
+        >
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-medium text-text-muted">
+              <Lock aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
+              {awaitingResults
+                ? "Đang chờ đầy đủ kết quả CLS trước khi ký duyệt."
+                : unacknowledgedCompleted
+                  ? "Cần xác nhận đã xem kết quả CLS trước khi ký duyệt."
+                  : "Sau khi ký duyệt, phiếu khám không thể chỉnh sửa trực tiếp."}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="ghost" onClick={onBackToQueue}>
+                Hủy
               </Button>
-            )}
-            <Button
-              variant="ghost"
-              className="border border-border-subtle"
-              disabled={locked || !draftDirty}
-              onClick={() => {
-                if (
-                  saveEncounterDraft(patient.id, {
-                    symptoms,
-                    diagnosis,
-                    finalDiagnosis,
-                    conclusion,
-                  })
-                ) {
-                  setDraftDirty(false)
-                  setNotice("Đã lưu bản nháp phiếu khám.")
-                }
-              }}
-            >
-              Lưu nháp
-            </Button>
-            <Button
-              variant="success"
-              disabled={locked}
-              onClick={completeExam}
-              title={
-                awaitingResults || !hasCompletedResult
-                  ? "Cần nhận đầy đủ kết quả CLS trước khi ký duyệt"
-                  : undefined
-              }
-            >
-              <Check aria-hidden="true" strokeWidth={1.75} className="mr-2 inline h-4 w-4" />
-              {locked ? "Phiếu khám đã khóa" : "Ký duyệt & Hoàn tất khám"}
-            </Button>
+              {canAdmitInpatient(user.role) && patientSummary && (
+                <Button
+                  variant="secondary"
+                  disabled={!editable || Boolean(admittedRecordId)}
+                  onClick={() => setAdmissionOpen(true)}
+                  title={
+                    admittedRecordId
+                      ? `Đang có bệnh án nội trú ${admittedRecordId}`
+                      : undefined
+                  }
+                >
+                  {admittedRecordId
+                    ? `Nội trú: ${admittedRecordId}`
+                    : "Chỉ định nhập viện"}
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                className="border border-border-subtle"
+                disabled={!editable || savingDraft || examPatch === null}
+                onClick={() => void saveDraft()}
+              >
+                {savingDraft ? "Đang lưu..." : "Lưu nháp"}
+              </Button>
+              <Button
+                variant="success"
+                disabled={!editable || signingOff}
+                onClick={() => void completeExam()}
+              >
+                <Check
+                  aria-hidden="true"
+                  strokeWidth={1.75}
+                  className="mr-2 inline h-4 w-4"
+                />
+                {locked
+                  ? "Phiếu khám đã khóa"
+                  : signingOff
+                    ? "Đang ký duyệt..."
+                    : "Ký duyệt & Hoàn tất khám"}
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {orderOpen && (
+      {orderOpen && examination && patientSummary && (
         <ClinicalOrderModal
-          patient={patient}
-          defaultDiagnosis={diagnosis}
+          encounterId={examination.encounterId}
+          patient={{
+            id: patientSummary.patientId,
+            name: patientSummary.fullName,
+            age: patientSummary.age,
+            gender: formatPatientGender(patientSummary.gender),
+            departmentLabel,
+          }}
+          defaultDiagnosis={
+            preliminaryDiagnosis
+              ? `${preliminaryDiagnosis.icd10Code} - ${preliminaryDiagnosis.diseaseName}`
+              : chiefComplaint
+          }
           existingPendingCodes={existingPendingCodes}
           onClose={() => setOrderOpen(false)}
-          onSubmitted={({
-            diagnosis: preliminaryDiagnosis,
-            serviceCodes,
-            services,
-            priority,
-            clinicalNote,
-          }) => {
-            const created = createClinicalOrders({
-              patient,
-              doctor: user.name,
-              diagnosis: preliminaryDiagnosis,
-              serviceCodes,
-              services,
-              priority,
-              clinicalNote,
-            })
-            setOrders(readClinicalOrders())
+          onCreated={(created) => {
+            setExamState((prev) => ({
+              ...prev,
+              orders: [created, ...prev.orders],
+              examination: prev.examination
+                ? {
+                    ...prev.examination,
+                    status: "AWAITING_LAB",
+                    editable: false,
+                  }
+                : null,
+            }))
             setOrderOpen(false)
             setNotice(
-              `Đã tạo phiếu cha ${created.id} gồm ${created.services.length} dịch vụ và chuyển ngay sang hàng đợi KTV.`,
+              `Đã tạo phiếu chỉ định ${created.orderId} gồm ${created.details.length} dịch vụ và gửi sang hàng đợi KTV.`,
             )
           }}
         />
       )}
 
-      {viewingResultOrder && (
+      {viewingResultOrder && examination && patientSummary && (
         <ClinicalOrderResultModal
+          encounterId={examination.encounterId}
           order={viewingResultOrder}
+          patientName={patientSummary.fullName}
+          patientId={patientSummary.patientId}
           onClose={() => setViewingResultOrderId(null)}
-          onAcknowledge={(orderId) => {
-            acknowledgeClinicalOrder(orderId, user.name)
-            setOrders(readClinicalOrders())
+          onAcknowledged={(updatedOrder) => {
+            const targetEncounterId = examination.encounterId
+            setExamState((prev) => ({
+              ...prev,
+              orders: prev.orders.map((o) =>
+                o.orderId === updatedOrder.orderId ? updatedOrder : o,
+              ),
+            }))
+            setViewingResultOrderId(null)
+            setRefreshErrorState(null)
             setNotice(
-              `Đã xác nhận xem đầy đủ kết quả phiếu ${orderId}.`,
+              `Đã xác nhận xem đầy đủ kết quả phiếu ${updatedOrder.orderId}.`,
             )
+            void encounterService
+              .getExamination(targetEncounterId)
+              .then((refreshedExam) => {
+                if (mountedEncounterRef.current !== targetEncounterId) return
+                setExamState((prev) => ({
+                  ...prev,
+                  examination: refreshedExam,
+                }))
+              })
+              .catch((err) => {
+                if (
+                  mountedEncounterRef.current !== targetEncounterId ||
+                  isAbortError(err)
+                ) {
+                  return
+                }
+                setRefreshErrorState({
+                  key: loadKey,
+                  message: getDetailedErrorMessage(
+                    err,
+                    "Đã xác nhận xem kết quả CLS nhưng không thể tải lại trạng thái phiếu khám. Vui lòng tải lại.",
+                  ),
+                })
+              })
           }}
         />
       )}
 
-      {viewingHistoryEncounter && (
+      {historyDrawer && (
         <HistoricalEncounterDrawer
-          patientName={patient.name}
-          patientId={patient.id}
-          encounter={viewingHistoryEncounter}
-          onClose={() => setViewingHistoryEncounter(null)}
-          onRequestAddendum={(encounter) =>
-            setAddendumTarget({ type: "historical", encounter })
+          examination={historyDrawer.examination}
+          addenda={historyDrawer.addenda}
+          orders={historyDrawer.orders}
+          onClose={() => setHistoryDrawer(null)}
+          onRequestAddendum={(targetId, targetPatientName) =>
+            setAddendumTarget({
+              encounterId: targetId,
+              patientName: targetPatientName,
+              source: "historical",
+            })
           }
         />
       )}
 
-      {admissionOpen && (
+      {admissionOpen && examination && patientSummary && (
         <AdmissionModal
           patient={{
-            code: patient.id,
-            name: patient.name,
-            age: patient.age,
-            gender: patient.gender,
-            encounterId: patient.encounterId,
+            code: patientSummary.patientId,
+            name: patientSummary.fullName,
+            age: patientSummary.age,
+            gender: formatPatientGender(patientSummary.gender),
+            encounterId: examination.encounterId,
           }}
           user={user}
-          defaultIcd={
-            (finalDiagnosis || diagnosis).match(/^([A-Z]\d{2}(?:\.\d+)?)\s*-/)?.[1] ?? ""
+          defaultIcd={(finalDiagnosis ?? preliminaryDiagnosis)?.icd10Code ?? ""}
+          defaultDiagnosis={
+            (finalDiagnosis ?? preliminaryDiagnosis)?.diseaseName ?? ""
           }
-          defaultDiagnosis={(finalDiagnosis || diagnosis).replace(/^[A-Z]\d{2}(?:\.\d+)?\s*-\s*/, "")}
           onClose={() => setAdmissionOpen(false)}
           onSuccess={(record) => {
-            const admissionDiagnosisLine = record.icd10
-              ? `${record.icd10.icd10Code} - ${record.icd10.diseaseName}`
-              : finalDiagnosis || record.admissionDiagnosis
-            lockEncounter(patient.id, {
-              symptoms,
-              diagnosis,
-              finalDiagnosis: admissionDiagnosisLine,
-              conclusion:
-                conclusion ||
-                `Chỉ định nhập viện, bệnh án ${record.inpatientId}, khoa ${record.treatmentDepartmentCode}`,
-            })
             setAdmissionOpen(false)
-            setAdmittedRecordId(record.inpatientId)
-            setLocked(true)
-            setDraftDirty(false)
+            setAdmittedRecord({
+              encounterId: examination.encounterId,
+              inpatientId: record.inpatientId,
+            })
+            setExamState((prev) => ({
+              ...prev,
+              examination: prev.examination
+                ? {
+                    ...prev.examination,
+                    status: record.sourceEncounter?.status ?? "COMPLETED",
+                    editable: false,
+                  }
+                : null,
+            }))
             setNotice(
-              `Đã tạo bệnh án nội trú ${record.inpatientId}. ${patient.name} đã vào hàng chờ xếp giường (${record.treatmentDepartmentCode}); mở mục Nội trú để xếp giường.`,
+              `Đã tạo bệnh án nội trú ${record.inpatientId}. ${patientSummary.fullName} đã vào hàng chờ xếp giường (${record.treatmentDepartmentCode}).`,
             )
           }}
         />
@@ -706,35 +1285,43 @@ export default function ClinicalExamPage({
 
       {addendumTarget && (
         <MedicalRecordAddendumModal
-          patientName={patient.name}
-          encounterId={
-            addendumTarget.type === "current"
-              ? patient.encounterId
-              : addendumTarget.encounter.encounterId
-          }
+          patientName={addendumTarget.patientName}
+          encounterId={addendumTarget.encounterId}
           onClose={() => setAddendumTarget(null)}
-          onSave={({ reason, content }) => {
-            if (addendumTarget.type === "current") {
-              addEncounterAddendum(patient.id, {
-                reason,
-                content,
-                author: user.name,
-              })
-              setAddenda(readEncounter(patient).addenda)
+          onSave={async (payload, idempotencyKey) => {
+            const { addendum, replayed } = await encounterService.createAddendum(
+              addendumTarget.encounterId,
+              payload,
+              idempotencyKey,
+            )
+            if (addendumTarget.source === "current") {
+              setExamState((prev) => ({
+                ...prev,
+                addenda: prev.addenda.some(
+                  (item) => item.addendumId === addendum.addendumId,
+                )
+                  ? prev.addenda
+                  : [...prev.addenda, addendum],
+              }))
             } else {
-              addHistoricalEncounterAddendum(
-                addendumTarget.encounter.encounterId,
-                {
-                  reason,
-                  content,
-                  author: user.name,
-                },
+              setHistoryDrawer((prev) =>
+                prev && prev.examination.encounterId === addendumTarget.encounterId
+                  ? {
+                      ...prev,
+                      addenda: prev.addenda.some(
+                        (item) => item.addendumId === addendum.addendumId,
+                      )
+                        ? prev.addenda
+                        : [...prev.addenda, addendum],
+                    }
+                  : prev,
               )
-              setHistoricalAddendaVersion((value) => value + 1)
             }
             setAddendumTarget(null)
             setNotice(
-              "Đã lưu phụ lục bệnh án. Nội dung gốc vẫn được giữ nguyên.",
+              replayed
+                ? `Phụ lục ${addendum.addendumId} đã được ghi nhận trước đó (chống trùng Idempotency-Key).`
+                : `Đã lưu phụ lục ${addendum.addendumId}. Nội dung gốc vẫn được giữ nguyên.`,
             )
           }}
         />
@@ -775,29 +1362,18 @@ function ClinicalSection({
   )
 }
 
-function OrderStatusBadge({ status }: { status: ClinicalOrder["status"] }) {
-  const styles = {
-    pending: "bg-warning-bg text-warning",
-    processing: "bg-info-bg text-info",
-    completed: "bg-normal-bg text-normal",
+function OrderStatusBadge({ status }: { status: string }) {
+  const meta = ORDER_STATUS_BADGE[status] ?? {
+    label: formatParaclinicalStatusLabel(status as BackendParaclinicalStatus),
+    badgeClass: "bg-subsurface text-text-secondary",
+    tooltip: status,
   }
-  const labels = {
-    pending: "Chờ thực hiện",
-    processing: "Đang thực hiện",
-    completed: "Đã có kết quả",
-  }
-  const explanations = {
-    pending: "Chờ thực hiện: Y lệnh đã gửi sang phòng cận lâm sàng, đang chờ tiếp nhận bệnh nhân/mẫu",
-    processing: "Đang thực hiện: Kỹ thuật viên đang tiến hành xét nghiệm / chụp chiếu",
-    completed: "Đã có kết quả: Đã hoàn tất và ký duyệt, sẵn sàng đối chiếu kết luận",
-  }
-
   return (
-    <Tooltip content={explanations[status]}>
+    <Tooltip content={meta.tooltip}>
       <span
-        className={`cursor-help inline-flex rounded-full px-3 py-1 text-xs font-semibold ${styles[status]}`}
+        className={`inline-flex cursor-help rounded-full px-3 py-1 text-xs font-semibold ${meta.badgeClass}`}
       >
-        {labels[status]}
+        {meta.label}
       </span>
     </Tooltip>
   )
@@ -843,66 +1419,154 @@ function Field({
   )
 }
 
-const ICD_OPTIONS: Array<[string, string]> = [
-  ["J00", "Viêm mũi họng cấp"],
-  ["J02", "Viêm họng cấp"],
-  ["J18.9", "Viêm phổi, không xác định tác nhân"],
-  ["I10", "Tăng huyết áp vô căn"],
-  ["E11.9", "Đái tháo đường típ 2 không biến chứng"],
-  ["K29.7", "Viêm dạ dày, không xác định"],
-  ["R07.4", "Đau ngực, không đặc hiệu"],
-]
-
-function IcdPicker({
+function IcdSearchPicker({
   value,
   onChange,
   disabled,
-  suggested,
 }: {
-  value: string
-  onChange: (value: string) => void
+  value: ExaminationDiagnosis | null
+  onChange: (value: ExaminationDiagnosis | null) => void
   disabled: boolean
-  suggested?: string
 }) {
+  const [query, setQuery] = useState("")
+  const [searchState, setSearchState] = useState<{
+    settledQuery: string
+    items: Icd10SuggestionResponse[]
+    error: string | null
+  }>({ settledQuery: "", items: [], error: null })
+
+  const trimmedQuery = query.trim()
+  const alnumCount = trimmedQuery.replace(/[^\p{L}\p{N}]/gu, "").length
+  const hasMinQuery = !disabled && alnumCount >= 2
+  const searching = hasMinQuery && searchState.settledQuery !== trimmedQuery
+
+  useEffect(() => {
+    if (!hasMinQuery) return
+    const controller = new AbortController()
+    let active = true
+
+    const timer = window.setTimeout(() => {
+      encounterService
+        .searchIcd10(trimmedQuery, 10, { signal: controller.signal })
+        .then((items) => {
+          if (!active) return
+          setSearchState({
+            settledQuery: trimmedQuery,
+            items,
+            error: null,
+          })
+        })
+        .catch((err) => {
+          if (!active || isAbortError(err)) return
+          setSearchState({
+            settledQuery: trimmedQuery,
+            items: [],
+            error: getDetailedErrorMessage(
+              err,
+              "Không thể tra cứu danh mục ICD-10.",
+            ),
+          })
+        })
+    }, 250)
+
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [hasMinQuery, trimmedQuery])
+
   return (
-    <>
-      <div className="relative">
-        <Search aria-hidden="true" strokeWidth={1.75} className="absolute left-3 top-3.5 h-4 w-4 text-text-muted" />
-        <TextInput
-          value={value}
-          disabled={disabled}
-          onChange={(event) => onChange(event.target.value)}
-          className="pl-10"
-          placeholder="Nhập mã hoặc tên bệnh"
-        />
-      </div>
-      {!disabled && (
-        <div className="mt-2 overflow-hidden rounded-lg border border-border-subtle bg-surface shadow-lg">
-          {ICD_OPTIONS.map(([code, label], index) => {
-            const isSuggested = code === suggested
-            return (
-              <Button
-                key={code}
-                variant="ghost"
-                className={`flex w-full items-center justify-between rounded-none px-4 py-3 text-left ${
-                  index ? "border-t border-border-subtle" : ""
-                } ${isSuggested ? "border-l-4 border-l-brand-primary bg-brand-surface text-brand-deep" : ""}`}
-                onClick={() => onChange(`${code} - ${label}`)}
-              >
-                <span>
-                  <span className="font-mono font-bold">{code}</span>
-                  {` - ${label}`}
-                </span>
-                {isSuggested && (
-                  <span className="rounded-full bg-brand-primary px-2 py-0.5 text-xs text-surface">
-                    Gợi ý phù hợp
-                  </span>
-                )}
-              </Button>
-            )
-          })}
+    <div className="space-y-2">
+      {value && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-primary/40 bg-brand-surface px-3.5 py-2.5 text-sm">
+          <div>
+            <span className="font-mono font-bold text-brand-deep">
+              {value.icd10Code}
+            </span>
+            <span className="text-text-primary"> — {value.diseaseName}</span>
+          </div>
+          {!disabled && (
+            <button
+              type="button"
+              onClick={() => onChange(null)}
+              aria-label="Xóa mã chẩn đoán đã chọn"
+              className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-1 text-xs font-semibold text-text-secondary hover:bg-surface hover:text-critical"
+            >
+              <X aria-hidden="true" className="h-3.5 w-3.5" />
+              Bỏ chọn
+            </button>
+          )}
         </div>
       )}
-    </>
+
+      {!disabled && (
+        <>
+          <div className="relative">
+            <Search
+              aria-hidden="true"
+              strokeWidth={1.75}
+              className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-text-muted"
+            />
+            <TextInput
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="pl-10"
+              placeholder="Nhập mã hoặc tên bệnh (tối thiểu 2 ký tự) để tìm từ danh mục ICD-10..."
+            />
+          </div>
+
+          {hasMinQuery && (
+            <div className="overflow-hidden rounded-lg border border-border-subtle bg-surface shadow-lg">
+              {searching ? (
+                <div className="px-4 py-3 text-xs text-text-muted">
+                  Đang tra cứu danh mục ICD-10...
+                </div>
+              ) : searchState.error ? (
+                <div className="px-4 py-3 text-xs font-semibold text-critical">
+                  {searchState.error}
+                </div>
+              ) : searchState.items.length === 0 ? (
+                <div className="px-4 py-3 text-xs text-text-muted">
+                  Không tìm thấy mã bệnh ICD-10 chuẩn. Vui lòng thử từ khóa khác.
+                </div>
+              ) : (
+                searchState.items.map((item, index) => (
+                  <button
+                    key={item.icd10Code}
+                    type="button"
+                    onClick={() => {
+                      onChange({
+                        icd10Code: item.icd10Code,
+                        diseaseName: item.diseaseNameVi,
+                      })
+                      setQuery("")
+                    }}
+                    className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition-colors hover:bg-brand-surface/70 ${
+                      index > 0 ? "border-t border-border-subtle" : ""
+                    }`}
+                  >
+                    <span>
+                      <span className="font-mono font-bold text-brand-deep">
+                        {item.icd10Code}
+                      </span>
+                      <span className="text-text-primary">
+                        {" "}
+                        - {item.diseaseNameVi}
+                      </span>
+                    </span>
+                    {item.specialtyGroup && (
+                      <span className="shrink-0 rounded-full bg-subsurface px-2 py-0.5 text-[11px] text-text-muted">
+                        {item.specialtyGroup}
+                      </span>
+                    )}
+                  </button>
+                ))
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
   )
 }

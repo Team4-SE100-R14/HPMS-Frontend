@@ -1,19 +1,21 @@
-import { useState } from "react";
-import Button from "@/components/ui/Button";
-import { AlertTriangle, X } from "@/components/ui/Icon";
-import Modal from "@/components/ui/Modal";
-import { TextArea, TextInput } from "@/components/ui/TextInput";
+import { useRef, useState } from "react"
+import Button from "@/components/ui/Button"
+import { AlertTriangle, X } from "@/components/ui/Icon"
+import Modal from "@/components/ui/Modal"
+import { TextArea, TextInput } from "@/components/ui/TextInput"
+import { createIdempotencyKey, getDetailedErrorMessage } from "@/services"
+import type { AddendumRequest } from "@/types/consultation"
 
-const REASON_MIN = 5;
-const REASON_MAX = 255;
-const CONTENT_MIN = 10;
-const CONTENT_MAX = 2000;
+const REASON_MIN = 5
+const REASON_MAX = 255
+const CONTENT_MIN = 10
+const CONTENT_MAX = 2000
 
 const QUICK_REASONS = [
   "Cập nhật phản hồi dung nạp thuốc của bệnh nhân",
   "Bổ sung kết quả cận lâm sàng trả muộn",
   "Hiệu chỉnh thông tin diễn tiến lâm sàng",
-];
+]
 
 export default function MedicalRecordAddendumModal({
   patientName,
@@ -21,37 +23,68 @@ export default function MedicalRecordAddendumModal({
   onClose,
   onSave,
 }: {
-  patientName: string;
-  encounterId: string;
-  onClose: () => void;
-  onSave: (payload: { reason: string; content: string }) => void;
+  patientName: string
+  encounterId: string
+  onClose: () => void
+  onSave: (payload: AddendumRequest, idempotencyKey: string) => Promise<void>
 }) {
-  const [reason, setReason] = useState("");
-  const [content, setContent] = useState("");
-  const [error, setError] = useState("");
+  const [reason, setReason] = useState("")
+  const [content, setContent] = useState("")
+  const [error, setError] = useState("")
+  const [submitting, setSubmitting] = useState(false)
+  const idempotencyRef = useRef<{ signature: string; key: string } | null>(null)
 
-  const trimmedReason = reason.trim();
-  const trimmedContent = content.trim();
+  const trimmedReason = reason.trim()
+  const trimmedContent = content.trim()
   const reasonValid =
-    trimmedReason.length >= REASON_MIN && trimmedReason.length <= REASON_MAX;
+    trimmedReason.length >= REASON_MIN && trimmedReason.length <= REASON_MAX
   const contentValid =
-    trimmedContent.length >= CONTENT_MIN && trimmedContent.length <= CONTENT_MAX;
+    trimmedContent.length >= CONTENT_MIN && trimmedContent.length <= CONTENT_MAX
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (submitting) return
     if (!reasonValid) {
       setError(
         `Lý do bổ sung phải dài từ ${REASON_MIN} đến ${REASON_MAX} ký tự.`,
-      );
-      return;
+      )
+      return
     }
     if (!contentValid) {
       setError(
         `Nội dung phụ lục phải dài từ ${CONTENT_MIN} đến ${CONTENT_MAX} ký tự.`,
-      );
-      return;
+      )
+      return
     }
-    onSave({ reason: trimmedReason, content: trimmedContent });
-  };
+
+    const signature = `${trimmedReason}\0${trimmedContent}`
+    if (
+      !idempotencyRef.current ||
+      idempotencyRef.current.signature !== signature
+    ) {
+      idempotencyRef.current = {
+        signature,
+        key: createIdempotencyKey("add"),
+      }
+    }
+
+    setError("")
+    setSubmitting(true)
+    try {
+      await onSave(
+        { reason: trimmedReason, content: trimmedContent },
+        idempotencyRef.current.key,
+      )
+    } catch (err) {
+      setError(
+        getDetailedErrorMessage(
+          err,
+          "Không thể lưu phụ lục bệnh án. Vui lòng thử lại.",
+        ),
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <Modal
@@ -94,8 +127,8 @@ export default function MedicalRecordAddendumModal({
           />
           <div>
             <span className="font-bold">Lưu ý:</span> Phiếu khám gốc đã bị khóa
-            bất biến. Mọi thông tin bổ sung sẽ được lưu thành phụ
-            lục độc lập kèm lý do và dấu thời gian.
+            bất biến. Mọi thông tin bổ sung sẽ được lưu thành phụ lục độc lập kèm
+            lý do và khóa chống gửi trùng (Idempotency-Key).
           </div>
         </div>
 
@@ -118,8 +151,8 @@ export default function MedicalRecordAddendumModal({
             value={reason}
             placeholder="Ví dụ: Cập nhật phản hồi sau dùng thuốc hoặc kết quả CLS trả muộn"
             onChange={(event) => {
-              setReason(event.target.value);
-              setError("");
+              setReason(event.target.value)
+              setError("")
             }}
           />
           <div className="flex flex-wrap gap-1.5 pt-1">
@@ -128,8 +161,8 @@ export default function MedicalRecordAddendumModal({
                 key={preset}
                 type="button"
                 onClick={() => {
-                  setReason(preset);
-                  setError("");
+                  setReason(preset)
+                  setError("")
                 }}
                 className="rounded-full border border-border-subtle bg-canvas px-2.5 py-1 text-xs text-text-secondary transition-colors hover:border-brand-primary hover:bg-brand-surface hover:text-brand-deep"
               >
@@ -159,8 +192,8 @@ export default function MedicalRecordAddendumModal({
             value={content}
             placeholder="Nhập diễn tiến lâm sàng, kết quả bổ sung hoặc hướng điều chỉnh cụ thể..."
             onChange={(event) => {
-              setContent(event.target.value);
-              setError("");
+              setContent(event.target.value)
+              setError("")
             }}
           />
         </div>
@@ -180,12 +213,12 @@ export default function MedicalRecordAddendumModal({
           Hủy
         </Button>
         <Button
-          disabled={!reasonValid || !contentValid}
-          onClick={handleSubmit}
+          disabled={submitting || !reasonValid || !contentValid}
+          onClick={() => void handleSubmit()}
         >
-          Lưu phụ lục
+          {submitting ? "Đang lưu phụ lục..." : "Lưu phụ lục"}
         </Button>
       </div>
     </Modal>
-  );
+  )
 }

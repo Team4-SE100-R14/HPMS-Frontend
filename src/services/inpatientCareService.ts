@@ -18,6 +18,7 @@ import type {
   TransferBedRequest,
 } from "@/types/inpatient";
 import type { BedUpdatedEvent } from "@/types/monitoring";
+import { createIdempotencyKey } from "./idempotency";
 import { httpClient } from "./httpClient";
 
 const BEDS_BASE = "/v1/beds";
@@ -127,15 +128,7 @@ export function isMaintenanceBedStatus(status?: BedStatus | string | null): bool
   return status === "MAINTENANCE" || status === "PENDING_DISINFECTION";
 }
 
-export function createIdempotencyKey(): string {
-  if (
-    typeof globalThis.crypto !== "undefined" &&
-    typeof globalThis.crypto.randomUUID === "function"
-  ) {
-    return globalThis.crypto.randomUUID();
-  }
-  return `idemp-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
-}
+export { createIdempotencyKey };
 
 function normalizePagedResult<T>(
   data: T[] | undefined,

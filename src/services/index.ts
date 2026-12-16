@@ -21,12 +21,14 @@ export {
   auditLogService,
 } from "./auditLogService";
 export { authService, clearMfaSetupCache } from "./authService";
+export { createIdempotencyKey } from "./idempotency";
 export {
   DEPARTMENT_EMERGENCY_CODE,
   DEPARTMENT_OUTPATIENT_CODE,
   ENCOUNTER_CALL_EVENT,
   ENCOUNTER_QUEUED_EVENT,
   encounterService,
+  fetchAllWaitingQueuePages,
   formatDepartmentLabel,
   formatWaitSince,
   isEmergencyQueueItem,
@@ -40,6 +42,7 @@ export {
 } from "./encounterService";
 export {
   buildQuantitativeMetricsResult,
+  formatParaclinicalStatusLabel,
   inferParaclinicalContentType,
   PARACLINICAL_ORDER_COMPLETED_EVENT,
   paraclinicalService,
@@ -89,7 +92,6 @@ export {
   applyBedUpdatedEvent,
   BED_STATUS_META,
   CARD_STATUS_META,
-  createIdempotencyKey,
   DISCHARGE_TEXT_MAX_LENGTH,
   DISCHARGE_TEXT_MIN_LENGTH,
   formatInpatientDateTime,

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react"
+import { useCallback, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import type { AuthUser } from "@/components/layout/TopNav"
 import { useAuth } from "@/hooks/useAuth"
@@ -70,6 +70,9 @@ export default function PhysicianDashboardPage() {
     }
   }
 
+  const [activeEncounterId, setActiveEncounterId] = useState<string | null>(
+    null,
+  )
   const [patientId, setPatientId] = useState("BN-2026-0901")
   const [workspace, setWorkspace] = useState<Workspace>("clinical")
   const [examOpen, setExamOpen] = useState(false)
@@ -77,7 +80,9 @@ export default function PhysicianDashboardPage() {
   const [soundEnabled, setSoundEnabled] = useState(true)
   const [clinicalDirty, setClinicalDirty] = useState(false)
   const [prescriptionDirty, setPrescriptionDirty] = useState(false)
-  const [clinicalSaveRequest, setClinicalSaveRequest] = useState(0)
+  const [queueRefreshTrigger, setQueueRefreshTrigger] = useState(0)
+  const [savingBeforeNavigation, setSavingBeforeNavigation] = useState(false)
+  const clinicalSaveHandlerRef = useRef<(() => Promise<boolean>) | null>(null)
   const [clinicalDiscardRequest, setClinicalDiscardRequest] = useState(0)
   const [prescriptionSaveRequest, setPrescriptionSaveRequest] = useState(0)
   const [prescriptionDiscardRequest, setPrescriptionDiscardRequest] =
@@ -95,7 +100,23 @@ export default function PhysicianDashboardPage() {
     setWardStatus(status)
   }, [])
 
+  const registerClinicalSaveDraft = useCallback(
+    (handler: (() => Promise<boolean>) | null) => {
+      clinicalSaveHandlerRef.current = handler
+    },
+    [],
+  )
+
   const applyNavigation = (intent: NavigationIntent) => {
+    const nextExamOpen =
+      typeof intent.examOpen === "boolean" ? intent.examOpen : examOpen
+    if (
+      intent.workspace === "clinical" &&
+      !nextExamOpen &&
+      (workspace !== "clinical" || examOpen)
+    ) {
+      setQueueRefreshTrigger((n) => n + 1)
+    }
     setWorkspace(intent.workspace)
     if (typeof intent.examOpen === "boolean") setExamOpen(intent.examOpen)
     if (intent.inpatientTab) setInpatientTab(intent.inpatientTab)
@@ -128,17 +149,35 @@ export default function PhysicianDashboardPage() {
     })
   }
 
-  const continuePendingNavigation = (save: boolean) => {
-    if (!pendingNavigation) return
+  const continuePendingNavigation = async (save: boolean) => {
+    if (!pendingNavigation || savingBeforeNavigation) return
+    const target = pendingNavigation
+
     if (workspace === "clinical" && examOpen && clinicalDirty) {
-      if (save) setClinicalSaveRequest((request) => request + 1)
-      else setClinicalDiscardRequest((request) => request + 1)
+      if (save) {
+        const saveHandler = clinicalSaveHandlerRef.current
+        if (saveHandler) {
+          setSavingBeforeNavigation(true)
+          let savedOk = false
+          try {
+            savedOk = await saveHandler()
+          } finally {
+            setSavingBeforeNavigation(false)
+          }
+          if (!savedOk) {
+            setPendingNavigation(null)
+            return
+          }
+        }
+      } else {
+        setClinicalDiscardRequest((request) => request + 1)
+      }
     }
     if (workspace === "prescription" && prescriptionDirty) {
       if (save) setPrescriptionSaveRequest((request) => request + 1)
       else setPrescriptionDiscardRequest((request) => request + 1)
     }
-    applyNavigation(pendingNavigation)
+    applyNavigation(target)
     setPendingNavigation(null)
   }
 
@@ -268,7 +307,9 @@ export default function PhysicianDashboardPage() {
                 user={user}
                 onLogout={onLogout}
                 embedded
-                onOpenExam={(nextPatientId) => {
+                refreshTrigger={queueRefreshTrigger}
+                onOpenExam={(nextEncounterId, nextPatientId) => {
+                  setActiveEncounterId(nextEncounterId)
                   setPatientId(nextPatientId)
                   setExamOpen(true)
                 }}
@@ -279,13 +320,14 @@ export default function PhysicianDashboardPage() {
             </div>
             <div className={examOpen ? "block" : "hidden"}>
               <ClinicalExamPage
-                key={`clinical-${clinicalSaveRequest}-${clinicalDiscardRequest}`}
+                key={`${activeEncounterId ?? "no-encounter"}-${clinicalDiscardRequest}`}
                 user={user}
                 onLogout={onLogout}
                 embedded
-                patientId={patientId}
+                encounterId={activeEncounterId}
+                onPatientResolved={setPatientId}
                 onDirtyChange={setClinicalDirty}
-                saveDraftRequest={clinicalSaveRequest}
+                onRegisterSaveDraft={registerClinicalSaveDraft}
                 onBackToQueue={() =>
                   requestNavigation({
                     workspace: "clinical",
@@ -361,6 +403,7 @@ export default function PhysicianDashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 bg-canvas px-6 py-4">
             <Button
               variant="ghost"
+              disabled={savingBeforeNavigation}
               onClick={() => setPendingNavigation(null)}
             >
               Ở lại trang
@@ -368,12 +411,16 @@ export default function PhysicianDashboardPage() {
             <div className="flex gap-2">
               <Button
                 variant="danger"
-                onClick={() => continuePendingNavigation(false)}
+                disabled={savingBeforeNavigation}
+                onClick={() => void continuePendingNavigation(false)}
               >
                 Không lưu
               </Button>
-              <Button onClick={() => continuePendingNavigation(true)}>
-                Lưu nháp và tiếp tục
+              <Button
+                disabled={savingBeforeNavigation}
+                onClick={() => void continuePendingNavigation(true)}
+              >
+                {savingBeforeNavigation ? "Đang lưu..." : "Lưu nháp và tiếp tục"}
               </Button>
             </div>
           </div>

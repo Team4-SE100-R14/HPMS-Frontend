@@ -1,28 +1,31 @@
-import Button from "@/components/ui/Button";
-import { Calendar, FileText, Lock, Plus, Stethoscope, User, X } from "@/components/ui/Icon";
-import Modal from "@/components/ui/Modal";
-import {
-  readHistoricalEncounterAddenda,
-  type HistoricalEncounter,
-} from "@/utils/clinicalWorkflow";
+import type { ReactNode } from "react"
+import Button from "@/components/ui/Button"
+import { Calendar, Lock, Plus, Stethoscope, User, X } from "@/components/ui/Icon"
+import Modal from "@/components/ui/Modal"
+import { formatDepartmentLabel } from "@/services"
+import type { AddendumResponse, ExaminationResponse } from "@/types/consultation"
+import type { ParaclinicalOrderResponse } from "@/types/paraclinical"
+import { formatAuditTimestamp } from "@/utils/auditLog"
 
 export default function HistoricalEncounterDrawer({
-  patientName,
-  patientId,
-  encounter,
+  examination,
+  addenda,
+  orders,
   onClose,
   onRequestAddendum,
 }: {
-  patientName: string;
-  patientId: string;
-  encounter: HistoricalEncounter;
-  onClose: () => void;
-  onRequestAddendum: (encounter: HistoricalEncounter) => void;
+  examination: ExaminationResponse
+  addenda: AddendumResponse[]
+  orders: ParaclinicalOrderResponse[]
+  onClose: () => void
+  onRequestAddendum: (encounterId: string, patientName: string) => void
 }) {
-  const allAddenda = [
-    ...encounter.addenda,
-    ...readHistoricalEncounterAddenda(encounter.encounterId),
-  ];
+  const patientName = examination.patient?.fullName ?? "Bệnh nhân"
+  const patientId = examination.patient?.patientId ?? "—"
+  const departmentName = examination.departmentCode
+    ? formatDepartmentLabel(examination.departmentCode)
+    : "—"
+  const isCompleted = examination.status === "COMPLETED" && !examination.editable
 
   return (
     <Modal
@@ -35,9 +38,9 @@ export default function HistoricalEncounterDrawer({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-md bg-brand-surface px-2.5 py-0.5 font-mono text-xs font-bold text-brand-deep">
-              {encounter.encounterId}
+              {examination.encounterId}
             </span>
-            {encounter.locked && (
+            {isCompleted && (
               <span className="inline-flex items-center gap-1 rounded-full bg-subsurface px-2.5 py-0.5 text-xs font-semibold text-text-secondary">
                 <Lock aria-hidden="true" strokeWidth={2} className="h-3 w-3" />
                 Đã khóa bất biến
@@ -48,14 +51,14 @@ export default function HistoricalEncounterDrawer({
             id="historical-encounter-title"
             className="mt-2 font-display text-xl font-semibold text-text-primary"
           >
-            Chi tiết Phiếu khám lịch sử
+            Chi tiết Phiếu khám
           </h2>
           <p
             id="historical-encounter-desc"
             className="mt-1 text-sm text-text-muted"
           >
             {patientName} (<span className="font-mono">{patientId}</span>) ·{" "}
-            {encounter.department}
+            {departmentName}
           </p>
         </div>
         <Button
@@ -71,19 +74,45 @@ export default function HistoricalEncounterDrawer({
       <div className="space-y-5 p-6">
         <div className="grid gap-3 sm:grid-cols-3">
           <MetaCard
-            icon={<Calendar aria-hidden="true" strokeWidth={1.75} className="h-4 w-4 text-brand-deep" />}
-            label="Ngày khám"
-            value={encounter.date}
+            icon={
+              <Calendar
+                aria-hidden="true"
+                strokeWidth={1.75}
+                className="h-4 w-4 text-brand-deep"
+              />
+            }
+            label="Bắt đầu khám"
+            value={
+              examination.startedAt
+                ? formatAuditTimestamp(examination.startedAt)
+                : "—"
+            }
           />
           <MetaCard
-            icon={<User aria-hidden="true" strokeWidth={1.75} className="h-4 w-4 text-brand-deep" />}
-            label="Bác sĩ khám"
-            value={encounter.doctor}
+            icon={
+              <User
+                aria-hidden="true"
+                strokeWidth={1.75}
+                className="h-4 w-4 text-brand-deep"
+              />
+            }
+            label="Trạng thái"
+            value={isCompleted ? "Đã hoàn tất" : examination.status}
           />
           <MetaCard
-            icon={<Stethoscope aria-hidden="true" strokeWidth={1.75} className="h-4 w-4 text-brand-deep" />}
-            label="Chẩn đoán ICD-10"
-            value={`${encounter.diagnosisCode} - ${encounter.diagnosisName}`}
+            icon={
+              <Stethoscope
+                aria-hidden="true"
+                strokeWidth={1.75}
+                className="h-4 w-4 text-brand-deep"
+              />
+            }
+            label="Chẩn đoán xác định ICD-10"
+            value={
+              examination.finalDiagnosis
+                ? `${examination.finalDiagnosis.icd10Code} - ${examination.finalDiagnosis.diseaseName}`
+                : "—"
+            }
           />
         </div>
 
@@ -93,7 +122,7 @@ export default function HistoricalEncounterDrawer({
               Lý do khám
             </div>
             <div className="mt-1 text-sm font-medium text-text-primary">
-              {encounter.chiefComplaint}
+              {examination.chiefComplaint || "—"}
             </div>
           </div>
           <div>
@@ -101,82 +130,65 @@ export default function HistoricalEncounterDrawer({
               Triệu chứng lâm sàng
             </div>
             <div className="mt-1 text-sm leading-relaxed text-text-secondary">
-              {encounter.symptoms}
+              {examination.clinicalSymptoms || "—"}
             </div>
           </div>
-          {encounter.paraclinicalSummary && (
+          {examination.preliminaryDiagnosis && (
             <div>
               <div className="text-xs font-bold uppercase tracking-wide text-text-muted">
-                Tóm tắt cận lâm sàng
+                Chẩn đoán sơ bộ
               </div>
-              <div className="mt-1 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-sm text-text-secondary">
-                {encounter.paraclinicalSummary}
+              <div className="mt-1 text-sm text-text-secondary">
+                {examination.preliminaryDiagnosis.icd10Code} -{" "}
+                {examination.preliminaryDiagnosis.diseaseName}
               </div>
             </div>
           )}
-          <div>
-            <div className="text-xs font-bold uppercase tracking-wide text-text-muted">
-              Kết luận điều trị
-            </div>
-            <div className="mt-1 text-sm leading-relaxed text-text-primary">
-              {encounter.conclusion}
-            </div>
-          </div>
         </div>
 
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-text-muted">
-            <FileText aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
-            Đơn thuốc đã kê ({encounter.medications.length})
+        {orders.length > 0 && (
+          <div className="space-y-2">
+            <div className="text-xs font-bold uppercase tracking-wide text-text-muted">
+              Phiếu chỉ định cận lâm sàng ({orders.length})
+            </div>
+            <div className="space-y-2">
+              {orders.map((order) => (
+                <div
+                  key={order.orderId}
+                  className="rounded-xl border border-border-subtle bg-surface p-3.5 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-bold text-brand-deep">
+                      {order.orderId}
+                    </span>
+                    <span className="text-text-muted">{order.status}</span>
+                  </div>
+                  <div className="mt-1 text-text-secondary">
+                    {order.details.map((d) => d.serviceName).join(", ")}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
-          {encounter.medications.length ? (
-            <div className="overflow-hidden rounded-xl border border-border-subtle">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-subsurface text-xs uppercase tracking-wide text-text-muted">
-                  <tr>
-                    <th className="px-4 py-2.5 font-semibold">Tên thuốc</th>
-                    <th className="px-4 py-2.5 font-semibold">Liều dùng</th>
-                    <th className="px-4 py-2.5 font-semibold">Thời gian</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border-subtle bg-surface">
-                  {encounter.medications.map((med) => (
-                    <tr key={med.name}>
-                      <td className="px-4 py-2.5 font-medium text-text-primary">
-                        {med.name}
-                      </td>
-                      <td className="px-4 py-2.5 text-text-secondary">
-                        {med.dosage}
-                      </td>
-                      <td className="px-4 py-2.5 font-mono text-xs text-text-muted">
-                        {med.duration}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-border-subtle bg-canvas p-4 text-sm text-text-muted">
-              Không kê đơn thuốc trong lượt khám này.
-            </div>
-          )}
-        </div>
+        )}
 
         <div className="space-y-3 border-t border-border-subtle pt-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="text-sm font-semibold text-text-primary">
-                Phụ lục bệnh án ({allAddenda.length})
+                Phụ lục bệnh án ({addenda.length})
               </div>
               <div className="text-xs text-text-muted">
-                Bác sĩ đang điều trị có thể thêm phụ lục mà không sửa nội dung gốc.
+                Bác sĩ đang điều trị có thể thêm phụ lục mà không sửa nội dung
+                gốc.
               </div>
             </div>
-            {encounter.locked && (
+            {isCompleted && (
               <Button
                 size="sm"
-                onClick={() => onRequestAddendum(encounter)}
+                onClick={() =>
+                  onRequestAddendum(examination.encounterId, patientName)
+                }
               >
                 <Plus aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
                 Thêm phụ lục
@@ -184,27 +196,24 @@ export default function HistoricalEncounterDrawer({
             )}
           </div>
 
-          {allAddenda.length ? (
+          {addenda.length ? (
             <div className="space-y-2.5">
-              {allAddenda.map((item, idx) => (
+              {addenda.map((item, idx) => (
                 <div
-                  key={item.id}
+                  key={item.addendumId}
                   className="rounded-xl border border-border-subtle border-l-4 border-l-brand-primary bg-surface p-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-bold text-text-primary">
-                      Phụ lục #{idx + 1}
-                      {item.author ? ` · ${item.author}` : ""}
+                      Phụ lục #{idx + 1} · {item.createdByName}
                     </span>
                     <span className="font-mono text-text-muted">
-                      {item.createdAt}
+                      {formatAuditTimestamp(item.createdAt)}
                     </span>
                   </div>
-                  {item.reason && (
-                    <div className="mt-1 text-xs font-semibold text-brand-deep">
-                      Lý do: {item.reason}
-                    </div>
-                  )}
+                  <div className="mt-1 text-xs font-semibold text-brand-deep">
+                    Lý do: {item.reason}
+                  </div>
                   <div className="mt-1.5 text-sm leading-relaxed text-text-secondary">
                     {item.content}
                   </div>
@@ -225,7 +234,7 @@ export default function HistoricalEncounterDrawer({
         </Button>
       </div>
     </Modal>
-  );
+  )
 }
 
 function MetaCard({
@@ -233,9 +242,9 @@ function MetaCard({
   label,
   value,
 }: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
+  icon: ReactNode
+  label: string
+  value: string
 }) {
   return (
     <div className="rounded-xl border border-border-subtle bg-surface p-3.5">
@@ -247,6 +256,5 @@ function MetaCard({
         {value}
       </div>
     </div>
-  );
+  )
 }
-
