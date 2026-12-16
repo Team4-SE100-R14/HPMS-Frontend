@@ -295,7 +295,7 @@ export default function IcdPatternReport({
             </Button>
           </div>
         </Notice>
-      ) : !report || report.empty ? (
+      ) : !report ? (
         <EmptyReport message="Không có dữ liệu chẩn đoán ICD-10 hợp lệ trong khoảng thời gian và bộ lọc đã chọn." />
       ) : (
         <div className="space-y-6">
@@ -307,90 +307,96 @@ export default function IcdPatternReport({
             </Notice>
           )}
 
-          <div className="grid gap-4 sm:grid-cols-3">
-            <ReportKpi
-              label="Ca có mã ICD-10 hợp lệ"
-              value={formatIntegerVi(report.validCases)}
-              tone="green"
-            />
-            <ReportKpi
-              label="Ca chưa ánh xạ mã ICD-10"
-              value={formatIntegerVi(report.unmappedCases)}
-              tone={report.unmappedCases > 0 ? "amber" : "default"}
-            />
-            <ReportKpi
-              label="Chẩn đoán phổ biến nhất"
-              value={topLead ? topLead.icd10Code : "—"}
-              tone="blue"
-              note={
-                topLead
-                  ? `${topLead.diseaseNameVi} · ${formatIntegerVi(topLead.caseCount)} ca (${formatPercentVi(topLead.percentage)})`
-                  : undefined
-              }
-            />
-          </div>
+          {report.empty ? (
+            <EmptyReport message="Không có dữ liệu chẩn đoán ICD-10 hợp lệ trong khoảng thời gian và bộ lọc đã chọn." />
+          ) : (
+            <>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <ReportKpi
+                  label="Ca có mã ICD-10 hợp lệ"
+                  value={formatIntegerVi(report.validCases)}
+                  tone="green"
+                />
+                <ReportKpi
+                  label="Ca chưa ánh xạ mã ICD-10"
+                  value={formatIntegerVi(report.unmappedCases)}
+                  tone={report.unmappedCases > 0 ? "amber" : "default"}
+                />
+                <ReportKpi
+                  label="Chẩn đoán phổ biến nhất"
+                  value={topLead ? topLead.icd10Code : "—"}
+                  tone="blue"
+                  note={
+                    topLead
+                      ? `${topLead.diseaseNameVi} · ${formatIntegerVi(topLead.caseCount)} ca (${formatPercentVi(topLead.percentage)})`
+                      : undefined
+                  }
+                />
+              </div>
 
-          <BarList
-            title="Các mã ICD-10 phổ biến nhất"
-            subtitle={`Hiển thị tối đa ${Math.min(10, items.length)} mã dẫn đầu trong kỳ`}
-            rows={items.slice(0, 10).map((item, index) => ({
-              label: `${item.icd10Code} · ${item.diseaseNameVi} (${formatIntegerVi(item.caseCount)})`,
-              value: formatPercentVi(item.percentage),
-              percent: (item.caseCount / maxCaseCount) * 100,
-              color: BAR_COLORS[index % BAR_COLORS.length],
-            }))}
-          />
+              <BarList
+                title="Các mã ICD-10 phổ biến nhất"
+                subtitle={`Hiển thị tối đa ${Math.min(10, items.length)} mã dẫn đầu trong kỳ`}
+                rows={items.slice(0, 10).map((item, index) => ({
+                  label: `${item.icd10Code} · ${item.diseaseNameVi} (${formatIntegerVi(item.caseCount)})`,
+                  value: formatPercentVi(item.percentage),
+                  percent: (item.caseCount / maxCaseCount) * 100,
+                  color: BAR_COLORS[index % BAR_COLORS.length],
+                }))}
+              />
 
-          <ReportPanel
-            title={`Bảng xếp hạng Top ${report.top} chẩn đoán ICD-10`}
-            subtitle="Sắp xếp theo số ca giảm dần"
-          >
-            <table className="w-full min-w-[720px]">
-              <thead>
-                <tr className="bg-subsurface">
-                  <th className={TH}>Hạng</th>
-                  <th className={TH}>Mã ICD-10</th>
-                  <th className={TH}>Tên bệnh</th>
-                  <th className={`${TH} text-right`}>Số ca</th>
-                  <th className={`${TH} text-right`}>Tỷ lệ</th>
-                </tr>
-              </thead>
-              <tbody>
-                {paginatedRows.map((row) => (
-                  <tr className={TR_HOVER} key={`${row.rank}-${row.icd10Code}`}>
-                    <td className={TD}>#{row.rank}</td>
-                    <td className={TD}>
-                      <strong className="text-brand-deep">
-                        {row.icd10Code}
-                      </strong>
-                    </td>
-                    <td className={`${TD} font-semibold text-text-primary`}>
-                      {row.diseaseNameVi}
-                    </td>
-                    <td className={`${TD} text-right font-bold text-text-primary`}>
-                      {formatIntegerVi(row.caseCount)}
-                    </td>
-                    <td className={`${TD} text-right`}>
-                      {formatPercentVi(row.percentage)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <Pagination
-              currentPage={Math.min(icdPage, totalIcdPages)}
-              totalPages={totalIcdPages}
-              totalItems={items.length}
-              pageSize={icdPageSize}
-              onPageChange={setIcdPage}
-              onPageSizeChange={(size) => {
-                setIcdPageSize(size)
-                setIcdPage(1)
-              }}
-              pageSizeOptions={[5, 10, 20, 50]}
-              itemLabel="chẩn đoán"
-            />
-          </ReportPanel>
+              <ReportPanel
+                title={`Bảng xếp hạng Top ${report.top} chẩn đoán ICD-10`}
+                subtitle="Sắp xếp theo số ca giảm dần"
+              >
+                <table className="w-full min-w-[720px]">
+                  <thead>
+                    <tr className="bg-subsurface">
+                      <th className={TH}>Hạng</th>
+                      <th className={TH}>Mã ICD-10</th>
+                      <th className={TH}>Tên bệnh</th>
+                      <th className={`${TH} text-right`}>Số ca</th>
+                      <th className={`${TH} text-right`}>Tỷ lệ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paginatedRows.map((row) => (
+                      <tr className={TR_HOVER} key={`${row.rank}-${row.icd10Code}`}>
+                        <td className={TD}>#{row.rank}</td>
+                        <td className={TD}>
+                          <strong className="text-brand-deep">
+                            {row.icd10Code}
+                          </strong>
+                        </td>
+                        <td className={`${TD} font-semibold text-text-primary`}>
+                          {row.diseaseNameVi}
+                        </td>
+                        <td className={`${TD} text-right font-bold text-text-primary`}>
+                          {formatIntegerVi(row.caseCount)}
+                        </td>
+                        <td className={`${TD} text-right`}>
+                          {formatPercentVi(row.percentage)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <Pagination
+                  currentPage={Math.min(icdPage, totalIcdPages)}
+                  totalPages={totalIcdPages}
+                  totalItems={items.length}
+                  pageSize={icdPageSize}
+                  onPageChange={setIcdPage}
+                  onPageSizeChange={(size) => {
+                    setIcdPageSize(size)
+                    setIcdPage(1)
+                  }}
+                  pageSizeOptions={[5, 10, 20, 50]}
+                  itemLabel="chẩn đoán"
+                />
+              </ReportPanel>
+            </>
+          )}
         </div>
       )}
     </div>

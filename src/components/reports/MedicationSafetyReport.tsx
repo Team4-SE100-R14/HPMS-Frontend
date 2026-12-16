@@ -182,21 +182,36 @@ export default function MedicationSafetyReport({
   const doctors = report?.doctors ?? []
   const missingChecks = report?.missingChecks ?? []
 
+  const totalPairPages = Math.max(1, Math.ceil(topPairs.length / pairPageSize))
+  const safePairPage = Math.min(pairPage, totalPairPages)
+  const totalOverridePages = Math.max(
+    1,
+    Math.ceil(overrides.length / overridePageSize),
+  )
+  const safeOverridePage = Math.min(overridePage, totalOverridePages)
+  const totalDoctorPages = Math.max(1, Math.ceil(doctors.length / doctorPageSize))
+  const safeDoctorPage = Math.min(doctorPage, totalDoctorPages)
+  const totalMissingPages = Math.max(
+    1,
+    Math.ceil(missingChecks.length / missingPageSize),
+  )
+  const safeMissingPage = Math.min(missingPage, totalMissingPages)
+
   const pagedPairs = topPairs.slice(
-    (pairPage - 1) * pairPageSize,
-    pairPage * pairPageSize,
+    (safePairPage - 1) * pairPageSize,
+    safePairPage * pairPageSize,
   )
   const pagedOverrides = overrides.slice(
-    (overridePage - 1) * overridePageSize,
-    overridePage * overridePageSize,
+    (safeOverridePage - 1) * overridePageSize,
+    safeOverridePage * overridePageSize,
   )
   const pagedDoctors = doctors.slice(
-    (doctorPage - 1) * doctorPageSize,
-    doctorPage * doctorPageSize,
+    (safeDoctorPage - 1) * doctorPageSize,
+    safeDoctorPage * doctorPageSize,
   )
   const pagedMissing = missingChecks.slice(
-    (missingPage - 1) * missingPageSize,
-    missingPage * missingPageSize,
+    (safeMissingPage - 1) * missingPageSize,
+    safeMissingPage * missingPageSize,
   )
 
   const today = getHospitalTodayIso()
@@ -503,8 +518,8 @@ export default function MedicationSafetyReport({
                 </tbody>
               </table>
               <Pagination
-                currentPage={pairPage}
-                totalPages={Math.max(1, Math.ceil(topPairs.length / pairPageSize))}
+                currentPage={safePairPage}
+                totalPages={totalPairPages}
                 totalItems={topPairs.length}
                 pageSize={pairPageSize}
                 onPageChange={setPairPage}
@@ -573,8 +588,8 @@ export default function MedicationSafetyReport({
                 </tbody>
               </table>
               <Pagination
-                currentPage={doctorPage}
-                totalPages={Math.max(1, Math.ceil(doctors.length / doctorPageSize))}
+                currentPage={safeDoctorPage}
+                totalPages={totalDoctorPages}
                 totalItems={doctors.length}
                 pageSize={doctorPageSize}
                 onPageChange={setDoctorPage}
@@ -646,8 +661,8 @@ export default function MedicationSafetyReport({
               </tbody>
             </table>
             <Pagination
-              currentPage={overridePage}
-              totalPages={Math.max(1, Math.ceil(overrides.length / overridePageSize))}
+              currentPage={safeOverridePage}
+              totalPages={totalOverridePages}
               totalItems={overrides.length}
               pageSize={overridePageSize}
               onPageChange={setOverridePage}
@@ -704,8 +719,8 @@ export default function MedicationSafetyReport({
               </tbody>
             </table>
             <Pagination
-              currentPage={missingPage}
-              totalPages={Math.max(1, Math.ceil(missingChecks.length / missingPageSize))}
+              currentPage={safeMissingPage}
+              totalPages={totalMissingPages}
               totalItems={missingChecks.length}
               pageSize={missingPageSize}
               onPageChange={setMissingPage}

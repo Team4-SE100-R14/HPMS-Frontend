@@ -48,6 +48,11 @@ const FALLBACK_INPATIENT_DEPARTMENTS: readonly DepartmentOption[] = [
   { code: "DEP_INPATIENT", name: getDepartmentName("DEP_INPATIENT") },
 ]
 
+function resolveDepartmentLabel(code: string, name?: string | null): string {
+  const trimmed = name?.trim()
+  return trimmed || getDepartmentName(code)
+}
+
 const DEPT_COLORS = [
   "bg-brand-primary",
   "bg-cta",
@@ -131,7 +136,10 @@ export default function BedCapacityReport({
           setDepartmentOptions(
             res.departments.map((dept) => ({
               code: dept.departmentCode,
-              name: getDepartmentName(dept.departmentCode),
+              name: resolveDepartmentLabel(
+                dept.departmentCode,
+                dept.departmentName,
+              ),
             })),
           )
         }
@@ -330,7 +338,7 @@ export default function BedCapacityReport({
             subtitle="Tại thời điểm thống kê"
             badge="Mục tiêu ≤ 85%"
             rows={report.departments.map((item, idx) => ({
-              label: `${getDepartmentName(item.departmentCode)} (${formatIntegerVi(item.statusCounts.occupied)}/${formatIntegerVi(item.totalBeds)})`,
+              label: `${resolveDepartmentLabel(item.departmentCode, item.departmentName)} (${formatIntegerVi(item.statusCounts.occupied)}/${formatIntegerVi(item.totalBeds)})`,
               value: formatPercentVi(item.occupancyRate),
               percent: item.occupancyRate ?? 0,
               color: DEPT_COLORS[idx % DEPT_COLORS.length],
@@ -401,7 +409,9 @@ export default function BedCapacityReport({
                             </strong>
                           </td>
                           <td className={TD}>
-                            {getDepartmentName(item.departmentCode)}
+                            {departmentOptions.find(
+                              (opt) => opt.code === item.departmentCode,
+                            )?.name ?? getDepartmentName(item.departmentCode)}
                           </td>
                           <td className={TD}>
                             {formatAuditTimestamp(item.startTime)}

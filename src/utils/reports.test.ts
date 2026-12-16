@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { ERROR_CODE_MESSAGES } from "@/services/apiError";
+import { ApiError, ERROR_CODE_MESSAGES } from "@/services/apiError";
 import {
   formatBedReleaseReason,
   formatDaysVi,
   formatIntegerVi,
   formatPercentVi,
+  formatReportError,
   parseContentDispositionFileName,
   validateReportDateRange,
 } from "./reports";
@@ -53,6 +54,22 @@ describe("report utilities", () => {
     expect(parseContentDispositionFileName(null, "fallback.pdf")).toBe(
       "fallback.pdf",
     );
+  });
+
+  it("prioritizes Vietnamese ERROR_CODE_MESSAGES for RPT_001 and RPT_002 over English backend messages", () => {
+    const rpt001 = new ApiError({
+      status: 400,
+      errorCode: "RPT_001",
+      message: "Start date cannot exceed end date.",
+    });
+    const rpt002 = new ApiError({
+      status: 400,
+      errorCode: "RPT_002",
+      message: "End date cannot be in the future.",
+    });
+
+    expect(formatReportError(rpt001)).toBe(ERROR_CODE_MESSAGES.RPT_001);
+    expect(formatReportError(rpt002)).toBe(ERROR_CODE_MESSAGES.RPT_002);
   });
 });
 

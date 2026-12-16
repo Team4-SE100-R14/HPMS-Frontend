@@ -183,7 +183,7 @@ export function formatReportError(
       return "Bạn không có quyền truy cập báo cáo này.";
     }
     if (error.errorCode && error.errorCode in ERROR_CODE_MESSAGES) {
-      return error.message || ERROR_CODE_MESSAGES[error.errorCode];
+      return ERROR_CODE_MESSAGES[error.errorCode] || error.message;
     }
   }
   return getErrorMessage(error, fallback);
