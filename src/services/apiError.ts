@@ -214,6 +214,21 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   RPT_011: "Bạn không có quyền xuất báo cáo này.",
   RPT_012: "Không có báo cáo với mã này.",
   RPT_013: "Xuất báo cáo thất bại. Vui lòng thử lại sau.",
+  RPT_014:
+    "Tháng đánh giá không hợp lệ. Vui lòng dùng định dạng YYYY-MM và không chọn tháng trong tương lai.",
+  RPT_015:
+    "Báo cáo AI cho tháng này vừa được kích hoạt gần đây. Vui lòng chờ hết thời gian hồi (15 phút) trước khi kích hoạt lại.",
+  RPT_016: "Mã xác thực trích xuất dữ liệu phân tích bị thiếu hoặc không hợp lệ.",
+  RPT_017:
+    "Tùy chọn báo cáo AI không hợp lệ. Số tháng so sánh phải từ 1–12 và số bệnh lý hàng đầu từ 1–15.",
+  RPT_018:
+    "Địa chỉ người nhận không hợp lệ với kênh đã chọn (Email hoặc Telegram Chat ID).",
+  RPT_019: "Người nhận này đã được cấu hình cho kênh đã chọn.",
+  RPT_020: "Không tìm thấy người nhận báo cáo AI.",
+  RPT_021: "Mã xác thực phản hồi từ đường ống AI bị thiếu hoặc không hợp lệ.",
+  RPT_022: "Dữ liệu phản hồi từ đường ống AI không hợp lệ.",
+  RPT_023:
+    "Báo cáo đã xác minh chưa sẵn sàng tải về (chưa có tệp S3 hoặc bộ lưu trữ chưa cấu hình).",
 };
 
 const HTTP_STATUS_MESSAGES: Readonly<Record<number, string>> = {

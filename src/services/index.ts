@@ -21,6 +21,27 @@ export {
   auditLogService,
 } from "./auditLogService";
 export {
+  AI_REPORT_COOLDOWN_MINUTES,
+  AI_REPORT_COOLDOWN_MS,
+  AI_REPORT_DEFAULT_MONTHS_COUNT,
+  AI_REPORT_DEFAULT_TOP_DISEASES,
+  AI_REPORT_DISCLAIMER,
+  AI_REPORT_MAX_MONTHS_COUNT,
+  AI_REPORT_MAX_TOP_DISEASES,
+  AI_REPORT_MIN_MONTHS_COUNT,
+  AI_REPORT_MIN_TOP_DISEASES,
+  aiReportService,
+  formatCooldownRemaining,
+  formatMonthLabelVi,
+  formatYearMonth,
+  getCurrentHospitalMonth,
+  getDefaultAiReportMonth,
+  getRecentAiReportMonths,
+  isSafeAiReportDownloadUrl,
+  parseAiInsightFull,
+  validateAiReportRecipientInput,
+} from "./aiReportService";
+export {
   ALL_DEPARTMENTS_SCOPE,
   BED_HISTORY_DEFAULT_PAGE_SIZE,
   BED_HISTORY_MAX_PAGE_SIZE,

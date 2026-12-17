@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { AuthUser } from "@/types/account";
 import { OUTCOME_META } from "@/utils/reports";
+import AiReportPanel from "./AiReportPanel";
 import BedCapacityReport from "./BedCapacityReport";
 import IcdPatternReport from "./IcdPatternReport";
 import MedicationSafetyReport from "./MedicationSafetyReport";
@@ -143,6 +144,39 @@ describe("Operational reports UI", () => {
     );
     expect(empty).toContain("0 · 0,0%");
     expect(empty).not.toContain("NaN");
+  });
+
+  it("renders AiReportPanel for admin with trigger CTA, month selector, mandatory disclaimer, and recipients panel", () => {
+    const html = renderToStaticMarkup(
+      <AiReportPanel user={ADMIN_USER} onNotify={() => {}} />,
+    );
+
+    expect(html).toContain("Báo cáo phân tích điều hành AI");
+    expect(html).toContain("Tạo báo cáo AI");
+    expect(html).toContain("ai-report-month");
+    expect(html).toContain("Lưu ý miễn trừ trách nhiệm trí tuệ nhân tạo");
+    expect(html).toContain("Lịch sử báo cáo AI các tháng gần đây");
+    expect(html).toContain("Danh sách người nhận báo cáo AI");
+    assertNoForbiddenMock(html);
+  });
+
+  it("does not render AiReportPanel for non-admin roles", () => {
+    const doctorUser: AuthUser = {
+      id: "DOC-1",
+      name: "Bác sĩ",
+      role: "physician",
+      department: "Nội tổng quát",
+    };
+
+    const panelHtml = renderToStaticMarkup(
+      <AiReportPanel user={doctorUser} onNotify={() => {}} />,
+    );
+    expect(panelHtml).toBe("");
+
+    const pageHtml = renderToStaticMarkup(
+      <ReportsPage user={doctorUser} activeReport="rpt07" />,
+    );
+    expect(pageHtml).not.toContain("Báo cáo phân tích điều hành AI");
   });
 });
 
