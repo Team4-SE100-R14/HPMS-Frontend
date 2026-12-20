@@ -214,6 +214,20 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   RPT_011: "Bạn không có quyền xuất báo cáo này.",
   RPT_012: "Không có báo cáo với mã này.",
   RPT_013: "Xuất báo cáo thất bại. Vui lòng thử lại sau.",
+  RPT_014: "Tháng đánh giá không hợp lệ. Vui lòng dùng định dạng YYYY-MM.",
+  RPT_015:
+    "Báo cáo AI cho tháng này vừa được kích hoạt trong vòng 15 phút gần đây. Vui lòng chờ hết thời gian hồi trước khi chạy lại.",
+  RPT_016: "Thiếu hoặc sai mã xác thực trích xuất dữ liệu phân tích.",
+  RPT_017:
+    "Cấu hình báo cáo AI không hợp lệ. Số tháng so sánh phải từ 1–12 và số bệnh lý hàng đầu từ 1–15.",
+  RPT_018:
+    "Địa chỉ người nhận báo cáo AI không hợp lệ đối với kênh đã chọn.",
+  RPT_019: "Người nhận này đã được cấu hình cho kênh gửi tương ứng.",
+  RPT_020: "Không tìm thấy người nhận báo cáo AI này.",
+  RPT_021: "Thiếu hoặc sai mã xác thực phản hồi đường ống báo cáo AI.",
+  RPT_022: "Dữ liệu phản hồi từ đường ống báo cáo AI không hợp lệ.",
+  RPT_023:
+    "Báo cáo đã xác minh hiện chưa thể tải xuống (chưa có tệp lưu trữ trên S3).",
 };
 
 const HTTP_STATUS_MESSAGES: Readonly<Record<number, string>> = {

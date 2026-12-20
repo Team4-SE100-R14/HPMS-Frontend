@@ -144,5 +144,27 @@ describe("Operational reports UI", () => {
     expect(empty).toContain("0 · 0,0%");
     expect(empty).not.toContain("NaN");
   });
+
+  it("exposes AI report tab (rpt07) only for admin users", () => {
+    const adminTabsHtml = renderToStaticMarkup(<ReportsPage user={ADMIN_USER} />);
+    expect(adminTabsHtml).toContain("Báo cáo AI");
+
+    const doctorUser: AuthUser = {
+      id: "DOC-1",
+      name: "Bác sĩ Nội",
+      role: "physician",
+      department: "Nội tổng quát",
+    };
+    const doctorTabsHtml = renderToStaticMarkup(
+      <ReportsPage user={doctorUser} />,
+    );
+    expect(doctorTabsHtml).not.toContain("Báo cáo AI");
+
+    const adminAiPanelHtml = renderToStaticMarkup(
+      <ReportsPage user={ADMIN_USER} activeReport="rpt07" hideTabs />,
+    );
+    expect(adminAiPanelHtml).toContain("Báo cáo AI điều hành hàng tháng");
+    expect(adminAiPanelHtml).toContain("Tạo báo cáo AI");
+  });
 });
 

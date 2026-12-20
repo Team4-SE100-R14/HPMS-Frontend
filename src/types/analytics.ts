@@ -401,3 +401,123 @@ export interface ExportedReportFile {
   sha256: string | null;
 }
 
+/**
+ * ==============================================================================
+ * Monthly AI Executive Report (UC-REPORT-07)
+ * Aligned with Backend: com.hpms.controller.analytics.*
+ * ==============================================================================
+ */
+
+export type AiReportFactCheckStatus =
+  | "PENDING"
+  | "VERIFIED"
+  | "FAILED"
+  | "AI_UNAVAILABLE";
+
+export type AiReportTriggerMode = "MANUAL" | "SCHEDULED";
+
+export type AiReportChannel = "EMAIL" | "TELEGRAM";
+
+export interface AiReportTriggerQuery {
+  month?: string;
+  monthsCount?: number;
+  topDiseases?: number;
+  compareMonth?: string;
+  compareMonthsCount?: number;
+}
+
+export interface AiReportTriggerResponse {
+  reportId: string;
+  reportMonth: string;
+  comparisonPeriod: string;
+  generatedAt: ISODateTimeString;
+  triggerMode: AiReportTriggerMode | string;
+  factCheckStatus: AiReportFactCheckStatus | string;
+  webhookDispatched: boolean;
+  cooldownUntil: ISODateTimeString;
+  message: string;
+  disclaimer: string;
+}
+
+export interface AiReportDetailResponse {
+  reportId: string;
+  reportMonth: string;
+  comparisonPeriod: string | null;
+  factCheckStatus: AiReportFactCheckStatus | string;
+  aiInsightSummary: string | null;
+  aiInsightFull: string | null;
+  reportS3Key: string | null;
+  pipelineExecutionArn: string | null;
+  generatedAt: ISODateTimeString;
+  emailDispatchedAt: ISODateTimeString | null;
+  zaloDispatchedAt: ISODateTimeString | null;
+  downloadable: boolean;
+}
+
+export interface AiReportDownloadResponse {
+  url: string;
+  expiresInSeconds: number;
+}
+
+export interface AiReportRecipientResponse {
+  recipientId: string;
+  channel: AiReportChannel;
+  destination: string;
+  label: string | null;
+  active: boolean;
+  createdAt: ISODateTimeString;
+  updatedAt: ISODateTimeString;
+}
+
+export interface AiReportRecipientRequest {
+  channel: AiReportChannel;
+  destination: string;
+  label?: string | null;
+  active?: boolean;
+}
+
+export interface MonthlyDispositionBreakdown {
+  dischargedHomeWithPrescription: number;
+  admittedToInpatient: number;
+  transferredToAnotherHospital: number;
+  unclassified: number;
+}
+
+export interface MonthlyTopDiseaseMetric {
+  icd10Code: string;
+  diseaseNameVi: string;
+  caseCount: number;
+  percentage: number;
+  changePercent: number | null;
+}
+
+export interface MonthlyMetricsResponse {
+  reportMonth: string;
+  totalOutpatientVisits: number;
+  emergencyVisits: number;
+  nonEmergencyVisits: number;
+  dispositions: MonthlyDispositionBreakdown;
+  totalInpatientAdmissions: number;
+  totalInpatientDischarges: number;
+  bedOccupancyRate: number | null;
+  averageLengthOfStayDays: number | null;
+  bedMaintenanceEvents: number;
+  topDiseases: MonthlyTopDiseaseMetric[];
+  totalLockedPrescriptions: number;
+  safetyOverrideCount: number;
+}
+
+export interface MonthlyMetricsReportResponse {
+  evaluationMonth: string;
+  comparisonPeriod: string;
+  generatedAt: ISODateTimeString;
+  months: MonthlyMetricsResponse[];
+}
+
+export interface ParsedAiInsightFull {
+  executiveSummary: string | null;
+  highlights: string[];
+  alerts: string[];
+  rawText: string | null;
+}
+
