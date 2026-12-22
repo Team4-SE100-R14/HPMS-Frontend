@@ -80,8 +80,10 @@ export function ParaclinicalTechPage({
   const [activeDetail, setActiveDetail] =
     useState<ActiveParaclinicalDetail | null>(null);
 
+  const hasEffectiveUser = Boolean(effectiveUser);
+
   useEffect(() => {
-    if (activeDetail) {
+    if (!hasEffectiveUser || activeDetail) {
       return;
     }
 
@@ -130,7 +132,7 @@ export function ParaclinicalTechPage({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [activeDetail, typeFilter, statusFilter, tablePage, tablePageSize, reloadNonce]);
+  }, [hasEffectiveUser, activeDetail, typeFilter, statusFilter, tablePage, tablePageSize, reloadNonce]);
 
   const triggerManualRefresh = (silent: boolean) => {
     if (silent) {

@@ -301,11 +301,11 @@ export function AuditDrawer({
             </h3>
             {entry.hasDetail ? (
               <span className="rounded-full border border-warning/30 bg-warning-bg px-2.5 py-1 text-xs font-medium text-warning">
-                Có thay đổi
+                Có dữ liệu thay đổi
               </span>
             ) : (
               <span className="rounded-full border border-border-strong bg-subsurface px-2.5 py-1 text-xs font-medium text-text-muted">
-                Không đổi
+                Không có diff
               </span>
             )}
           </div>

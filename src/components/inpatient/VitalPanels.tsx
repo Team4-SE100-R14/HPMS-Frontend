@@ -1039,7 +1039,6 @@ export function VitalAlertsPanel({
   loading: boolean
   error: string | null
   sseState: SseConnectionState
-  lastEventId: string | null
   resyncing: boolean
   acknowledgingId: string | null
   onAcknowledge: (alertId: string) => Promise<void>

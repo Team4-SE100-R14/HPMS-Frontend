@@ -249,12 +249,7 @@ export default function AdminOverviewPanel({
   const totalIntakesToday = volume
     ? volume.outpatientVisits + volume.inpatientAdmissions
     : 0
-  const bedCounts = bedReport?.statusCounts ?? {
-    available: 0,
-    occupied: 0,
-    pendingDisinfection: 0,
-    maintenance: 0,
-  }
+  const bedCounts = bedReport?.statusCounts ?? null
 
   return (
     <div className="space-y-6">
@@ -317,15 +312,21 @@ export default function AdminOverviewPanel({
               : bedError
                 ? bedError
                 : bedReport && !bedReport.empty
-                  ? `${formatIntegerVi(bedCounts.occupied)}/${formatIntegerVi(bedReport.totalBeds)} đang dùng · ${formatIntegerVi(bedCounts.available)} trống`
+                  ? bedCounts
+                    ? `${formatIntegerVi(bedCounts.occupied)}/${formatIntegerVi(bedReport.totalBeds)} đang dùng · ${formatIntegerVi(bedCounts.available)} trống`
+                    : `${formatIntegerVi(bedReport.totalBeds)} giường · — đang dùng · — trống`
                   : "Chưa cấu hình giường bệnh"
           }
           tone={
-            bedError
+            bedLoading ||
+            bedError ||
+            !bedReport ||
+            bedReport.empty ||
+            bedReport.occupancyRate === null
               ? "gray"
-              : (bedReport?.occupancyRate ?? 0) >= 95
+              : bedReport.occupancyRate >= 95
                 ? "red"
-                : (bedReport?.occupancyRate ?? 0) >= 85
+                : bedReport.occupancyRate >= 85
                   ? "amber"
                   : "green"
           }

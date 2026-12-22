@@ -33,7 +33,6 @@ export function LoginPage() {
     <AuthLoginShell
       portal="patient"
       brandTitle="Cổng bệnh nhân"
-      brandSubtitle=""
       brandIcon={<Favicon size={44} className="shadow-clinical-xs" />}
       brandIconClassName=""
       heading="Đăng nhập"

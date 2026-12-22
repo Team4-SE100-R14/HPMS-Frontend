@@ -1118,7 +1118,6 @@ export default function UnifiedInpatientWorkspace({
                 loading={monitoring.alertsLoading}
                 error={monitoring.alertsError}
                 sseState={monitoring.sseState}
-                lastEventId={monitoring.lastEventId}
                 resyncing={monitoring.resyncing}
                 acknowledgingId={monitoring.acknowledgingId}
                 onAcknowledge={async (alertId) => {

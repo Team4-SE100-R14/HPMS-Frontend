@@ -59,7 +59,7 @@ export default function NurseDashboardPage({
     unread: 0,
     bellShake: false,
   });
-  const intakeQueue = useIntakeQueue();
+  const intakeQueue = useIntakeQueue({ enabled: Boolean(effectiveUser) });
 
   if (
     prevInitialWorkspace !== initialWorkspace ||

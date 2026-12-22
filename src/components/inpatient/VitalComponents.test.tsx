@@ -194,7 +194,6 @@ describe("FE #34 Vital Signs & Alerts UI", () => {
         loading={false}
         error={null}
         sseState="open"
-        lastEventId="17"
         resyncing={false}
         acknowledgingId={null}
         onAcknowledge={vi.fn(async () => {})}

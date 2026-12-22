@@ -437,7 +437,7 @@ export default function ReceptionistDashboardPage({
     loadMore: loadMoreQueue,
     dismissEmergencyArrival,
     clearRecentCall,
-  } = useIntakeQueue();
+  } = useIntakeQueue({ enabled: Boolean(effectiveUser) });
 
   const [queueFilter, setQueueFilter] = useState<QueueFilter>("all");
   const [queueSearch, setQueueSearch] = useState("");
