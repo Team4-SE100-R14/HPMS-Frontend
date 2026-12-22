@@ -29,10 +29,10 @@ export function NewRecoveryCodesModal({
 
   const codeCount = codes.length;
   const resolvedTitle =
-    title ?? `${codeCount} Mã khôi phục dự phòng mới của bạn`;
+    title ?? `Mã khôi phục (${codeCount} mã)`;
   const resolvedBadge =
     badgeText ??
-    `Đã kích hoạt: ${codeCount}/${codeCount} mã khả dụng (Mỗi mã dùng 1 lần duy nhất)`;
+    `${codeCount}/${codeCount} mã khả dụng · Dùng 1 lần`;
 
   const guardedClose = useCallback(() => {
     if (!acknowledged) {
@@ -44,7 +44,7 @@ export function NewRecoveryCodesModal({
 
   const safeFilenamePart =
     username.trim().replace(/[^a-zA-Z0-9_-]+/g, "-") || "account";
-  const text = `HPMS - Mã khôi phục dự phòng (${username})\nMỗi mã chỉ sử dụng một lần. Lưu tệp ở nơi bảo mật.\n\n${codes.map((code, index) => `${index + 1}. ${code}`).join("\n")}\n`;
+  const text = `HPMS - Mã khôi phục (${username})\nMỗi mã chỉ sử dụng một lần. Lưu tệp ở nơi bảo mật.\n\n${codes.map((code, index) => `${index + 1}. ${code}`).join("\n")}\n`;
 
   const copy = async () => {
     try {
@@ -90,7 +90,7 @@ export function NewRecoveryCodesModal({
         </p>
         <p className="text-sm leading-relaxed text-text-muted">
           Lưu trữ {codeCount} mã này ở nơi bảo mật. Mỗi mã gồm 10 ký tự chữ/số
-          và chỉ có giá trị sử dụng một lần (Single-use) để đăng nhập khẩn cấp
+          và chỉ có giá trị sử dụng một lần để đăng nhập khẩn cấp
           khi mất thiết bị xác thực.
         </p>
         <div
@@ -174,7 +174,7 @@ export function NewRecoveryCodesModal({
           disabled={!acknowledged}
           onClick={guardedClose}
         >
-          Hoàn tất &amp; Đóng hộp thoại
+          Hoàn tất
         </Button>
       </div>
     </Modal>

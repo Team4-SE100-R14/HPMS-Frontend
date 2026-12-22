@@ -84,7 +84,7 @@ export default function EmergencyArrivalBanner({
             </span>
             <div className="min-w-0 flex-1">
               <p className="font-heading text-sm font-bold text-sptt-red">
-                Bệnh nhân CẤP CỨU mới (Ưu tiên {encounter.priorityLevel})
+                Ca cấp cứu mới · Ưu tiên {encounter.priorityLevel}
               </p>
               <p className="mt-1 font-heading text-sm font-semibold text-text-primary">
                 {encounter.patientName} ·{" "}

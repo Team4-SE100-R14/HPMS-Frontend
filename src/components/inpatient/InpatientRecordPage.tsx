@@ -381,10 +381,10 @@ export default function InpatientRecordPage({
                     </div>
                     <div>
                       <h2 className="font-extrabold text-slate-900">
-                        Ghi nhận diễn biến điều trị
+                        Diễn biến điều trị
                       </h2>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        Chỉ bác sĩ phụ trách của bệnh án được ghi nhận diễn biến điều trị mới
+                        Chỉ bác sĩ phụ trách được ghi nhận.
                       </p>
                     </div>
                   </div>
@@ -485,7 +485,7 @@ export default function InpatientRecordPage({
               <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
                   <h2 className="font-extrabold text-slate-900">
-                    Lịch sử diễn biến bệnh
+                    Lịch sử diễn biến
                   </h2>
                   {notesMeta && (
                     <span className="text-xs font-semibold text-slate-500">
@@ -648,7 +648,7 @@ export default function InpatientRecordPage({
               className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-sm"
             >
               <h2 className="mb-5 font-extrabold text-slate-900">
-                Thông tin nhập viện &amp; giường bệnh
+                Thông tin nhập viện
               </h2>
               <dl className="grid gap-5 sm:grid-cols-2">
                 {[

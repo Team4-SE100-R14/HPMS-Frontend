@@ -15,7 +15,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   Eye,
-  FileText,
   RefreshCw,
   Search,
   ShieldAlert,
@@ -210,12 +209,8 @@ export function AuditDrawer({
     >
       <div className="flex items-start justify-between border-b border-border-subtle px-6 py-5">
         <div>
-          <div className="mb-1 flex items-center gap-2 font-heading text-xs font-semibold text-brand-deep">
-            <FileText aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
-            Bản ghi kiểm toán bất biến
-          </div>
           <h2 className="heading-page text-text-primary" id="audit-drawer-title">
-            Chi tiết nhật ký #{entry.logId}
+            Nhật ký #{entry.logId}
           </h2>
           <p className="caption-meta mt-1 text-text-muted">
             {formatAuditTimestamp(entry.timestamp)} · {actor.primary}
@@ -302,15 +297,15 @@ export function AuditDrawer({
         <div className="mt-6">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="heading-card text-text-primary">
-              Dữ liệu thay đổi (Change Diff)
+              Thay đổi dữ liệu
             </h3>
             {entry.hasDetail ? (
               <span className="rounded-full border border-warning/30 bg-warning-bg px-2.5 py-1 text-xs font-medium text-warning">
-                Có dữ liệu thay đổi
+                Có thay đổi
               </span>
             ) : (
               <span className="rounded-full border border-border-strong bg-subsurface px-2.5 py-1 text-xs font-medium text-text-muted">
-                Không có diff
+                Không đổi
               </span>
             )}
           </div>
@@ -351,7 +346,7 @@ export function AuditDrawer({
                   <div className="border-b border-border-subtle bg-critical-bg/50 p-4 lg:border-b-0 lg:border-r">
                     <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-critical-text">
                       <span className="h-2 w-2 rounded-full bg-critical" />
-                      Dữ liệu trước (giá trị cũ)
+                      Trước
                     </div>
                     <pre className="overflow-x-auto rounded-lg border border-border-subtle bg-canvas p-4 font-mono text-xs leading-6 text-text-primary">
                       {formatJsonPretty(structuredDiff.before)}
@@ -360,7 +355,7 @@ export function AuditDrawer({
                   <div className="bg-normal-bg/50 p-4">
                     <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-normal-deep">
                       <span className="h-2 w-2 rounded-full bg-normal" />
-                      Dữ liệu sau (giá trị mới)
+                      Sau
                     </div>
                     <pre className="overflow-x-auto rounded-lg border border-border-subtle bg-canvas p-4 font-mono text-xs leading-6 text-text-primary">
                       {formatJsonPretty(structuredDiff.after)}
@@ -413,7 +408,7 @@ export function AuditDrawer({
 
                 <div>
                   <div className="mb-2 text-xs font-semibold text-text-secondary">
-                    Toàn bộ dữ liệu JSON đã làm sạch
+                    Dữ liệu JSON
                   </div>
                   <pre className="overflow-x-auto rounded-xl border border-border-subtle bg-canvas p-4 font-mono text-xs leading-6 text-text-primary">
                     {formatJsonPretty(structuredDiff.raw)}
@@ -630,23 +625,16 @@ export default function AuditLogPage() {
   return (
     <section>
       <div className="mb-5">
-        <div className="flex items-center gap-2 font-heading text-xs font-semibold text-brand-deep">
-          <FileText aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
-          Báo cáo tuân thủ và truy vết
-        </div>
-        <h1 className="heading-page mt-1 text-2xl font-bold text-text-primary">
-          Nhật ký kiểm toán hệ thống
+        <h1 className="heading-page text-2xl font-bold text-text-primary">
+          Nhật ký kiểm toán
         </h1>
-        <p className="mt-1 text-sm text-text-muted">
-          Tra cứu hoạt động nghiệp vụ và sự kiện bảo mật từ máy chủ theo quyền Quản trị viên.
-        </p>
       </div>
 
       {/* Real metrics derived from server pagination and current page */}
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <ReportKpi
           compact
-          label="Sự kiện khớp bộ lọc"
+          label="Tổng sự kiện"
           value={
             canDisplayCounts
               ? pagination.totalElements.toLocaleString("vi-VN")
@@ -658,30 +646,28 @@ export default function AuditLogPage() {
         />
         <ReportKpi
           compact
-          label="Thành công (trang hiện tại)"
+          label="Thành công (trang này)"
           value={canDisplayCounts ? String(successCountOnPage) : "—"}
           tone="green"
           note={
             canDisplayCounts
               ? `Trên ${items.length} bản ghi đang hiển thị`
-              : "Trạng thái từ máy chủ"
+              : undefined
           }
           icon={<CheckCircle2 aria-hidden="true" className="size-4" />}
         />
         <ReportKpi
           compact
-          label="Thất bại (trang hiện tại)"
+          label="Thất bại (trang này)"
           value={canDisplayCounts ? String(failureCountOnPage) : "—"}
           tone="red"
-          note="Cần rà soát truy cập bất thường"
           icon={<AlertTriangle aria-hidden="true" className="size-4" />}
         />
         <ReportKpi
           compact
-          label="Hành động nhạy cảm (trang hiện tại)"
+          label="Thao tác nhạy cảm (trang này)"
           value={canDisplayCounts ? String(sensitiveCountOnPage) : "—"}
           tone="amber"
-          note="Append-Only · PII đã che"
           icon={<ShieldAlert aria-hidden="true" className="size-4" />}
         />
       </div>
@@ -1032,7 +1018,7 @@ export default function AuditLogPage() {
                           </Button>
                           {entry.hasDetail && (
                             <span className="rounded-md bg-brand-surface px-1.5 py-0.5 font-mono text-[11px] font-semibold text-brand-deep">
-                              Diff
+                              Chi tiết
                             </span>
                           )}
                         </div>
@@ -1046,8 +1032,8 @@ export default function AuditLogPage() {
         </div>
         <div className="border-t border-border-subtle p-3">
           <Notice tone="info">
-            <strong>Quy tắc an ninh:</strong> Nhật ký kiểm toán có tính bất biến
-            Append-Only, không thể sửa xóa; dữ liệu nhạy cảm được che trước khi hiển thị.
+            Nhật ký kiểm toán không thể sửa hoặc xóa; thông tin cá nhân được che
+            tự động.
           </Notice>
         </div>
         <Pagination

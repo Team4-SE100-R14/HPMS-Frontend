@@ -26,8 +26,8 @@ describe("Intake shared components", () => {
       />,
     );
 
-    expect(html).toContain("CẤP CỨU (EMERGENCY)");
-    expect(html).toContain("KHÔNG CẤP CỨU (NON-EMERGENCY)");
+    expect(html).toContain("Cấp cứu");
+    expect(html).toContain("Khám thường");
     expect(html).toContain("Phòng khám Ngoại trú");
     expect(html).toContain("Ưu tiên 2");
     expect(html).not.toContain("<select");
@@ -108,7 +108,7 @@ describe("Intake shared components", () => {
       />,
     );
 
-    expect(alertHtml).toContain("Bệnh nhân CẤP CỨU mới (Ưu tiên 1)");
+    expect(alertHtml).toContain("Ca cấp cứu mới · Ưu tiên 1");
     expect(alertHtml).toContain("Trần Văn Cấp Cứu");
     expect(alertHtml).toContain("BN-26-0050");
     expect(alertHtml).toContain("Khoa Cấp cứu · STT #01");
@@ -192,6 +192,6 @@ describe("Intake shared components", () => {
       </AuthContext.Provider>,
     );
     expect(nursePageHtml).toContain("Hàng đợi tiếp nhận");
-    expect(nursePageHtml).toContain("Không gian Điều dưỡng");
+    expect(nursePageHtml).toContain("Điều dưỡng");
   });
 });

@@ -43,7 +43,7 @@ describe("StaffMfaPage", () => {
       </AuthContext.Provider>,
     );
 
-    expect(html).toContain("Quản lý MFA nhân viên");
+    expect(html).toContain("Đặt lại MFA nhân viên");
     for (const forbidden of FORBIDDEN_DEMO_STRINGS) {
       expect(html).not.toContain(forbidden);
     }

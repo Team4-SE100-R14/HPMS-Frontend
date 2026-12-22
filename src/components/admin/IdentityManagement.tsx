@@ -19,7 +19,6 @@ import {
 } from "@/components/reports/ReportParts";
 import Button from "@/components/ui/Button";
 import {
-  Building2,
   Edit3,
   KeyRound,
   Lock,
@@ -314,17 +313,9 @@ export default function IdentityManagement({
       <section className="space-y-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <div className="mb-1 flex items-center gap-2 font-heading text-xs font-semibold uppercase tracking-wider text-brand-deep">
-              <Building2 className="h-4 w-4" />
-              Quản trị tài khoản &amp; Bảo mật truy cập
-            </div>
             <h2 className="heading-page text-2xl font-bold text-text-primary">
-              Quản trị tài khoản Bệnh viện &amp; Bệnh nhân
+              Quản lý tài khoản
             </h2>
-            <p className="mt-1 text-xs text-text-muted">
-              Quản lý hồ sơ nhân sự, khóa/mở khóa tài khoản, cấp mật khẩu tạm
-              thời và đặt lại MFA cho nhân viên y tế và bệnh nhân.
-            </p>
           </div>
           {activeTab === "staff" && (
             <Button
@@ -399,7 +390,6 @@ export default function IdentityManagement({
                 label="Tổng nhân sự"
                 value={stats?.total != null ? String(stats.total) : "—"}
                 tone="blue"
-                note="Hồ sơ nhân viên toàn viện"
                 icon={<Users className="h-4 w-4" />}
               />
               <ReportKpi
@@ -407,7 +397,6 @@ export default function IdentityManagement({
                 label="Bác sĩ & Điều dưỡng"
                 value={stats?.clinical != null ? String(stats.clinical) : "—"}
                 tone="green"
-                note="Nhân sự khối lâm sàng"
                 icon={<Stethoscope className="h-4 w-4" />}
               />
               <ReportKpi
@@ -415,7 +404,6 @@ export default function IdentityManagement({
                 label="Đang hoạt động"
                 value={stats?.active != null ? String(stats.active) : "—"}
                 tone="green"
-                note="Tài khoản đang kích hoạt"
                 icon={<ShieldCheck className="h-4 w-4" />}
               />
               <ReportKpi
@@ -426,11 +414,7 @@ export default function IdentityManagement({
                   stats?.locked != null && stats.locked > 0 ? "amber" : "blue"
                 }
                 note={
-                  stats?.locked != null
-                    ? stats.locked > 0
-                      ? "Tài khoản bị khóa đăng nhập"
-                      : "Không có tài khoản bị khóa"
-                    : "Không tải được thống kê"
+                  stats?.locked == null ? "Không tải được thống kê" : undefined
                 }
                 icon={<Lock className="h-4 w-4" />}
               />
@@ -525,8 +509,8 @@ export default function IdentityManagement({
             )}
 
             <ReportPanel
-              title="Danh sách tài khoản nhân sự y tế"
-              subtitle="Dữ liệu đồng bộ trực tiếp từ hệ thống quản trị tài khoản. Thông tin SĐT và CCCD được che để bảo vệ dữ liệu cá nhân."
+              title="Tài khoản nhân viên"
+              subtitle="SĐT và CCCD được che mặc định."
               actions={
                 <div className="flex items-center gap-2">
                   <span className="rounded-full bg-brand-surface px-3 py-1 font-mono text-xs font-semibold text-brand-deep">

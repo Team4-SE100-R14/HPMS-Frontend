@@ -218,8 +218,7 @@ export default function BedCapacityReport({
   return (
     <div>
       <ReportHeading
-        title="Báo cáo Giường bệnh & Công suất"
-        description="Đánh giá tình trạng sử dụng, hiệu suất luân chuyển và công suất giường theo khoa điều trị nội trú."
+        title="Công suất giường"
         onExport={(format) =>
           void exportWith({ department: appliedDepartment }, format)
         }
@@ -288,7 +287,7 @@ export default function BedCapacityReport({
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
             <ReportKpi
-              label="Tổng số giường"
+              label="Tổng giường"
               value={formatIntegerVi(report.totalBeds)}
             />
             <ReportKpi
@@ -322,7 +321,7 @@ export default function BedCapacityReport({
               }
             />
             <ReportKpi
-              label="Thời gian nằm viện TB (ALOS)"
+              label="Nằm viện TB (ALOS)"
               value={formatDaysVi(report.averageStayDays)}
               tone="blue"
               note={
@@ -334,8 +333,7 @@ export default function BedCapacityReport({
           </div>
 
           <BarList
-            title="Tỷ lệ lấp đầy theo khoa"
-            subtitle="Tại thời điểm thống kê"
+            title="Công suất theo khoa"
             badge="Mục tiêu ≤ 85%"
             rows={report.departments.map((item, idx) => ({
               label: `${resolveDepartmentLabel(item.departmentCode, item.departmentName)} (${formatIntegerVi(item.statusCounts.occupied)}/${formatIntegerVi(item.totalBeds)})`,
@@ -345,10 +343,7 @@ export default function BedCapacityReport({
             }))}
           />
 
-          <ReportPanel
-            title="Lịch sử sử dụng giường"
-            subtitle="Các lượt nhận và kết thúc sử dụng giường, mới nhất trước"
-          >
+          <ReportPanel title="Lịch sử giường">
             {historyError ? (
               <div className="p-5">
                 <Notice tone="error">{historyError}</Notice>

@@ -75,7 +75,7 @@ export default function PrescriptionPrintSheet({
       <div className="border-b-2 border-black pb-3">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-wider">
+            <p className="text-xs font-bold">
               BỆNH VIỆN ĐA KHOA TRUNG TÂM · HPMS
             </p>
             <h1 className="mt-1 text-xl font-bold uppercase">
@@ -104,8 +104,8 @@ export default function PrescriptionPrintSheet({
         {prescription.status !== "LOCKED" && (
           <div className="mt-2 border border-black px-3 py-1 text-center text-xs font-bold uppercase">
             {prescription.status === "CANCELLED"
-              ? "ĐƠN THUỐC ĐÃ HỦY — KHÔNG CÓ GIÁ TRỊ CẤP PHÁT"
-              : "BẢN NHÁP — CHƯA CÓ GIÁ TRỊ PHÁP LÝ"}
+              ? "ĐƠN THUỐC ĐÃ HỦY: KHÔNG CÓ GIÁ TRỊ CẤP PHÁT"
+              : "BẢN NHÁP: CHƯA CÓ GIÁ TRỊ PHÁP LÝ"}
           </div>
         )}
       </div>
@@ -215,7 +215,7 @@ export default function PrescriptionPrintSheet({
           {safetyStale ? (
             <p className="font-semibold">
               Lưu ý an toàn: Đơn nháp đã thay đổi sau lần kiểm tra an toàn gần
-              nhất ({safetyCheck.checkId}) — kết quả trước đó đã lỗi thời và
+              nhất ({safetyCheck.checkId}), kết quả trước đó đã lỗi thời và
               không còn hiệu lực cho danh sách thuốc hiện tại.
             </p>
           ) : (

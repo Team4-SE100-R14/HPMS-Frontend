@@ -66,7 +66,7 @@ export const OUTCOME_META: Readonly<
   >
 > = {
   OUTPATIENT_COMPLETED: {
-    label: "Khám xong, cho về kê đơn",
+    label: "Cho về kê đơn",
     stroke: "var(--color-cta)",
     dotClass: "bg-cta",
   },

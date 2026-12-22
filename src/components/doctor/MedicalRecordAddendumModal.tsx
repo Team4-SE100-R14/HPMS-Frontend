@@ -126,9 +126,8 @@ export default function MedicalRecordAddendumModal({
             className="mt-0.5 h-5 w-5 shrink-0"
           />
           <div>
-            <span className="font-bold">Lưu ý:</span> Phiếu khám gốc đã bị khóa
-            bất biến. Mọi thông tin bổ sung sẽ được lưu thành phụ lục độc lập kèm
-            lý do và khóa chống gửi trùng (Idempotency-Key).
+            Phiếu khám gốc đã khóa. Nội dung bổ sung sẽ được lưu thành phụ lục
+            riêng kèm lý do.
           </div>
         </div>
 

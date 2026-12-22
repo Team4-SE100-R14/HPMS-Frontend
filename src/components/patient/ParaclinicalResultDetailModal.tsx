@@ -44,7 +44,7 @@ export default function ParaclinicalResultDetailModal({
     >
       <div className="flex items-start justify-between gap-4 border-b border-border-subtle px-6 py-4">
         <div>
-          <p className="label-ui text-brand-deep">KẾT QUẢ CẬN LÂM SÀNG</p>
+          <p className="label-ui text-brand-deep">Kết quả cận lâm sàng</p>
           <h2
             id="paraclinical-detail-title"
             className="heading-page mt-0.5 text-text-primary"
@@ -142,14 +142,14 @@ export default function ParaclinicalResultDetailModal({
             <section className="space-y-3 rounded-xl border border-border-subtle p-4">
               <div>
                 <h3 className="label-ui text-text-muted">
-                  Kết quả định lượng / chỉ số
+                  Chỉ số định lượng
                 </h3>
                 <p className="body-patient mt-1 whitespace-pre-line text-text-primary">
                   {detail.quantitativeResult || "Không có chỉ số định lượng."}
                 </p>
               </div>
               <div className="border-t border-border-subtle pt-3">
-                <h3 className="label-ui text-text-muted">Kết luận chuyên môn</h3>
+                <h3 className="label-ui text-text-muted">Kết luận</h3>
                 <p className="body-patient mt-1 whitespace-pre-line text-text-primary">
                   {detail.qualitativeConclusion || "Chưa có mô tả kết luận."}
                 </p>

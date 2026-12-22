@@ -141,7 +141,7 @@ export function StaffMfaPage() {
       <TopNav
         user={user}
         onLogout={onLogout}
-        title="Quản lý MFA nhân viên"
+        title="Quản trị"
         securityControls={{
           openStaffDirectory: () => navigate(PATHS.ADMIN.STAFF_MFA),
         }}
@@ -149,19 +149,15 @@ export function StaffMfaPage() {
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="mb-2 text-xs font-semibold text-brand-deep">
-              Quản trị bảo mật
-            </p>
             <h1 className="font-display text-2xl font-semibold text-text-primary">
-              Quản lý MFA nhân viên
+              Đặt lại MFA nhân viên
             </h1>
             <p className="mt-2 text-sm text-text-muted">
-              Đặt lại xác thực khi nhân viên mất thiết bị và không còn mã khôi
-              phục.
+              Dùng khi nhân viên mất thiết bị và hết mã khôi phục.
             </p>
           </div>
           <Button variant="ghost" onClick={onHome}>
-            Quay về Trang chủ của tôi
+            Về trang quản trị
           </Button>
         </div>
         <div className="mb-5">
@@ -315,13 +311,12 @@ export function StaffMfaPage() {
                               });
                             }}
                           >
-                            Đặt lại MFA (Reset MFA)
+                            Đặt lại MFA
                           </Button>
                           {own && (
                             <p className="mt-2 max-w-xs text-xs leading-relaxed text-critical">
-                              Quản trị viên không thể tự đặt lại MFA cho chính
-                              mình (Self-Reset Denial). Phải do một Quản trị
-                              viên khác thực hiện.
+                              Không thể tự đặt lại MFA của chính mình. Cần quản
+                              trị viên khác thực hiện.
                             </p>
                           )}
                         </td>

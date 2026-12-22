@@ -672,16 +672,12 @@ export default function ClinicalExamPage({
           <>
             <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-brand-deep">
-                  Mã phiếu {examination.encounterId}
+                <div className="text-xs font-medium text-brand-deep">
+                  Phiếu <span className="font-mono">{examination.encounterId}</span>
                   {examination.queueNumber ? ` · STT #${examination.queueNumber}` : ""}
                 </div>
-                <div className="mt-2 font-display text-3xl font-bold text-text-primary">
-                  Phiếu Khám Bệnh: {patientSummary?.fullName ?? "Bệnh nhân"}
-                </div>
-                <div className="mt-2 text-sm text-text-muted">
-                  Ghi nhận thông tin khám, chỉ định cận lâm sàng, chẩn đoán ICD-10
-                  và ký duyệt hoàn tất.
+                <div className="mt-1 font-display text-3xl font-bold text-text-primary">
+                  Phiếu khám: {patientSummary?.fullName ?? "Bệnh nhân"}
                 </div>
               </div>
               <Button variant="ghost" onClick={onBackToQueue}>
@@ -729,11 +725,7 @@ export default function ClinicalExamPage({
             )}
 
             <div className="space-y-6">
-              <ClinicalSection
-                number="01"
-                title="Thông tin bệnh nhân"
-                description="Dữ liệu tiếp nhận từ hệ thống."
-              >
+              <ClinicalSection title="Thông tin bệnh nhân">
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   <PatientDatum
                     label="Họ và tên"
@@ -757,9 +749,7 @@ export default function ClinicalExamPage({
               </ClinicalSection>
 
               <ClinicalSection
-                number="02"
                 title="Hồ sơ sức khỏe"
-                description="Truy vấn từ hồ sơ sức khỏe bệnh nhân · Chỉ đọc"
                 action={
                   <Tooltip content="Dữ liệu từ hồ sơ bệnh nhân. Không chỉnh sửa trực tiếp.">
                     <span className="inline-flex cursor-help items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3 py-1 text-xs font-semibold text-text-secondary">
@@ -784,11 +774,7 @@ export default function ClinicalExamPage({
                 />
               </ClinicalSection>
 
-              <ClinicalSection
-                number="03"
-                title="Khám lâm sàng"
-                description="Ghi nhận lý do khám, triệu chứng và chọn mã ICD-10 chẩn đoán sơ bộ."
-              >
+              <ClinicalSection title="Khám lâm sàng">
                 <Field label="Lý do khám">
                   <TextInput
                     value={chiefComplaint}
@@ -829,9 +815,7 @@ export default function ClinicalExamPage({
               </ClinicalSection>
 
               <ClinicalSection
-                number="04"
                 title="Cận lâm sàng"
-                description="Theo dõi phiếu chỉ định và kết quả cận lâm sàng thực tế."
                 action={
                   <Button
                     variant="ghost"
@@ -851,7 +835,7 @@ export default function ClinicalExamPage({
                 <div className="overflow-hidden rounded-xl border border-border-subtle">
                   <div className="overflow-x-auto">
                     <table className="w-full min-w-2xl text-left text-sm">
-                      <thead className="bg-subsurface text-xs uppercase tracking-wide text-text-muted">
+                      <thead className="bg-subsurface text-xs text-text-muted">
                         <tr>
                           {["Phiếu chỉ định / Dịch vụ", "Trạng thái", "Kết quả"].map(
                             (heading) => (
@@ -963,11 +947,7 @@ export default function ClinicalExamPage({
                 </div>
               </ClinicalSection>
 
-              <ClinicalSection
-                number="05"
-                title="Kết luận & Ký duyệt"
-                description="Chọn chẩn đoán xác định ICD-10, hướng xử trí và hoàn tất kết luận điều trị."
-              >
+              <ClinicalSection title="Kết luận & ký duyệt">
                 <Field label="Chẩn đoán xác định (ICD-10)">
                   <IcdSearchPicker
                     value={finalDiagnosis}
@@ -1005,7 +985,7 @@ export default function ClinicalExamPage({
                     ))}
                   </select>
                   <div className="mt-2 text-xs text-text-muted">
-                    Nếu người bệnh cần điều trị nội trú, vui lòng dùng nút{" "}
+                    Nếu bệnh nhân cần điều trị nội trú, vui lòng dùng nút{" "}
                     <strong>Chỉ định nhập viện</strong> ở thanh thao tác bên dưới.
                   </div>
                 </Field>
@@ -1029,7 +1009,7 @@ export default function ClinicalExamPage({
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-strong border-l-4 border-l-text-secondary bg-subsurface p-4">
                       <div>
                         <div className="font-heading font-semibold text-text-primary">
-                          Bệnh án đã được khóa bất biến
+                          Phiếu khám đã khóa
                         </div>
                         <div className="mt-1 text-xs text-text-secondary">
                           {signedSnapshot
@@ -1337,23 +1317,27 @@ function ClinicalSection({
   action,
   children,
 }: {
-  number: string
+  number?: string
   title: string
-  description: string
+  description?: string
   action?: React.ReactNode
   children: React.ReactNode
 }) {
   return (
     <section className="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-sm">
       <div className="flex flex-wrap items-start gap-4 border-b border-border-subtle p-5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-surface font-mono text-sm font-bold text-brand-deep">
-          {number}
-        </span>
+        {number && (
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-surface font-mono text-sm font-bold text-brand-deep">
+            {number}
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <div className="font-display text-lg font-semibold text-text-primary">
             {title}
           </div>
-          <div className="mt-1 text-xs text-text-muted">{description}</div>
+          {description && (
+            <div className="mt-1 text-xs text-text-muted">{description}</div>
+          )}
         </div>
         {action}
       </div>

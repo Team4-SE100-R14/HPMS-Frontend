@@ -32,15 +32,15 @@ export function LoginPage() {
   return (
     <AuthLoginShell
       portal="patient"
-      brandTitle="HPMS · Cổng Bệnh Nhân"
-      brandSubtitle="Tra cứu hồ sơ sức khỏe, đơn thuốc và kết quả cận lâm sàng"
+      brandTitle="Cổng bệnh nhân"
+      brandSubtitle=""
       brandIcon={<Favicon size={44} className="shadow-clinical-xs" />}
       brandIconClassName=""
-      heading="Đăng nhập Cổng Bệnh nhân"
-      subheading="Sử dụng Tên đăng nhập hoặc Mã bệnh nhân đã đăng ký tại bệnh viện."
+      heading="Đăng nhập"
+      subheading="Nhập tên đăng nhập hoặc mã bệnh nhân."
       usernameLabel="Tên đăng nhập / Mã bệnh nhân"
       usernamePlaceholder="VD: BN-26-0001"
-      submitLabel="Đăng nhập Cổng Bệnh nhân"
+      submitLabel="Đăng nhập"
       username={username}
       password={password}
       onAttemptClearError={clearSignal}
@@ -84,7 +84,7 @@ export function LoginPage() {
             className="caption-meta inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-3.5 py-2 font-medium text-text-secondary shadow-clinical-xs transition-colors hover:border-brand-primary hover:text-brand-deep"
           >
             <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />
-            Dành cho nhân viên y tế: Cổng đăng nhập nội bộ →
+            Đăng nhập nhân viên
           </Link>
         </div>
       }

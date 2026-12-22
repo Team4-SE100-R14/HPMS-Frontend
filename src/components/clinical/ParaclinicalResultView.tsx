@@ -362,14 +362,13 @@ export function ParaclinicalResultView({
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="label-ui uppercase tracking-wider text-brand-deep">
+            <span className="label-ui text-brand-deep">
               Phiếu <span className="mono-data">{orderId}</span> ·{" "}
               <span className="mono-data">{detail.detailId}</span>
             </span>
             <ParaclinicalStatusBadge status={detail.status} />
           </div>
           <h1 className="display-kpi mt-2 text-text-primary">
-            {isCompleted ? "Kết quả CLS" : "Nhập kết quả CLS"}:{" "}
             {detail.serviceName}
           </h1>
           <p className="body-clinical mt-2 text-text-muted">
@@ -425,11 +424,7 @@ export function ParaclinicalResultView({
       )}
 
       <div className="space-y-6">
-        <ResultSection
-          number="01"
-          title="Thông tin chỉ định"
-          description="Thông tin chi tiết được đồng bộ từ phiếu chỉ định của bác sĩ."
-        >
+        <ResultSection title="Thông tin chỉ định">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <ReadOnlyDatum
               label="Bệnh nhân"
@@ -461,11 +456,7 @@ export function ParaclinicalResultView({
         </ResultSection>
 
         {!readOnlySummaryOnly && (
-          <ResultSection
-            number="02"
-            title="Kết quả chi tiết"
-            description="Nhập kết quả định lượng và/hoặc mô tả chuyên môn (tối đa 2000 ký tự mỗi mục)."
-          >
+          <ResultSection title="Kết quả">
           {metricTemplates.length > 0 && canEdit && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -486,7 +477,7 @@ export function ParaclinicalResultView({
               <div className="overflow-hidden rounded-xl border border-border-subtle">
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[680px] text-left text-sm">
-                    <thead className="caption-meta border-b border-border-strong bg-subsurface font-semibold uppercase tracking-wide text-text-secondary">
+                    <thead className="caption-meta border-b border-border-strong bg-subsurface font-semibold text-text-secondary">
                       <tr>
                         {[
                           "Chỉ số",
@@ -594,9 +585,8 @@ export function ParaclinicalResultView({
 
         {!readOnlySummaryOnly && (
           <ResultSection
-            number="03"
-            title="Đính kèm tệp kết quả (S3)"
-            description="Hỗ trợ PDF, JPEG, PNG và ảnh DICOM (.dcm). Hãy hoàn tất tải tệp lên trước khi bấm Lưu & Hoàn tất dịch vụ."
+            title="Tệp đính kèm"
+            description="Hỗ trợ PDF, JPEG, PNG, DICOM (.dcm)."
           >
             <label
               className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border-strong bg-canvas px-6 py-8 text-center transition-colors ${
@@ -624,10 +614,6 @@ export function ParaclinicalResultView({
               </span>
               <span className="heading-card mt-3 text-text-primary">
                 Tải lên tệp PDF / Ảnh / DICOM
-              </span>
-              <span className="caption-meta mt-1 text-text-muted">
-                Tự động chọn tải trực tiếp một lần hoặc chia phần S3 multipart
-                cho tệp dung lượng lớn
               </span>
             </label>
 
@@ -803,20 +789,24 @@ function ResultSection({
   description,
   children,
 }: {
-  number: string;
+  number?: string;
   title: string;
-  description: string;
+  description?: string;
   children: ReactNode;
 }) {
   return (
     <section className="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-clinical-xs">
       <div className="flex items-start gap-4 border-b border-border-subtle p-5">
-        <span className="mono-data flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-surface font-bold text-brand-deep">
-          {number}
-        </span>
+        {number && (
+          <span className="mono-data flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-surface font-bold text-brand-deep">
+            {number}
+          </span>
+        )}
         <div>
           <h2 className="heading-section text-text-primary">{title}</h2>
-          <p className="caption-meta mt-1 text-text-muted">{description}</p>
+          {description && (
+            <p className="caption-meta mt-1 text-text-muted">{description}</p>
+          )}
         </div>
       </div>
       <div className="space-y-5 p-5">{children}</div>

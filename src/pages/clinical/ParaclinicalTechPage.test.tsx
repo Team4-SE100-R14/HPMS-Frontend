@@ -49,7 +49,7 @@ describe("ParaclinicalTechPage & ParaclinicalResultView", () => {
       </AuthContext.Provider>,
     );
 
-    expect(html).toContain("Danh sách Hàng đợi Cận lâm sàng");
+    expect(html).toContain("Hàng đợi cận lâm sàng");
     expect(html).toContain("Khoa Xét nghiệm");
     expect(html).toContain("Khoa Chẩn đoán hình ảnh");
     expect(html).toContain("tech_alex");
@@ -105,7 +105,7 @@ describe("ParaclinicalTechPage & ParaclinicalResultView", () => {
     expect(html).toContain("CLS-26-0010");
     expect(html).toContain("CTCLS-26-0010");
     expect(html).toContain("Nguyen Kiem Thu Hai (BN-26-0004)");
-    expect(html).toContain("Đính kèm tệp kết quả (S3)");
+    expect(html).toContain("Tệp đính kèm");
     expect(html).toContain("cbc_result.pdf");
     expect(html).toContain("Xem / Tải");
     expect(html).toContain("Lưu &amp; Hoàn tất dịch vụ");

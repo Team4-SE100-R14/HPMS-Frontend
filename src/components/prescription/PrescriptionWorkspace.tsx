@@ -1306,16 +1306,12 @@ export default function PrescriptionWorkspace({
 
           <div className="mb-6 mt-4 flex flex-wrap items-start justify-between gap-4">
             <div>
-              <div className="text-xs font-semibold uppercase tracking-wider text-brand-deep">
-                Mã lượt khám {resolvedEncounterId ?? "—"}
+              <div className="text-xs font-medium text-brand-deep">
+                Lượt khám {resolvedEncounterId ?? "—"}
               </div>
               <h1 className="mt-1 font-display text-3xl font-bold text-text-primary">
-                Kê đơn điện tử: {headerPatient.name}
+                Kê đơn: {headerPatient.name}
               </h1>
-              <p className="mt-1 text-sm text-text-muted">
-                Chọn thuốc từ danh mục bệnh viện, kiểm tra an toàn (dị ứng &amp;
-                RxCheck) và ký khóa đơn điều trị.
-              </p>
             </div>
             {(isViewingOriginal && originalEffective
               ? originalEffective.lines.length > 0
@@ -1371,13 +1367,13 @@ export default function PrescriptionWorkspace({
                   <section className="rounded-xl border border-border-subtle bg-surface p-5 shadow-sm">
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div>
-                        <div className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+                        <div className="text-xs font-semibold text-text-muted">
                           Thông tin đơn thuốc
                         </div>
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           <div className="font-display text-xl font-semibold text-text-primary">
                             {displayedPrescription?.prescriptionCode ||
-                              "Chưa cấp mã (sinh khi lưu nháp lần đầu)"}
+                              "Chưa cấp mã"}
                           </div>
                           <StatusBadge
                             status={activeStatus}
@@ -1731,11 +1727,11 @@ export default function PrescriptionWorkspace({
                     ? "Đã ghi nhận kiểm tra (RxCheck chưa xác minh tương tác). Bạn có thể khóa đơn nếu đã tự kiểm tra lâm sàng."
                     : "Kiểm tra an toàn đã hoàn tất. Đơn sẵn sàng để ký khóa."
                   : safetyCheck?.systemDecision === "BLOCK" && !safetyStale
-                    ? "Phát hiện chống chỉ định nghiêm trọng — phải gỡ hoặc đổi thuốc vi phạm trước khi khóa."
+                    ? "Phát hiện chống chỉ định nghiêm trọng: phải gỡ hoặc đổi thuốc vi phạm trước khi khóa."
                     : safetyCheck?.systemDecision === "WARNING" &&
                         !safetyCheck.canProceed &&
                         !safetyStale
-                      ? "Có cảnh báo lâm sàng — cần nhập lý do chuyên môn trước khi khóa đơn."
+                      ? "Có cảnh báo lâm sàng: cần nhập lý do chuyên môn trước khi khóa đơn."
                       : "Cần lưu nháp và hoàn tất kiểm tra an toàn trước khi khóa đơn."}
               </div>
 
@@ -1865,7 +1861,7 @@ export default function PrescriptionWorkspace({
             {modal === "block" && safetyCheck && (
               <>
                 <ModalHeader
-                  title="Chống chỉ định nghiêm trọng — không thể khóa đơn"
+                  title="Chống chỉ định nghiêm trọng"
                   tone="danger"
                 />
                 <div className="space-y-4 p-6 text-sm text-text-secondary">
@@ -1935,7 +1931,7 @@ export default function PrescriptionWorkspace({
 
             {modal === "warning" && safetyCheck && (
               <>
-                <ModalHeader title="Cảnh báo lâm sàng — yêu cầu giải trình" />
+                <ModalHeader title="Cảnh báo lâm sàng" />
                 <div className="space-y-4 p-6">
                   {modalError && (
                     <div
@@ -1949,13 +1945,13 @@ export default function PrescriptionWorkspace({
                     {safetyCheck.allergyConflicts.map((a, i) => (
                       <div key={`a-${i}`}>
                         • Dị ứng ({severityLabel(a.severity)}):{" "}
-                        {a.activeIngredient} — {a.explanation}
+                        {a.activeIngredient}: {a.explanation}
                       </div>
                     ))}
                     {safetyCheck.ddiConflicts.map((d, i) => (
                       <div key={`d-${i}`}>
                         • Tương tác ({severityLabel(d.severity)}):{" "}
-                        {d.ingredientA} + {d.ingredientB} — {d.description}
+                        {d.ingredientA} + {d.ingredientB}: {d.description}
                       </div>
                     ))}
                   </div>
@@ -2253,10 +2249,7 @@ export function SafetyPanel({
         </div>
         <div>
           <div className="font-display font-semibold text-text-primary">
-            Kiểm tra an toàn dùng thuốc
-          </div>
-          <div className="text-xs text-text-muted">
-            Dị ứng và tương tác thuốc (RxCheck)
+            An toàn kê đơn
           </div>
         </div>
       </div>
@@ -2403,7 +2396,7 @@ export function SafetyPanel({
                   <p className="mt-1 leading-relaxed">
                     Dịch vụ kiểm tra tương tác thuốc ngoài đang gặp sự cố hoặc
                     kích hoạt ngắt mạch (circuit breaker). Hệ thống không giả
-                    lập kết quả an toàn — vui lòng tự kiểm tra lâm sàng trước
+                    lập kết quả an toàn, vui lòng tự kiểm tra lâm sàng trước
                     khi khóa đơn.
                   </p>
                   {unverifiedWarnings.length > 0 && (
@@ -2497,7 +2490,7 @@ export function SafetyPanel({
             {prescriptionStatus === "LOCKED" && (
               <div className="rounded-lg border border-normal/20 bg-normal-bg p-4">
                 <div className="font-semibold text-normal">
-                  Bản chụp kết quả an toàn ({safetyCheck.checkId})
+                  Kết quả kiểm tra an toàn ({safetyCheck.checkId})
                 </div>
                 <div className="mt-2 space-y-1 text-xs text-text-secondary">
                   <div>

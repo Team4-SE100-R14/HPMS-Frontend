@@ -42,8 +42,7 @@ export default function DischargeModal({
   return (
     <DialogShell
       id="discharge"
-      title="Hoàn tất xuất viện"
-      eyebrow="Kết thúc điều trị nội trú"
+      title="Xuất viện"
       onClose={onClose}
       dismissible={!submitting}
       wide
@@ -65,7 +64,7 @@ export default function DischargeModal({
       <div className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-5">
         {[
           ["Bệnh án", detail.inpatientId ?? "—"],
-          ["Người bệnh", detail.patientName ?? "—"],
+          ["Bệnh nhân", detail.patientName ?? "—"],
           ["Giường bệnh", detail.bedLabel || detail.bedId || "—"],
           ["Nhập viện", formatInpatientDateTime(detail.admittedAt)],
           [

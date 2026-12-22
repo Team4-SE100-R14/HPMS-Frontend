@@ -22,16 +22,16 @@ const ROLE_META: Record<
   { label: string; badge: string; icon: IconName; desc: string }
 > = {
   admin: {
-    label: "Quản trị BV",
+    label: "Quản trị",
     badge: "bg-role-admin-bg text-role-admin border-role-admin-border",
     icon: "shield-check",
-    desc: "Vai trò Quản trị: Quản lý người dùng, phân ca trực, theo dõi công suất và nhật ký kiểm toán.",
+    desc: "Quản lý tài khoản, xem báo cáo và nhật ký kiểm toán.",
   },
   Admin: {
-    label: "Quản trị BV",
+    label: "Quản trị",
     badge: "bg-role-admin-bg text-role-admin border-role-admin-border",
     icon: "shield-check",
-    desc: "Vai trò Quản trị: Quản lý người dùng, phân ca trực, theo dõi công suất và nhật ký kiểm toán.",
+    desc: "Quản lý tài khoản, xem báo cáo và nhật ký kiểm toán.",
   },
   physician: {
     label: "Bác sĩ",

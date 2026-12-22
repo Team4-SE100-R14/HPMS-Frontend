@@ -3,7 +3,7 @@ import { FILTER_CONTROL } from "@/components/reports/ReportParts";
 import { SecurityAlert } from "@/components/security/SecurityDialog";
 import Button from "@/components/ui/Button";
 import FieldLabel from "@/components/ui/FieldLabel";
-import { Check, ShieldCheck, UserPlus, X } from "@/components/ui/Icon";
+import { Check, ShieldCheck, X } from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import TextInput from "@/components/ui/TextInput";
 import { adminAccountService } from "@/services/adminAccountService";
@@ -138,19 +138,14 @@ export function CreateStaffModal({
     <Modal titleId={titleId} onClose={onClose} dismissible={!busy}>
       <div className="flex items-start justify-between border-b border-border-subtle bg-surface px-6 py-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-brand-deep">
-            <UserPlus className="h-4 w-4" />
-            Cấp tài khoản nhân sự mới
-          </div>
           <h2
             id={titleId}
-            className="mt-1 font-display text-lg font-bold text-text-primary"
+            className="font-display text-lg font-bold text-text-primary"
           >
-            Tạo tài khoản Nhân sự Bệnh viện
+            Tạo tài khoản nhân viên
           </h2>
           <p className="mt-0.5 text-xs text-text-muted">
-            Mã nhân viên (<span className="font-mono">NV-YY-xxxx</span>, đồng
-            thời là tên đăng nhập) và mật khẩu tạm thời do máy chủ tự động sinh.
+            Mã nhân viên và mật khẩu tạm được tạo tự động.
           </p>
         </div>
         <button
@@ -251,9 +246,9 @@ export function CreateStaffModal({
               onChange={(e) => setGender(e.target.value as Gender)}
               className={`${FILTER_CONTROL} text-xs`}
             >
-              <option value="MALE">Nam (MALE)</option>
-              <option value="FEMALE">Nữ (FEMALE)</option>
-              <option value="OTHER">Khác (OTHER)</option>
+              <option value="MALE">Nam</option>
+              <option value="FEMALE">Nữ</option>
+              <option value="OTHER">Khác</option>
             </select>
           </div>
 
@@ -382,7 +377,7 @@ export function CreateStaffModal({
           <div className="rounded-xl border border-border-subtle bg-subsurface/60 p-4 sm:col-span-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-text-primary">
               <ShieldCheck className="h-4 w-4 text-brand-deep" />
-              Phạm vi nghiệp vụ theo vai trò (tự động gán theo RBAC):
+              Quyền theo vai trò
             </div>
             <ul className="mt-2 space-y-1.5 text-xs text-text-secondary">
               {STAFF_ROLE_META[role].responsibilities.map((item) => (
@@ -412,7 +407,7 @@ export function CreateStaffModal({
             Hủy bỏ
           </Button>
           <Button type="submit" disabled={busy}>
-            {busy ? "Đang tạo tài khoản…" : "Tạo tài khoản & Cấp mật khẩu tạm"}
+            {busy ? "Đang tạo tài khoản…" : "Tạo tài khoản"}
           </Button>
         </div>
       </form>

@@ -91,8 +91,7 @@ export default function TransferDialog({
   return (
     <DialogShell
       id="transfer"
-      title="Chuyển giường điều trị"
-      eyebrow="Điều phối nội trú cùng khoa"
+      title="Chuyển giường"
       onClose={onClose}
       dismissible={!submitting}
       wide
@@ -140,7 +139,7 @@ export default function TransferDialog({
 
       <div className="grid items-stretch gap-4 md:grid-cols-[1fr_auto_1fr]">
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
-          <div className="text-xs font-bold uppercase tracking-wide text-slate-400">
+          <div className="text-xs font-semibold text-slate-500">
             Giường hiện tại
           </div>
           <div className="mt-4 flex gap-3">
@@ -169,7 +168,7 @@ export default function TransferDialog({
         </div>
 
         <div className="rounded-xl border border-cyan-200 bg-cyan-50/40 p-5">
-          <div className="text-xs font-bold uppercase tracking-wide text-cyan-700">
+          <div className="text-xs font-semibold text-cyan-700">
             Giường mới trong {departmentName}
           </div>
           <div className="mt-4">

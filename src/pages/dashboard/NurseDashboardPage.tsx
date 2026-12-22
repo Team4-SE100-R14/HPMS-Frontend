@@ -107,7 +107,7 @@ export default function NurseDashboardPage({
       <TopNav
         user={effectiveUser}
         onLogout={handleLogout}
-        title="Không gian Điều dưỡng"
+        title="Điều dưỡng"
         actions={
           <div className="ml-auto hidden items-center gap-2 xl:flex">
             <span
@@ -161,7 +161,7 @@ export default function NurseDashboardPage({
         <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 self-start overflow-y-auto border-r border-border-subtle bg-surface p-4 lg:block">
           <div className="mb-5 rounded-lg bg-brand-surface p-3">
             <div className="text-xs font-semibold text-brand-deep">
-              KHOA PHỤ TRÁCH
+              Khoa phụ trách
             </div>
             <div className="mt-1 text-sm font-semibold text-text-primary">
               {effectiveUser.department || "Khoa Nội trú"}

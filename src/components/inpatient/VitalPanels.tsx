@@ -278,10 +278,10 @@ function VitalEntryFormInner({
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-lg font-bold text-text-primary">
-                Nhập phiếu sinh hiệu
+                Nhập sinh hiệu
               </h2>
               <p className="mt-0.5 text-xs text-text-muted">
-                Có thể lưu phiếu một phần khi chưa đo đủ tất cả chỉ số; cần ít nhất một chỉ số hợp lệ.
+                Có thể lưu khi chưa đủ tất cả chỉ số.
               </p>
             </div>
             <span className="rounded-lg bg-brand-surface p-2 text-brand-deep">
@@ -658,10 +658,10 @@ export function VitalHistoryCard({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle p-5">
         <div>
           <h2 className="font-display text-lg font-bold text-text-primary">
-            Lịch sử phiếu sinh hiệu
+            Lịch sử sinh hiệu
           </h2>
           <p className="mt-1 text-xs text-text-muted">
-            Phiếu đã lưu không thể chỉnh sửa hoặc xóa; nếu nhập nhầm chỉ số, thực hiện hủy phiếu kèm lý do để giữ dấu vết kiểm toán.
+            Phiếu đã lưu không thể sửa; hủy kèm lý do nếu nhập nhầm.
           </p>
         </div>
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border-subtle bg-canvas px-3 py-2 text-xs font-semibold text-text-secondary">
@@ -970,11 +970,8 @@ export function VitalThresholdReference({
       >
         <span>
           <strong className="font-display text-base">
-            Tham chiếu ngưỡng cảnh báo đơn thông số
+            Ngưỡng cảnh báo
           </strong>
-          <span className="ml-2 text-xs font-normal text-text-muted">
-            (R1/R2/R3 · Chỉ đọc)
-          </span>
         </span>
         <span className={`transition-transform ${open ? "rotate-90" : ""}`}>
           <ChevronRight aria-hidden="true" className="h-5 w-5" />
@@ -1032,7 +1029,6 @@ export function VitalAlertsPanel({
   loading,
   error,
   sseState,
-  lastEventId,
   resyncing,
   acknowledgingId,
   onAcknowledge,
@@ -1099,11 +1095,11 @@ export function VitalAlertsPanel({
               ["ALL", `Tất cả (${alerts.length})`],
               [
                 "RED",
-                `Cảnh báo ĐỎ (${alerts.filter((a) => a.severity === "RED").length})`,
+                `Đỏ (${alerts.filter((a) => a.severity === "RED").length})`,
               ],
               [
                 "YELLOW",
-                `Cảnh báo VÀNG (${alerts.filter((a) => a.severity === "YELLOW").length})`,
+                `Vàng (${alerts.filter((a) => a.severity === "YELLOW").length})`,
               ],
             ] as const
           ).map(([id, label]) => (
@@ -1136,13 +1132,8 @@ export function VitalAlertsPanel({
                     : "bg-amber-500"
               }`}
             />
-            SSE: {sseLabel}
+            {sseLabel}
           </span>
-          {lastEventId && (
-            <span className="rounded-full border border-border-subtle bg-subsurface px-2.5 py-1 font-mono text-[11px] text-text-muted">
-              Event #{lastEventId}
-            </span>
-          )}
           <Button
             variant="secondary"
             disabled={resyncing || loading}
@@ -1195,7 +1186,7 @@ export function VitalAlertsPanel({
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <Chip level={isRed ? "red" : "yellow"}>
-                      {isRed ? "CẢNH BÁO ĐỎ" : "CẢNH BÁO VÀNG"}
+                      {isRed ? "Cảnh báo đỏ" : "Cảnh báo vàng"}
                     </Chip>
                     <span className="font-mono text-xs font-bold text-brand-deep">
                       {alert.alertCode}
@@ -1310,7 +1301,7 @@ export function VitalBanners({
                       isRed ? "text-red-700" : "text-amber-700"
                     }`}
                   >
-                    [{isRed ? "NGUY HIỂM · ĐỎ" : "CẢNH BÁO · VÀNG"}] ·{" "}
+                    {isRed ? "Nguy kịch" : "Cảnh báo"} ·{" "}
                     {formatMonitoringDateTime(alert.detectedAt)}
                   </p>
                 </div>

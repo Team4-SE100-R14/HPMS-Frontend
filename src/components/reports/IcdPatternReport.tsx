@@ -160,8 +160,7 @@ export default function IcdPatternReport({
   return (
     <div>
       <ReportHeading
-        title="Báo cáo Mô hình bệnh tật ICD-10"
-        description="Phân tích cơ cấu chẩn đoán xác định theo mã bệnh ICD-10 trong kỳ báo cáo."
+        title="Bệnh tật ICD-10"
         onExport={(format) =>
           void exportWith(
             {
@@ -313,17 +312,17 @@ export default function IcdPatternReport({
             <>
               <div className="grid gap-4 sm:grid-cols-3">
                 <ReportKpi
-                  label="Ca có mã ICD-10 hợp lệ"
+                  label="Ca có mã ICD-10"
                   value={formatIntegerVi(report.validCases)}
                   tone="green"
                 />
                 <ReportKpi
-                  label="Ca chưa ánh xạ mã ICD-10"
+                  label="Chưa gán mã ICD-10"
                   value={formatIntegerVi(report.unmappedCases)}
                   tone={report.unmappedCases > 0 ? "amber" : "default"}
                 />
                 <ReportKpi
-                  label="Chẩn đoán phổ biến nhất"
+                  label="Phổ biến nhất"
                   value={topLead ? topLead.icd10Code : "—"}
                   tone="blue"
                   note={
@@ -335,8 +334,7 @@ export default function IcdPatternReport({
               </div>
 
               <BarList
-                title="Các mã ICD-10 phổ biến nhất"
-                subtitle={`Hiển thị tối đa ${Math.min(10, items.length)} mã dẫn đầu trong kỳ`}
+                title="Top mã ICD-10"
                 rows={items.slice(0, 10).map((item, index) => ({
                   label: `${item.icd10Code} · ${item.diseaseNameVi} (${formatIntegerVi(item.caseCount)})`,
                   value: formatPercentVi(item.percentage),
@@ -345,10 +343,7 @@ export default function IcdPatternReport({
                 }))}
               />
 
-              <ReportPanel
-                title={`Bảng xếp hạng Top ${report.top} chẩn đoán ICD-10`}
-                subtitle="Sắp xếp theo số ca giảm dần"
-              >
+              <ReportPanel title={`Top ${report.top} mã ICD-10`}>
                 <table className="w-full min-w-[720px]">
                   <thead>
                     <tr className="bg-subsurface">

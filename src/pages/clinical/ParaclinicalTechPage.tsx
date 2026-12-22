@@ -194,7 +194,7 @@ export function ParaclinicalTechPage({
         <TopNav
           user={effectiveUser}
           onLogout={handleLogout}
-          title="Không gian làm việc KTV Cận lâm sàng"
+          title="Cận lâm sàng"
         />
         <ParaclinicalResultView
           active={activeDetail}
@@ -218,16 +218,11 @@ export function ParaclinicalTechPage({
       <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="label-ui mb-2 flex items-center gap-2 uppercase tracking-wider text-brand-deep">
-              <span className="h-2 w-2 rounded-full bg-normal" />
-              Phòng kỹ thuật đang hoạt động
-            </div>
             <h1 className="display-kpi text-text-primary">
-              Danh sách Hàng đợi Cận lâm sàng
+              Hàng đợi cận lâm sàng
             </h1>
             <p className="body-clinical mt-2 text-text-muted">
-              Theo dõi, tiếp nhận và nhập kết quả CLS (tự động đồng bộ mỗi 15
-              giây).
+              Tự động cập nhật mỗi 15 giây.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -253,7 +248,7 @@ export function ParaclinicalTechPage({
               </span>
               <div>
                 <div className="caption-meta font-medium text-text-muted">
-                  Tổng mục theo bộ lọc
+                  Tổng dịch vụ
                 </div>
                 <div className="heading-page font-bold text-text-primary">
                   {totalElements}
@@ -329,7 +324,7 @@ export function ParaclinicalTechPage({
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-left text-sm lg:min-w-0">
-              <thead className="caption-meta border-b border-border-strong bg-subsurface font-semibold uppercase tracking-wide text-text-secondary">
+              <thead className="caption-meta border-b border-border-strong bg-subsurface font-semibold text-text-secondary">
                 <tr>
                   {[
                     "Mã phiếu / Dịch vụ",

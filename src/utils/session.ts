@@ -75,7 +75,7 @@ export interface ResolvedSecurityContext {
 
 const ROLE_DISPLAY: Record<string, { label: string; badgeClass: string }> = {
   admin: {
-    label: "Quản trị BV",
+    label: "Quản trị",
     badgeClass: "border-role-admin-border bg-role-admin-bg text-role-admin",
   },
   physician: {

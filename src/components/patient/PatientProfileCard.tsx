@@ -74,7 +74,7 @@ export default function PatientProfileCard({
       <div className="bg-brand-surface/60 px-5 py-5 sm:px-7 sm:py-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <p className="label-ui text-brand-deep">HỒ SƠ SỨC KHỎE CÁ NHÂN</p>
+            <p className="label-ui text-brand-deep">Hồ sơ sức khỏe</p>
             <h1
               id="patient-summary-title"
               className="display-kpi mt-1 text-text-primary"
@@ -293,7 +293,7 @@ export default function PatientProfileCard({
                       strokeWidth={1.75}
                       className="h-4 w-4 text-warning"
                     />
-                    Tiền sử dị ứng thuốc
+                    Dị ứng thuốc
                   </h2>
                   <span className="caption-meta rounded-full bg-subsurface px-2.5 py-0.5 font-semibold text-text-secondary">
                     {profile.allergies.length}
@@ -347,7 +347,7 @@ export default function PatientProfileCard({
                       strokeWidth={1.75}
                       className="h-4 w-4 text-brand-deep"
                     />
-                    Bệnh lý mạn tính đã chẩn đoán
+                    Bệnh mạn tính
                   </h2>
                   <span className="caption-meta rounded-full bg-subsurface px-2.5 py-0.5 font-semibold text-text-secondary">
                     {profile.chronicConditions.length}

@@ -48,7 +48,7 @@ describe("PrescriptionWorkspace & SafetyPanel", () => {
       />,
     );
 
-    expect(html).toContain("Kê đơn điện tử");
+    expect(html).toContain("Kê đơn:");
     expect(html).toContain("PK-26-0100");
     for (const forbidden of FORBIDDEN_MOCK_STRINGS) {
       expect(html).not.toContain(forbidden);

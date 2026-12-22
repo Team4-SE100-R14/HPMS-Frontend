@@ -35,7 +35,7 @@ export default function DoctorEncounterHeader({
         <TopNav
           user={user}
           onLogout={onLogout}
-          title="Không gian làm việc Bác sĩ"
+          title="Bác sĩ"
         />
       )}
       <div className="sticky top-14 z-30 border-b border-border-subtle bg-surface px-4 py-3 shadow-sm sm:px-6">

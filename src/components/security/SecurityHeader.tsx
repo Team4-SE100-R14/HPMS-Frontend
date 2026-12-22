@@ -13,16 +13,13 @@ export function SecurityHeader({ profile }: { profile: SecurityProfile }) {
       <div className="mx-auto flex min-h-20 max-w-6xl items-center justify-between gap-4 px-4 sm:px-8">
         <Link
           to={dashboardPath}
-          aria-label="HPMS — Trang chủ"
+          aria-label="HPMS · Trang chủ"
           className="flex items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-brand-deep"
         >
           <Favicon size={44} />
           <span>
             <span className="block font-heading text-xl font-bold tracking-tight text-brand-dark">
-              HPMS<span className="text-brand-deep">.</span>
-            </span>
-            <span className="hidden text-[11px] text-text-muted sm:block">
-              Quản lý & theo dõi sức khỏe
+              HPMS
             </span>
           </span>
         </Link>

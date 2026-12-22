@@ -47,7 +47,7 @@ describe("AuditLogPage", () => {
   it("renders real filter controls and contains zero legacy mock data", () => {
     const html = renderToStaticMarkup(<AuditLogPage />);
 
-    expect(html).toContain("Nhật ký kiểm toán hệ thống");
+    expect(html).toContain("Nhật ký kiểm toán");
     expect(html).toContain("audit-from-date");
     expect(html).toContain("audit-to-date");
     expect(html).toContain("audit-action");
@@ -57,7 +57,7 @@ describe("AuditLogPage", () => {
     expect(html).toContain("audit-target-id");
     expect(html).toContain("UNMASK");
     expect(html).toContain("RESET_MFA");
-    expect(html).toContain("Hành động nhạy cảm (trang hiện tại)");
+    expect(html).toContain("Thao tác nhạy cảm (trang này)");
     expect(html).not.toContain("auth.login");
 
     for (const forbidden of FORBIDDEN_MOCK_STRINGS) {
@@ -86,7 +86,7 @@ describe("AuditLogPage", () => {
       />,
     );
 
-    expect(html).toContain("Chi tiết nhật ký #log_real_901");
+    expect(html).toContain("Nhật ký #log_real_901");
     expect(html).toContain("admin.linh");
     expect(html).toContain("Giải mã / Xem PII");
     expect(html).toContain("BN-26-0001");
@@ -114,7 +114,7 @@ describe("AuditLogPage", () => {
       />,
     );
 
-    expect(html).toContain("Chi tiết nhật ký #log_real_902");
+    expect(html).toContain("Nhật ký #log_real_902");
     expect(html).toContain("Đặt lại MFA");
     expect(html).toContain("Bản ghi này không lưu kèm dữ liệu thay đổi");
   });
@@ -144,8 +144,8 @@ describe("AuditLogPage", () => {
         onClose={() => {}}
       />,
     );
-    expect(beforeAfterWithExtraHtml).toContain("Dữ liệu trước");
-    expect(beforeAfterWithExtraHtml).toContain("Dữ liệu sau");
+    expect(beforeAfterWithExtraHtml).toContain("</span>Trước</div>");
+    expect(beforeAfterWithExtraHtml).toContain("</span>Sau</div>");
     expect(beforeAfterWithExtraHtml).toContain("Thông tin bổ sung");
     expect(beforeAfterWithExtraHtml).toContain("Vi phạm chính sách truy cập");
   });
