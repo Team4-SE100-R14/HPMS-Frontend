@@ -368,20 +368,16 @@ export default function ReceptionistDashboardPage({
 }: ReceptionistDashboardPageProps) {
   const navigate = useNavigate();
   const { user: sessionUser, logout } = useAuth();
-  const effectiveUser: AuthUser = user ??
-    sessionUser ?? {
-      id: "",
-      name: "Nhân viên tiếp đón",
-      role: "receptionist",
-      department: "Bàn Tiếp đón Trung tâm",
-    };
+  const effectiveUser: AuthUser | null =
+    user ??
+    (sessionUser && sessionUser.role === "receptionist" ? sessionUser : null);
 
   const handleLogout =
     onLogout ??
     (async () => {
       try {
         await logout();
-        navigate(getLoginPathForRole(effectiveUser.role), { replace: true });
+        navigate(getLoginPathForRole(effectiveUser?.role ?? "receptionist"), { replace: true });
       } catch {
         // AuthProvider displays the logout error state if server confirmation fails.
       }
@@ -734,6 +730,8 @@ export default function ReceptionistDashboardPage({
   };
 
   const sseIndicator = SSE_INDICATOR_MAP[connectionState];
+
+  if (!effectiveUser) return null;
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas">

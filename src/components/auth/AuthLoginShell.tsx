@@ -39,8 +39,6 @@ export interface AuthLoginShellProps {
   usernameLabel: string;
   usernamePlaceholder: string;
   submitLabel: string;
-  quickFillSection?: ReactNode;
-  selectedQuickFillLabel?: string;
   secondaryAction: ReactNode;
   footerLink?: ReactNode;
   username: string;
@@ -63,8 +61,6 @@ export function AuthLoginShell({
   usernameLabel,
   usernamePlaceholder,
   submitLabel,
-  quickFillSection,
-  selectedQuickFillLabel,
   secondaryAction,
   footerLink,
   username,
@@ -206,23 +202,10 @@ export function AuthLoginShell({
               </div>
             )}
 
-            {quickFillSection && (
-              <>
-                <div className="mt-5">{quickFillSection}</div>
-                <div className="my-6 flex items-center gap-3">
-                  <div className="h-px flex-1 bg-border-subtle" />
-                  <span className="caption-meta text-text-muted uppercase">
-                    Hoặc nhập thông tin
-                  </span>
-                  <div className="h-px flex-1 bg-border-subtle" />
-                </div>
-              </>
-            )}
-
             <form
               onSubmit={handleSubmit}
               noValidate
-              className={quickFillSection ? "space-y-4" : "mt-6 space-y-4"}
+              className="mt-6 space-y-4"
             >
               <TextInput
                 id="login-username"
@@ -293,12 +276,6 @@ export function AuthLoginShell({
                 />
               </Button>
             </form>
-
-            {selectedQuickFillLabel && (
-              <p className="caption-meta mt-5 text-center text-text-muted">
-                {selectedQuickFillLabel}
-              </p>
-            )}
           </div>
         </section>
 

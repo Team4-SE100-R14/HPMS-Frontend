@@ -1,8 +1,6 @@
 import { PATHS } from "@/router/paths";
 import type { AuthUser, UserRole } from "@/types/account";
 
-const PATIENT_PII_STORAGE_KEY = "hpms-patient-pii-unmasked";
-
 const INTERNAL_ROLES: ReadonlySet<UserRole> = new Set([
   "admin",
   "physician",
@@ -25,37 +23,6 @@ export function isInternalRole(role?: string | null): boolean {
     normalized === "tiepdon" ||
     normalized === "nhanvientiepdon"
   );
-}
-
-export function readPatientPiiVisible(): boolean {
-  try {
-    const localValue = localStorage.getItem(PATIENT_PII_STORAGE_KEY);
-    if (localValue !== null) {
-      return localValue === "true";
-    }
-    const legacyValue = sessionStorage.getItem(PATIENT_PII_STORAGE_KEY);
-    if (legacyValue !== null) {
-      localStorage.setItem(PATIENT_PII_STORAGE_KEY, legacyValue);
-      sessionStorage.removeItem(PATIENT_PII_STORAGE_KEY);
-      return legacyValue === "true";
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
-
-export function writePatientPiiVisible(visible: boolean): void {
-  try {
-    if (visible) {
-      localStorage.setItem(PATIENT_PII_STORAGE_KEY, "true");
-    } else {
-      localStorage.removeItem(PATIENT_PII_STORAGE_KEY);
-    }
-    sessionStorage.removeItem(PATIENT_PII_STORAGE_KEY);
-  } catch {
-    // In-memory visibility remains available if storage is disabled.
-  }
 }
 
 export function getUserInitials(name?: string): string {
@@ -213,5 +180,3 @@ export function setPendingAuthRedirect(
 export function getPendingAuthRedirect(): PendingAuthRedirect | null {
   return pendingAuthRedirect;
 }
-
-export { PATIENT_PII_STORAGE_KEY };

@@ -47,13 +47,11 @@ export function ParaclinicalTechPage({
 }: ParaclinicalTechPageProps) {
   const navigate = useNavigate();
   const { user: sessionUser, logout } = useAuth();
-  const effectiveUser: AuthUser =
+  const effectiveUser: AuthUser | null =
     user ??
-    sessionUser ?? {
-      id: "paraclinical-tech",
-      name: "Kỹ thuật viên CLS",
-      role: "paraclinical_tech",
-    };
+    (sessionUser && sessionUser.role === "paraclinical_tech"
+      ? sessionUser
+      : null);
 
   const handleLogout =
     onLogout ??
@@ -187,6 +185,8 @@ export function ParaclinicalTechPage({
       setOpeningDetailId(null);
     }
   };
+
+  if (!effectiveUser) return null;
 
   if (activeDetail) {
     return (

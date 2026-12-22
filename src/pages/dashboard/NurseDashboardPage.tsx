@@ -12,7 +12,6 @@ import { Bed, Bell, ClipboardList, Volume2 } from "@/components/ui/Icon";
 import { useAuth } from "@/hooks/useAuth";
 import useIntakeQueue from "@/hooks/useIntakeQueue";
 import type { AuthUser } from "@/types/account";
-import { getDemoUser } from "@/utils/demoUsers";
 import { getLoginPathForRole } from "@/utils/session";
 
 export type NurseWorkspace = "inpatient" | "intake";
@@ -23,13 +22,6 @@ export interface NurseDashboardPageProps {
   initialWorkspace?: NurseWorkspace;
   initialInpatientTab?: UnifiedWorkspaceTab;
 }
-
-const FALLBACK_NURSE: AuthUser = {
-  id: "NV-26-012",
-  name: "ĐD. Phạm Thị Lan",
-  role: "nurse",
-  department: "Khoa Nội trú",
-};
 
 const NURSE_NAV_ITEMS: {
   id: NurseWorkspace;
@@ -48,11 +40,9 @@ export default function NurseDashboardPage({
 }: NurseDashboardPageProps) {
   const navigate = useNavigate();
   const { user: sessionUser, logout } = useAuth();
-  const effectiveUser: AuthUser =
+  const effectiveUser: AuthUser | null =
     user ??
-    (sessionUser && sessionUser.role === "nurse" ? sessionUser : undefined) ??
-    getDemoUser("mai.le") ??
-    FALLBACK_NURSE;
+    (sessionUser && sessionUser.role === "nurse" ? sessionUser : null);
 
   const [workspace, setWorkspace] = useState<NurseWorkspace>(initialWorkspace);
   const [inpatientTab, setInpatientTab] =
@@ -104,11 +94,13 @@ export default function NurseDashboardPage({
     (async () => {
       try {
         await logout();
-        navigate(getLoginPathForRole(effectiveUser.role), { replace: true });
+        navigate(getLoginPathForRole(effectiveUser?.role ?? "nurse"), { replace: true });
       } catch {
         // AuthProvider displays the error toast when server logout confirmation fails.
       }
     });
+
+  if (!effectiveUser) return null;
 
   return (
     <div className="min-h-screen bg-canvas text-text-primary">

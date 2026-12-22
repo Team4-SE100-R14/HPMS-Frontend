@@ -46,20 +46,16 @@ const NAV_ITEMS = [
   },
 ]
 
-const FALLBACK_PHYSICIAN: AuthUser = {
-  id: "BS001",
-  name: "BS. Trần Minh Khoa",
-  role: "physician",
-  department: "Phòng khám Ngoại trú",
-}
-
-export default function PhysicianDashboardPage() {
+export default function PhysicianDashboardPage({
+  user: userProp,
+}: {
+  user?: AuthUser
+} = {}) {
   const navigate = useNavigate()
   const { user: sessionUser, logout } = useAuth()
-  const user: AuthUser =
-    sessionUser && sessionUser.role === "physician"
-      ? sessionUser
-      : FALLBACK_PHYSICIAN
+  const user: AuthUser | null =
+    userProp ??
+    (sessionUser && sessionUser.role === "physician" ? sessionUser : null)
 
   const onLogout = async () => {
     try {
@@ -235,6 +231,8 @@ export default function PhysicianDashboardPage() {
       })}
     </nav>
   )
+
+  if (!user) return null
 
   return (
     <div className="min-h-screen bg-canvas text-text-primary">
