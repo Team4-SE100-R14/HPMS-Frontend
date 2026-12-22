@@ -30,6 +30,35 @@ export {
   reportService,
 } from "./reportService";
 export { authService, clearMfaSetupCache } from "./authService";
+export {
+  countSearchAlphaNumeric,
+  extractActiveIngredients,
+  formatPrescriptionDateTime,
+  getBlockingLineIndices,
+  getFlaggedLineBadges,
+  getUnverifiedWarnings,
+  hasUnverifiedInteractions,
+  ingredientsMatch,
+  MEDICATION_SEARCH_DEFAULT_LIMIT,
+  MEDICATION_SEARCH_MAX_LIMIT,
+  MEDICATION_SEARCH_MIN_LENGTH,
+  PRESCRIPTION_INSTRUCTIONS_MAX,
+  PRESCRIPTION_LINE_TEXT_MAX,
+  PRESCRIPTION_LINE_TEXT_MIN,
+  PRESCRIPTION_MAX_LINES,
+  prescriptionService,
+  REPLACEMENT_REASON_MAX_LENGTH,
+  REPLACEMENT_REASON_MIN_LENGTH,
+  SAFETY_JUSTIFICATION_MAX_LENGTH,
+  SAFETY_JUSTIFICATION_MIN_LENGTH,
+  validatePrescriptionLineInput,
+  WARNING_TYPE_ALLERGY,
+  WARNING_TYPE_INTERACTION,
+  WARNING_TYPE_INTERACTION_UNVERIFIED,
+  type FlaggedLineBadge,
+  type PrescriptionLineFormInput,
+  type PrescriptionLineValidationResult,
+} from "./prescriptionService";
 export { createIdempotencyKey } from "./idempotency";
 export {
   DEPARTMENT_EMERGENCY_CODE,

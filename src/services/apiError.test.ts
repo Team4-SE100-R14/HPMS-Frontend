@@ -158,5 +158,39 @@ describe("apiError", () => {
     expect(ERROR_CODE_MESSAGES.INP_008).toContain("bác sĩ phụ trách");
     expect(ERROR_CODE_MESSAGES.INP_014).toContain("khoa điều trị");
   });
+
+  it("maps PrescriptionErrorCode (RX_001..RX_017)", () => {
+    const rxCodes = [
+      "RX_001",
+      "RX_002",
+      "RX_003",
+      "RX_004",
+      "RX_005",
+      "RX_006",
+      "RX_007",
+      "RX_008",
+      "RX_009",
+      "RX_010",
+      "RX_011",
+      "RX_012",
+      "RX_013",
+      "RX_014",
+      "RX_015",
+      "RX_016",
+      "RX_017",
+    ] as const;
+
+    for (const code of rxCodes) {
+      expect(ERROR_CODE_MESSAGES[code], `Missing message for ${code}`).toBeTruthy();
+      const err = parseBaseResponseError(400, {
+        status: 400,
+        success: false,
+        errorCode: code,
+        message: " ",
+      });
+      expect(err.errorCode).toBe(code);
+      expect(err.message).toBe(ERROR_CODE_MESSAGES[code]);
+    }
+  });
 });
 
