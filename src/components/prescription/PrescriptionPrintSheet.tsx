@@ -21,6 +21,7 @@ export interface PrescriptionPrintSheetProps {
   patient: PrintPatientInfo;
   diagnosisText?: string | null;
   safetyCheck?: SafetyCheckResponse | null;
+  safetyStale?: boolean;
 }
 
 function statusLabel(status: PrescriptionResponse["status"]): string {
@@ -29,14 +30,41 @@ function statusLabel(status: PrescriptionResponse["status"]): string {
   return "Bản nháp (Chưa ký khóa)";
 }
 
+function formatSafetyDecision(decision?: string | null): string {
+  if (decision === "ALLOW") return "Cho phép";
+  if (decision === "WARNING") return "Cảnh báo (cần giải trình)";
+  if (decision === "BLOCK") return "Chặn (chống chỉ định)";
+  return decision || "—";
+}
+
+function formatCheckResult(result?: string | null): string {
+  if (result === "PASSED") return "Đạt";
+  if (result === "CONFLICT") return "Có xung đột";
+  if (result === "UNVERIFIED") return "Chưa xác minh được";
+  if (result === "SKIPPED") return "Không áp dụng";
+  return result || "—";
+}
+
+function resolveSignatureDate(prescribedAt?: string | null): Date {
+  if (prescribedAt) {
+    const parsed = new Date(prescribedAt);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed;
+    }
+  }
+  return new Date();
+}
+
 export default function PrescriptionPrintSheet({
   prescription,
   encounterId,
   patient,
   diagnosisText,
   safetyCheck,
+  safetyStale = false,
 }: PrescriptionPrintSheetProps) {
   const unverified = hasUnverifiedInteractions(safetyCheck ?? null);
+  const signatureDate = resolveSignatureDate(prescription.prescribedAt);
 
   return (
     <section
@@ -184,25 +212,36 @@ export default function PrescriptionPrintSheet({
 
       {safetyCheck && (
         <div className="mt-4 border-t border-black/30 pt-3 text-[11px]">
-          <p className="font-bold">
-            Bản chụp kiểm tra an toàn ({safetyCheck.checkId}):
-          </p>
-          <p className="mt-0.5">
-            Thời điểm: {formatPrescriptionDateTime(safetyCheck.evaluationDateTime)} ·
-            Quyết định: {safetyCheck.systemDecision} · Dị ứng:{" "}
-            {safetyCheck.allergyCheckResult} · Tương tác:{" "}
-            {safetyCheck.ddiCheckResult}
-          </p>
-          {unverified && (
-            <p className="mt-0.5 font-semibold">
-              Lưu ý: Không kiểm tra được tương tác thuốc qua dịch vụ RxCheck cho
-              một số cặp hoạt chất (UNVERIFIED).
+          {safetyStale ? (
+            <p className="font-semibold">
+              Lưu ý an toàn: Đơn nháp đã thay đổi sau lần kiểm tra an toàn gần
+              nhất ({safetyCheck.checkId}) — kết quả trước đó đã lỗi thời và
+              không còn hiệu lực cho danh sách thuốc hiện tại.
             </p>
-          )}
-          {safetyCheck.clinicalJustification && (
-            <p className="mt-0.5">
-              Lý do lâm sàng: {safetyCheck.clinicalJustification}
-            </p>
+          ) : (
+            <>
+              <p className="font-bold">
+                Bản chụp kiểm tra an toàn ({safetyCheck.checkId}):
+              </p>
+              <p className="mt-0.5">
+                Thời điểm:{" "}
+                {formatPrescriptionDateTime(safetyCheck.evaluationDateTime)} ·
+                Quyết định: {formatSafetyDecision(safetyCheck.systemDecision)} ·
+                Dị ứng: {formatCheckResult(safetyCheck.allergyCheckResult)} ·
+                Tương tác: {formatCheckResult(safetyCheck.ddiCheckResult)}
+              </p>
+              {unverified && (
+                <p className="mt-0.5 font-semibold">
+                  Lưu ý: Không kiểm tra được tương tác thuốc qua dịch vụ RxCheck
+                  cho một số cặp hoạt chất (chưa xác minh).
+                </p>
+              )}
+              {safetyCheck.clinicalJustification && (
+                <p className="mt-0.5">
+                  Lý do lâm sàng: {safetyCheck.clinicalJustification}
+                </p>
+              )}
+            </>
           )}
         </div>
       )}
@@ -210,8 +249,8 @@ export default function PrescriptionPrintSheet({
       <div className="mt-8 flex justify-end text-center text-xs">
         <div className="min-w-52">
           <p className="italic">
-            Ngày {new Date().getDate()} tháng {new Date().getMonth() + 1} năm{" "}
-            {new Date().getFullYear()}
+            Ngày {signatureDate.getDate()} tháng {signatureDate.getMonth() + 1}{" "}
+            năm {signatureDate.getFullYear()}
           </p>
           <p className="mt-1 font-bold uppercase">Bác sĩ kê đơn</p>
           <p className="mt-10 font-bold">

@@ -351,9 +351,89 @@ describe("prescriptionService", () => {
     expect([...blocking]).toEqual([0, 2]);
 
     const badges = getFlaggedLineBadges(lines, blockCheck);
-    expect(badges.get(0)?.type).toBe("allergy");
+    expect(badges.get(0)?.type).toBe("allergy-severe");
+    expect(badges.get(0)?.label).toBe("Dị ứng (Sốc phản vệ)");
     expect(badges.get(1)).toBeUndefined();
     expect(badges.get(2)?.type).toBe("ddi-severe");
+    expect(badges.get(2)?.label).toBe("Tương tác nghiêm trọng");
+  });
+
+  it("prioritizes severe allergy and severe DDI over mild/moderate conflicts with Vietnamese labels", () => {
+    const check = baseSafetyCheck({
+      systemDecision: "BLOCK",
+      canProceed: false,
+      allergyCheckResult: "CONFLICT",
+      allergySeverity: "ANAPHYLAXIS",
+      allergyConflicts: [
+        {
+          activeIngredient: "Amoxicillin",
+          severity: "MILD",
+          clinicalManifestation: "Ngứa nhẹ",
+          explanation: "Dị ứng nhẹ",
+        },
+        {
+          activeIngredient: "Amoxicillin",
+          severity: "ANAPHYLAXIS",
+          clinicalManifestation: "Sốc phản vệ",
+          explanation: "Dị ứng nặng",
+        },
+        {
+          activeIngredient: "Warfarin",
+          severity: "MILD",
+          clinicalManifestation: "Phát ban nhẹ",
+          explanation: "Dị ứng nhẹ với Warfarin",
+        },
+        {
+          activeIngredient: "Ibuprofen",
+          severity: "MODERATE",
+          clinicalManifestation: "Mề đay",
+          explanation: "Dị ứng trung bình",
+        },
+      ],
+      ddiCheckResult: "CONFLICT",
+      ddiSeverity: "SEVERE",
+      ddiConflicts: [
+        {
+          ingredientA: "Warfarin",
+          ingredientB: "Aspirin",
+          severity: "SEVERE",
+          description: "Nguy cơ xuất huyết nặng",
+          source: "rxcheck / external",
+        },
+        {
+          ingredientA: "Amlodipine",
+          ingredientB: "Simvastatin",
+          severity: "MODERATE",
+          description: "Tăng nguy cơ đau cơ",
+          source: "rxcheck / external",
+        },
+      ],
+    });
+
+    const lines = [
+      { medication: { activeIngredient: "Amoxicillin" } },
+      { medication: { activeIngredient: "Warfarin" } },
+      { medication: { activeIngredient: "Ibuprofen" } },
+      { medication: { activeIngredient: "Simvastatin" } },
+    ];
+
+    const badges = getFlaggedLineBadges(lines, check);
+    expect(badges.get(0)).toEqual({
+      type: "allergy-severe",
+      label: "Dị ứng (Sốc phản vệ)",
+    });
+    expect(badges.get(1)).toEqual({
+      type: "ddi-severe",
+      label: "Tương tác nghiêm trọng",
+    });
+    expect(badges.get(2)).toEqual({
+      type: "allergy-warning",
+      label: "Dị ứng (Trung bình)",
+    });
+    expect(badges.get(3)).toEqual({
+      type: "ddi-warning",
+      label: "Cần giải trình lâm sàng",
+    });
   });
 });
 

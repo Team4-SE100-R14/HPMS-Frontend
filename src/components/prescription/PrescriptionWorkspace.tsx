@@ -44,6 +44,8 @@ import {
   SAFETY_JUSTIFICATION_MAX_LENGTH,
   SAFETY_JUSTIFICATION_MIN_LENGTH,
   validatePrescriptionLineInput,
+  WARNING_TYPE_ALLERGY,
+  WARNING_TYPE_INTERACTION,
   type FlaggedLineBadge,
 } from "@/services";
 import type {
@@ -319,6 +321,21 @@ function formatInteractionSource(source?: string | null): string {
   return source;
 }
 
+function formatSafetyDecision(decision?: string | null): string {
+  if (decision === "ALLOW") return "Cho phép";
+  if (decision === "WARNING") return "Cảnh báo (cần giải trình)";
+  if (decision === "BLOCK") return "Chặn (chống chỉ định)";
+  return decision || "—";
+}
+
+function formatCheckResult(result?: string | null): string {
+  if (result === "PASSED") return "Đạt";
+  if (result === "CONFLICT") return "Có xung đột";
+  if (result === "UNVERIFIED") return "Chưa xác minh được";
+  if (result === "SKIPPED") return "Không áp dụng";
+  return result || "—";
+}
+
 export interface PrescriptionWorkspaceProps {
   user: AuthUser;
   onLogout: () => void;
@@ -401,6 +418,8 @@ export default function PrescriptionWorkspace({
   const [lineErrors, setLineErrors] = useState<Record<string, string>>({});
 
   const [modal, setModal] = useState<ModalKind>(null);
+  const [modalError, setModalError] = useState("");
+  const [drawerError, setDrawerError] = useState("");
   const [deleteIndex, setDeleteIndex] = useState<number | null>(null);
   const [clinicalReason, setClinicalReason] = useState("");
   const [replacementReason, setReplacementReason] = useState("");
@@ -524,6 +543,7 @@ export default function PrescriptionWorkspace({
         setSettledWorkspaceKey(workspaceLoadKey);
 
         const activeRx = ws.draft ?? ws.effective;
+        setSafetyLoading(false);
         if (!activeRx) {
           setLines([]);
           setInstructions("");
@@ -567,6 +587,7 @@ export default function PrescriptionWorkspace({
       .catch((error) => {
         if (!active || controller.signal.aborted || isAbortError(error)) return;
         setWorkspace(null);
+        setSafetyLoading(false);
         setWorkspaceLoadError(
           getDetailedErrorMessage(
             error,
@@ -691,6 +712,18 @@ export default function PrescriptionWorkspace({
     [safetyCheck],
   );
 
+  const originalEffective = useMemo(
+    () =>
+      workspace?.effective &&
+      displayedPrescription?.replacesPrescriptionId &&
+      workspace.effective.prescriptionId ===
+        displayedPrescription.replacesPrescriptionId
+        ? workspace.effective
+        : null,
+    [displayedPrescription, workspace],
+  );
+  const isViewingOriginal = Boolean(viewOriginal && originalEffective);
+
   const safetyStale = Boolean(
     activeStatus === "DRAFT" && (hasUnsavedChanges || safetyCheck?.stale),
   );
@@ -706,9 +739,17 @@ export default function PrescriptionWorkspace({
       !safetyCheck.stale &&
       safetyCheck.systemDecision !== "BLOCK" &&
       (safetyCheck.systemDecision === "ALLOW" ||
-        (safetyCheck.systemDecision === "WARNING" &&
-          (safetyCheck.canProceed || hasValidJustification))),
+        (safetyCheck.systemDecision === "WARNING" && safetyCheck.canProceed)),
   );
+
+  const closeModal = () => {
+    if (busyAction !== null) return;
+    if (modal === "warning") {
+      setClinicalReason(safetyCheck?.clinicalJustification ?? "");
+    }
+    setModalError("");
+    setModal(null);
+  };
 
   const markDraftEdited = () => {
     setHasUnsavedChanges(true);
@@ -725,6 +766,7 @@ export default function PrescriptionWorkspace({
     setSearchState({ key: "", results: [], error: "" });
     setLineForm(EMPTY_LINE_FORM);
     setLineErrors({});
+    setDrawerError("");
   };
 
   const handleSelectSuggestion = (drug: MedicationSuggestionResponse) => {
@@ -737,14 +779,16 @@ export default function PrescriptionWorkspace({
       durationDays: "5",
     });
     setLineErrors({});
+    setDrawerError("");
   };
 
   const handleSubmitLine = () => {
+    if (busyAction !== null) return;
     if (!selectedDrug) return;
     if (editingIndex === null && lines.length >= PRESCRIPTION_MAX_LINES) {
-      setInlineAlert(
-        `Một đơn thuốc có tối đa ${PRESCRIPTION_MAX_LINES} dòng thuốc.`,
-      );
+      const msg = `Một đơn thuốc có tối đa ${PRESCRIPTION_MAX_LINES} dòng thuốc.`;
+      setDrawerError(msg);
+      setInlineAlert(msg);
       return;
     }
 
@@ -798,7 +842,7 @@ export default function PrescriptionWorkspace({
   };
 
   const handleEditLine = (index: number) => {
-    if (!canEditDraft) return;
+    if (!canEditDraft || busyAction !== null) return;
     const line = lines[index];
     if (!line) return;
     setSelectedDrug(line.medication);
@@ -811,12 +855,15 @@ export default function PrescriptionWorkspace({
       durationDays: String(line.durationDays),
     });
     setLineErrors({});
+    setDrawerError("");
     setDrawerOpen(true);
   };
 
   const handleRemoveLine = (index: number) => {
+    if (busyAction !== null) return;
     setLines((prev) => prev.filter((_, idx) => idx !== index));
     markDraftEdited();
+    setModalError("");
     setModal(null);
     setDeleteIndex(null);
   };
@@ -925,6 +972,7 @@ export default function PrescriptionWorkspace({
     setBusyAction("safety");
     setSafetyLoading(true);
     setSafetyError("");
+    setModalError("");
     setInlineAlert("");
 
     try {
@@ -949,12 +997,14 @@ export default function PrescriptionWorkspace({
         );
       }
     } catch (error) {
-      setSafetyError(
-        getDetailedErrorMessage(
-          error,
-          "Không thể thực hiện kiểm tra an toàn dùng thuốc. Vui lòng thử lại.",
-        ),
+      const errorMessage = getDetailedErrorMessage(
+        error,
+        "Không thể thực hiện kiểm tra an toàn dùng thuốc. Vui lòng thử lại.",
       );
+      setSafetyError(errorMessage);
+      if (modal === "warning" || justification !== undefined) {
+        setModalError(errorMessage);
+      }
     } finally {
       setSafetyLoading(false);
       setBusyAction(null);
@@ -1098,6 +1148,7 @@ export default function PrescriptionWorkspace({
     }
 
     setBusyAction("replace");
+    setModalError("");
     setInlineAlert("");
 
     try {
@@ -1114,6 +1165,7 @@ export default function PrescriptionWorkspace({
 
       replaceIdempotencyKeyRef.current = null;
       setReplacementReason("");
+      setModalError("");
       setModal(null);
       setViewOriginal(false);
       setWorkspace((prev) =>
@@ -1128,9 +1180,12 @@ export default function PrescriptionWorkspace({
         `Đã tạo đơn nháp thay thế ${replacement.prescriptionCode} cho đơn ${effective.prescriptionCode}.`,
       );
     } catch (error) {
-      setInlineAlert(
-        getDetailedErrorMessage(error, "Không thể tạo đơn thuốc thay thế."),
+      const errorMessage = getDetailedErrorMessage(
+        error,
+        "Không thể tạo đơn thuốc thay thế.",
       );
+      setModalError(errorMessage);
+      setInlineAlert(errorMessage);
     } finally {
       setBusyAction(null);
     }
@@ -1262,7 +1317,9 @@ export default function PrescriptionWorkspace({
                 RxCheck) và ký khóa đơn điều trị.
               </p>
             </div>
-            {lines.length > 0 && (
+            {(isViewingOriginal && originalEffective
+              ? originalEffective.lines.length > 0
+              : lines.length > 0) && (
               <Button
                 variant="ghost"
                 className="border border-border-subtle bg-surface"
@@ -1303,9 +1360,9 @@ export default function PrescriptionWorkspace({
           )}
 
           {!loadingWorkspace && !loadError && encounterLookupDone && (
-            viewOriginal && workspace?.effective ? (
+            isViewingOriginal && originalEffective ? (
               <OriginalPrescriptionView
-                effective={workspace.effective}
+                effective={originalEffective}
                 onBack={() => setViewOriginal(false)}
               />
             ) : (
@@ -1345,7 +1402,10 @@ export default function PrescriptionWorkspace({
                         !workspace.draft &&
                         workspace.canPrescribe && (
                           <Button
-                            onClick={() => setModal("replacement")}
+                            onClick={() => {
+                              setModalError("");
+                              setModal("replacement");
+                            }}
                             disabled={busyAction !== null}
                           >
                             Tạo đơn thay thế
@@ -1380,7 +1440,7 @@ export default function PrescriptionWorkspace({
                       <div className="mt-4 rounded-lg border border-warning/30 bg-warning-bg p-3 text-sm text-warning">
                         Lý do thay thế:{" "}
                         {displayedPrescription.replacementReason || "—"}
-                        {workspace?.effective && (
+                        {originalEffective && (
                           <>
                             {" · "}
                             <button
@@ -1415,11 +1475,13 @@ export default function PrescriptionWorkspace({
                       </div>
                       {canEditDraft && (
                         <Button
+                          disabled={busyAction !== null}
                           onClick={() => {
                             setEditingIndex(null);
                             setSelectedDrug(null);
                             setLineForm(EMPTY_LINE_FORM);
                             setLineErrors({});
+                            setDrawerError("");
                             setDrawerOpen(true);
                           }}
                         >
@@ -1461,15 +1523,18 @@ export default function PrescriptionWorkspace({
                             {lines.map((line, index) => {
                               const badge = lineBadges.get(index);
                               const isBlocked =
-                                badge?.type === "allergy" ||
+                                badge?.type === "allergy-severe" ||
                                 badge?.type === "ddi-severe";
+                              const isWarning =
+                                badge?.type === "allergy-warning" ||
+                                badge?.type === "ddi-warning";
                               return (
                                 <tr
                                   key={line.localKey}
                                   className={`border-t border-border-subtle ${
                                     isBlocked
                                       ? "border-l-4 border-l-critical bg-critical-bg/30"
-                                      : badge?.type === "ddi-warning"
+                                      : isWarning
                                         ? "border-l-4 border-l-warning bg-warning-bg/20"
                                         : ""
                                   }`}
@@ -1524,6 +1589,7 @@ export default function PrescriptionWorkspace({
                                         <Button
                                           variant="ghost"
                                           className="px-2"
+                                          disabled={busyAction !== null}
                                           onClick={() => handleEditLine(index)}
                                         >
                                           Sửa
@@ -1531,8 +1597,10 @@ export default function PrescriptionWorkspace({
                                         <Button
                                           variant="danger"
                                           className="px-2"
+                                          disabled={busyAction !== null}
                                           onClick={() => {
                                             setDeleteIndex(index);
+                                            setModalError("");
                                             setModal("delete");
                                           }}
                                         >
@@ -1561,7 +1629,7 @@ export default function PrescriptionWorkspace({
                     </div>
                     <TextArea
                       rows={4}
-                      disabled={isLockedView}
+                      disabled={isLockedView || busyAction !== null}
                       maxLength={PRESCRIPTION_INSTRUCTIONS_MAX}
                       value={instructions}
                       onChange={(e) => {
@@ -1586,12 +1654,16 @@ export default function PrescriptionWorkspace({
                       className={`rounded-xl border border-border-strong border-l-4 p-4 text-sm font-semibold ${
                         activeStatus === "LOCKED"
                           ? "border-l-text-secondary bg-subsurface text-text-primary"
-                          : "border-l-border-strong bg-subsurface text-text-muted"
+                          : activeStatus === "CANCELLED"
+                            ? "border-l-border-strong bg-subsurface text-text-muted"
+                            : "border-l-warning bg-warning-bg text-warning"
                       }`}
                     >
                       {activeStatus === "LOCKED"
                         ? "Đơn thuốc đã khóa - chỉ đọc"
-                        : "Đơn thuốc đã hủy - chỉ đọc"}
+                        : activeStatus === "CANCELLED"
+                          ? "Đơn thuốc đã hủy - chỉ đọc"
+                          : "Đơn thuốc nháp - chỉ đọc (lượt khám đã khóa)"}
                       {activeStatus === "CANCELLED" &&
                         workspace?.canPrescribe && (
                           <Button
@@ -1629,13 +1701,19 @@ export default function PrescriptionWorkspace({
                   doctorName={displayedPrescription?.doctor?.fullName}
                   onRetry={() => void runSafetyCheck()}
                   canRetry={canEditDraft && lines.length > 0 && busyAction === null}
+                  canJustify={canEditDraft && lines.length > 0 && busyAction === null}
+                  onOpenJustification={() => {
+                    setClinicalReason(safetyCheck?.clinicalJustification ?? "");
+                    setModalError("");
+                    setModal("warning");
+                  }}
                 />
               </div>
             )
           )}
         </main>
 
-        {canEditDraft && !loadingWorkspace && !loadError && (
+        {canEditDraft && !isViewingOriginal && !loadingWorkspace && !loadError && (
           <div
             className={`fixed inset-x-0 bottom-0 z-40 border-t border-border-subtle bg-surface/95 px-4 py-3 shadow-lg backdrop-blur sm:px-6 ${
               embedded ? "lg:left-60" : ""
@@ -1654,7 +1732,11 @@ export default function PrescriptionWorkspace({
                     : "Kiểm tra an toàn đã hoàn tất. Đơn sẵn sàng để ký khóa."
                   : safetyCheck?.systemDecision === "BLOCK" && !safetyStale
                     ? "Phát hiện chống chỉ định nghiêm trọng — phải gỡ hoặc đổi thuốc vi phạm trước khi khóa."
-                    : "Cần lưu nháp và hoàn tất kiểm tra an toàn trước khi khóa đơn."}
+                    : safetyCheck?.systemDecision === "WARNING" &&
+                        !safetyCheck.canProceed &&
+                        !safetyStale
+                      ? "Có cảnh báo lâm sàng — cần nhập lý do chuyên môn trước khi khóa đơn."
+                      : "Cần lưu nháp và hoàn tất kiểm tra an toàn trước khi khóa đơn."}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -1664,7 +1746,10 @@ export default function PrescriptionWorkspace({
                     busyAction !== null ||
                     (!workspace?.draft && lines.length === 0)
                   }
-                  onClick={() => setModal("cancel")}
+                  onClick={() => {
+                    setModalError("");
+                    setModal("cancel");
+                  }}
                 >
                   Hủy đơn
                 </Button>
@@ -1694,7 +1779,10 @@ export default function PrescriptionWorkspace({
                       ? "Hãy lưu nháp, chạy kiểm tra an toàn và xử lý hết cảnh báo trước khi khóa đơn"
                       : undefined
                   }
-                  onClick={() => setModal("lock")}
+                  onClick={() => {
+                    setModalError("");
+                    setModal("lock");
+                  }}
                 >
                   {busyAction === "lock" ? "Đang khóa..." : "Khóa đơn"}
                 </Button>
@@ -1710,6 +1798,7 @@ export default function PrescriptionWorkspace({
             onSearchQueryChange={(value) => {
               setSearchQuery(value);
               setSelectedDrug(null);
+              setDrawerError("");
             }}
             searchLoading={searchLoading}
             searchError={searchError}
@@ -1719,6 +1808,7 @@ export default function PrescriptionWorkspace({
             lineForm={lineForm}
             onLineFormChange={setLineForm}
             lineErrors={lineErrors}
+            drawerError={drawerError}
             onClose={resetDrawer}
             onSubmit={handleSubmitLine}
           />
@@ -1727,7 +1817,7 @@ export default function PrescriptionWorkspace({
         {modal && (
           <Modal
             titleId="rx-modal-title"
-            onClose={() => (busyAction === null ? setModal(null) : undefined)}
+            onClose={closeModal}
           >
             {modal === "delete" && (
               <>
@@ -1745,7 +1835,7 @@ export default function PrescriptionWorkspace({
                   cancel="Hủy"
                   confirm="Xóa"
                   danger
-                  onCancel={() => setModal(null)}
+                  onCancel={closeModal}
                   onConfirm={() =>
                     deleteIndex !== null && handleRemoveLine(deleteIndex)
                   }
@@ -1766,7 +1856,7 @@ export default function PrescriptionWorkspace({
                   confirm={busyAction === "cancel" ? "Đang hủy..." : "Hủy đơn"}
                   danger
                   disabled={busyAction !== null}
-                  onCancel={() => setModal(null)}
+                  onCancel={closeModal}
                   onConfirm={() => void handleConfirmCancel()}
                 />
               </>
@@ -1837,7 +1927,7 @@ export default function PrescriptionWorkspace({
                   cancel="Đóng"
                   confirm="Xóa thuốc vi phạm"
                   danger
-                  onCancel={() => setModal(null)}
+                  onCancel={closeModal}
                   onConfirm={handleRemoveBlockingLines}
                 />
               </>
@@ -1847,6 +1937,14 @@ export default function PrescriptionWorkspace({
               <>
                 <ModalHeader title="Cảnh báo lâm sàng — yêu cầu giải trình" />
                 <div className="space-y-4 p-6">
+                  {modalError && (
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-critical-border bg-critical-bg p-3 text-xs font-semibold text-critical"
+                    >
+                      {modalError}
+                    </div>
+                  )}
                   <div className="space-y-2 rounded-lg bg-warning-bg p-3 text-sm text-warning">
                     {safetyCheck.allergyConflicts.map((a, i) => (
                       <div key={`a-${i}`}>
@@ -1872,7 +1970,10 @@ export default function PrescriptionWorkspace({
                       rows={4}
                       maxLength={SAFETY_JUSTIFICATION_MAX_LENGTH}
                       value={clinicalReason}
-                      onChange={(e) => setClinicalReason(e.target.value)}
+                      onChange={(e) => {
+                        setClinicalReason(e.target.value);
+                        setModalError("");
+                      }}
                       placeholder="Nêu rõ cân nhắc lợi ích/nguy cơ và kế hoạch theo dõi..."
                     />
                     {clinicalReason.length > 0 &&
@@ -1897,7 +1998,7 @@ export default function PrescriptionWorkspace({
                       : "Ghi nhận lý do"
                   }
                   disabled={!hasValidJustification || busyAction !== null}
-                  onCancel={() => setModal(null)}
+                  onCancel={closeModal}
                   onConfirm={() => void runSafetyCheck(clinicalReason)}
                 />
               </>
@@ -1934,7 +2035,7 @@ export default function PrescriptionWorkspace({
                   cancel="Quay lại"
                   confirm={busyAction === "lock" ? "Đang khóa..." : "Khóa đơn"}
                   disabled={busyAction !== null}
-                  onCancel={() => setModal(null)}
+                  onCancel={closeModal}
                   onConfirm={() => void handleConfirmLock()}
                 />
               </>
@@ -1943,7 +2044,15 @@ export default function PrescriptionWorkspace({
             {modal === "replacement" && (
               <>
                 <ModalHeader title="Tạo đơn thuốc thay thế" />
-                <div className="p-6">
+                <div className="space-y-4 p-6">
+                  {modalError && (
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-critical-border bg-critical-bg p-3 text-xs font-semibold text-critical"
+                    >
+                      {modalError}
+                    </div>
+                  )}
                   <label className="block">
                     <div className="flex justify-between">
                       <FieldLabel required>Lý do thay thế đơn thuốc</FieldLabel>
@@ -1956,7 +2065,11 @@ export default function PrescriptionWorkspace({
                       rows={4}
                       maxLength={REPLACEMENT_REASON_MAX_LENGTH}
                       value={replacementReason}
-                      onChange={(e) => setReplacementReason(e.target.value)}
+                      onChange={(e) => {
+                        setReplacementReason(e.target.value);
+                        replaceIdempotencyKeyRef.current = null;
+                        setModalError("");
+                      }}
                       placeholder="Nhập lý do thay thế đơn đã khóa (tối thiểu 5 ký tự)..."
                     />
                     {replacementReason.length > 0 &&
@@ -1980,7 +2093,7 @@ export default function PrescriptionWorkspace({
                     replacementReason.trim().length <
                       REPLACEMENT_REASON_MIN_LENGTH || busyAction !== null
                   }
-                  onCancel={() => setModal(null)}
+                  onCancel={closeModal}
                   onConfirm={() => void handleCreateReplacement()}
                 />
               </>
@@ -1998,15 +2111,23 @@ export default function PrescriptionWorkspace({
         )}
       </div>
 
-      {resolvedEncounterId && lines.length > 0 && (
-        <PrescriptionPrintSheet
-          prescription={printablePrescription}
-          encounterId={resolvedEncounterId}
-          patient={headerPatient}
-          diagnosisText={diagnosisText}
-          safetyCheck={safetyCheck}
-        />
-      )}
+      {resolvedEncounterId &&
+        (isViewingOriginal && originalEffective
+          ? originalEffective.lines.length > 0
+          : lines.length > 0) && (
+          <PrescriptionPrintSheet
+            prescription={
+              isViewingOriginal && originalEffective
+                ? originalEffective
+                : printablePrescription
+            }
+            encounterId={resolvedEncounterId}
+            patient={headerPatient}
+            diagnosisText={diagnosisText}
+            safetyCheck={isViewingOriginal ? null : safetyCheck}
+            safetyStale={isViewingOriginal ? false : safetyStale}
+          />
+        )}
     </>
   );
 }
@@ -2092,6 +2213,8 @@ export function SafetyPanel({
   doctorName,
   onRetry,
   canRetry,
+  canJustify = false,
+  onOpenJustification,
 }: {
   loading: boolean;
   error: string;
@@ -2108,7 +2231,16 @@ export function SafetyPanel({
   doctorName?: string | null;
   onRetry: () => void;
   canRetry: boolean;
+  canJustify?: boolean;
+  onOpenJustification?: () => void;
 }) {
+  const allergyWarningFallbacks = (safetyCheck?.warnings ?? []).filter(
+    (warning) => warning.warningType === WARNING_TYPE_ALLERGY,
+  );
+  const ddiWarningFallbacks = (safetyCheck?.warnings ?? []).filter(
+    (warning) => warning.warningType === WARNING_TYPE_INTERACTION,
+  );
+
   return (
     <aside className="self-start rounded-xl border border-border-subtle bg-surface shadow-sm xl:sticky xl:top-20">
       <div className="flex items-center gap-3 border-b border-border-subtle p-5">
@@ -2181,31 +2313,71 @@ export function SafetyPanel({
               </div>
             )}
 
+            {safetyCheck.systemDecision === "WARNING" &&
+              !safetyCheck.canProceed &&
+              !stale &&
+              canJustify &&
+              onOpenJustification && (
+                <div className="rounded-lg border border-warning/40 bg-warning-bg p-3 text-xs text-warning">
+                  <div className="font-semibold">
+                    Cần nhập lý do chuyên môn để tiếp tục khóa đơn
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="mt-2"
+                    onClick={onOpenJustification}
+                  >
+                    Nhập lý do chuyên môn
+                  </Button>
+                </div>
+              )}
+
             <div>
               <div className="mb-2 text-sm font-semibold text-text-primary">
                 Đối chiếu dị ứng
               </div>
-              {safetyCheck.allergyCheckResult === "CONFLICT" &&
-              safetyCheck.allergyConflicts.length > 0 ? (
-                <div className="space-y-2">
-                  {safetyCheck.allergyConflicts.map((item, idx) => (
-                    <div
-                      key={`${item.activeIngredient}-${idx}`}
-                      className="rounded-lg border border-critical-border bg-critical-bg p-3 text-sm text-critical"
-                    >
-                      <div className="font-semibold">
-                        Trùng hoạt chất dị ứng: {item.activeIngredient} (
-                        {severityLabel(item.severity)})
-                      </div>
-                      <div className="mt-1 text-xs">{item.explanation}</div>
-                      {item.clinicalManifestation && (
-                        <div className="mt-1 text-xs">
-                          Biểu hiện: {item.clinicalManifestation}
+              {safetyCheck.allergyCheckResult === "CONFLICT" ? (
+                safetyCheck.allergyConflicts.length > 0 ? (
+                  <div className="space-y-2">
+                    {safetyCheck.allergyConflicts.map((item, idx) => (
+                      <div
+                        key={`${item.activeIngredient}-${idx}`}
+                        className="rounded-lg border border-critical-border bg-critical-bg p-3 text-sm text-critical"
+                      >
+                        <div className="font-semibold">
+                          Trùng hoạt chất dị ứng: {item.activeIngredient} (
+                          {severityLabel(item.severity)})
                         </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
+                        <div className="mt-1 text-xs">{item.explanation}</div>
+                        {item.clinicalManifestation && (
+                          <div className="mt-1 text-xs">
+                            Biểu hiện: {item.clinicalManifestation}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : allergyWarningFallbacks.length > 0 ? (
+                  <div className="space-y-2">
+                    {allergyWarningFallbacks.map((item, idx) => (
+                      <div
+                        key={`${item.title}-${idx}`}
+                        className="rounded-lg border border-critical-border bg-critical-bg p-3 text-sm text-critical"
+                      >
+                        <div className="font-semibold">
+                          {item.title} ({severityLabel(item.severity)})
+                        </div>
+                        <div className="mt-1 text-xs">{item.message}</div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-critical-border bg-critical-bg p-3 text-sm text-critical">
+                    Phát hiện xung đột dị ứng trong bản chụp an toàn (chi tiết
+                    không khả dụng trong bản ghi cũ).
+                  </div>
+                )
               ) : (
                 <div className="rounded-lg bg-normal-bg p-3 text-sm text-normal">
                   Không phát hiện trùng tiền sử dị ứng.
@@ -2280,6 +2452,27 @@ export function SafetyPanel({
                     </div>
                   ))}
                 </div>
+              ) : safetyCheck.ddiCheckResult === "CONFLICT" ? (
+                ddiWarningFallbacks.length > 0 ? (
+                  <div className="space-y-2">
+                    {ddiWarningFallbacks.map((item, idx) => (
+                      <div
+                        key={`${item.title}-${idx}`}
+                        className="rounded-lg border border-warning/40 bg-warning-bg p-3 text-sm text-warning"
+                      >
+                        <div className="font-semibold">
+                          {item.title} ({severityLabel(item.severity)})
+                        </div>
+                        <div className="mt-1 text-xs">{item.message}</div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-critical-border bg-critical-bg p-3 text-sm text-critical">
+                    Phát hiện tương tác thuốc trong bản chụp an toàn (chi tiết
+                    không khả dụng trong bản ghi cũ).
+                  </div>
+                )
               ) : !hasUnverified ? (
                 <div className="rounded-lg bg-normal-bg p-3 text-sm text-normal">
                   Không phát hiện tương tác thuốc.
@@ -2312,9 +2505,15 @@ export function SafetyPanel({
                     {formatPrescriptionDateTime(safetyCheck.evaluationDateTime)}
                   </div>
                   {doctorName && <div>Bác sĩ: {doctorName}</div>}
-                  <div>Quyết định: {safetyCheck.systemDecision}</div>
-                  <div>Dị ứng: {safetyCheck.allergyCheckResult}</div>
-                  <div>Tương tác: {safetyCheck.ddiCheckResult}</div>
+                  <div>
+                    Quyết định: {formatSafetyDecision(safetyCheck.systemDecision)}
+                  </div>
+                  <div>
+                    Dị ứng: {formatCheckResult(safetyCheck.allergyCheckResult)}
+                  </div>
+                  <div>
+                    Tương tác: {formatCheckResult(safetyCheck.ddiCheckResult)}
+                  </div>
                 </div>
               </div>
             )}
@@ -2353,6 +2552,7 @@ function MedicationDrawer({
   lineForm,
   onLineFormChange,
   lineErrors,
+  drawerError,
   onClose,
   onSubmit,
 }: {
@@ -2367,10 +2567,21 @@ function MedicationDrawer({
   lineForm: LineFormState;
   onLineFormChange: (next: LineFormState) => void;
   lineErrors: Record<string, string>;
+  drawerError: string;
   onClose: () => void;
   onSubmit: () => void;
 }) {
   const alphaNumCount = countSearchAlphaNumeric(searchQuery);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
 
   return (
     <div
@@ -2379,15 +2590,32 @@ function MedicationDrawer({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="ml-auto h-full w-full max-w-xl overflow-y-auto bg-surface p-6 shadow-2xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="rx-medication-drawer-title"
+        className="ml-auto h-full w-full max-w-xl overflow-y-auto bg-surface p-6 shadow-2xl"
+      >
         <div className="flex items-center justify-between">
-          <div className="font-display text-xl font-semibold text-text-primary">
+          <div
+            id="rx-medication-drawer-title"
+            className="font-display text-xl font-semibold text-text-primary"
+          >
             {editing ? "Sửa dòng thuốc" : "Thêm thuốc vào đơn"}
           </div>
           <Button variant="ghost" onClick={onClose}>
             Đóng
           </Button>
         </div>
+
+        {drawerError && (
+          <div
+            role="alert"
+            className="mt-4 rounded-lg border border-critical-border bg-critical-bg p-3 text-xs font-semibold text-critical"
+          >
+            {drawerError}
+          </div>
+        )}
 
         {!editing && (
           <div className="mt-6">

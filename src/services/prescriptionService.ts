@@ -52,8 +52,17 @@ export interface PrescriptionLineValidationResult {
 }
 
 export interface FlaggedLineBadge {
-  type: "allergy" | "ddi-severe" | "ddi-warning";
+  type: "allergy-severe" | "ddi-severe" | "allergy-warning" | "ddi-warning";
   label: string;
+}
+
+function formatAllergySeverityVi(severity?: string | null): string {
+  const upper = severity?.toUpperCase() ?? "";
+  if (upper === "ANAPHYLAXIS") return "Sốc phản vệ";
+  if (upper === "SEVERE") return "Nghiêm trọng";
+  if (upper === "MODERATE") return "Trung bình";
+  if (upper === "MILD") return "Nhẹ";
+  return severity || "Lưu ý";
 }
 
 /**
@@ -274,7 +283,8 @@ export function getBlockingLineIndices(
 }
 
 /**
- * Build per-line violation badges (allergy vs severe DDI vs warning) for display in the medications table.
+ * Build per-line violation badges (prioritized by severity) for display in the medications table.
+ * Priority: allergy-severe (ANAPHYLAXIS > SEVERE) -> ddi-severe -> allergy-warning (MODERATE > MILD) -> ddi-warning.
  */
 export function getFlaggedLineBadges(
   lines: ReadonlyArray<{
@@ -292,27 +302,37 @@ export function getFlaggedLineBadges(
     const tokens = extractActiveIngredients(line.medication?.activeIngredient);
     if (tokens.length === 0) return;
 
-    const matchedAllergy = allergies.find((allergy) =>
+    const matchedAllergies = allergies.filter((allergy) =>
       tokens.some((token) =>
         ingredientsMatch(token, allergy.activeIngredient),
       ),
     );
-    if (matchedAllergy) {
+    const matchedDdis = ddis.filter((ddi) =>
+      tokens.some(
+        (token) =>
+          ingredientsMatch(token, ddi.ingredientA) ||
+          ingredientsMatch(token, ddi.ingredientB),
+      ),
+    );
+
+    const anaphylaxisAllergy = matchedAllergies.find(
+      (allergy) => allergy.severity?.toUpperCase() === "ANAPHYLAXIS",
+    );
+    const severeAllergy =
+      anaphylaxisAllergy ??
+      matchedAllergies.find(
+        (allergy) => allergy.severity?.toUpperCase() === "SEVERE",
+      );
+    if (severeAllergy) {
       badges.set(index, {
-        type: "allergy",
-        label: `Dị ứng (${matchedAllergy.severity})`,
+        type: "allergy-severe",
+        label: `Dị ứng (${formatAllergySeverityVi(severeAllergy.severity)})`,
       });
       return;
     }
 
-    const matchedSevereDdi = ddis.find(
-      (ddi) =>
-        ddi.severity?.toUpperCase() === "SEVERE" &&
-        tokens.some(
-          (token) =>
-            ingredientsMatch(token, ddi.ingredientA) ||
-            ingredientsMatch(token, ddi.ingredientB),
-        ),
+    const matchedSevereDdi = matchedDdis.find(
+      (ddi) => ddi.severity?.toUpperCase() === "SEVERE",
     );
     if (matchedSevereDdi) {
       badges.set(index, {
@@ -322,14 +342,23 @@ export function getFlaggedLineBadges(
       return;
     }
 
-    const matchedWarnDdi = ddis.find(
-      (ddi) =>
-        ddi.severity?.toUpperCase() === "MODERATE" &&
-        tokens.some(
-          (token) =>
-            ingredientsMatch(token, ddi.ingredientA) ||
-            ingredientsMatch(token, ddi.ingredientB),
-        ),
+    const moderateAllergy = matchedAllergies.find(
+      (allergy) => allergy.severity?.toUpperCase() === "MODERATE",
+    );
+    const mildAllergy = matchedAllergies.find(
+      (allergy) => allergy.severity?.toUpperCase() === "MILD",
+    );
+    const warningAllergy = moderateAllergy ?? mildAllergy ?? matchedAllergies[0];
+    if (warningAllergy) {
+      badges.set(index, {
+        type: "allergy-warning",
+        label: `Dị ứng (${formatAllergySeverityVi(warningAllergy.severity)})`,
+      });
+      return;
+    }
+
+    const matchedWarnDdi = matchedDdis.find(
+      (ddi) => ddi.severity?.toUpperCase() === "MODERATE",
     );
     if (matchedWarnDdi) {
       badges.set(index, {

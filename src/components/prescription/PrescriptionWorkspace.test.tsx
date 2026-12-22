@@ -231,8 +231,181 @@ describe("PrescriptionWorkspace & SafetyPanel", () => {
     expect(html).toContain("Thời gian: 5 ngày");
     expect(html).toContain("Uống nhiều nước, tái khám sau 5 ngày.");
     expect(html).toContain("KTAT-26-0105");
+    expect(html).toContain("Cho phép");
+    expect(html).toContain("Đạt");
+    expect(html).not.toContain("Quyết định: ALLOW");
+    expect(html).not.toContain("Dị ứng: PASSED");
+    expect(html).toContain("Ngày 16 tháng 12 năm 2026");
     expect(html).toContain("Dr. Johnathan Doe");
     expect(html).not.toContain("BẢN NHÁP");
+  });
+
+  it("warns in PrescriptionPrintSheet when safety check is stale instead of printing old decision", () => {
+    const draftPrescription: PrescriptionResponse = {
+      prescriptionId: "DT-26-0106",
+      prescriptionCode: "DT-26-0106",
+      status: "DRAFT",
+      prescribedAt: "2026-12-16T09:15:00Z",
+      doctor: { staffId: "stf_doctor_001", fullName: "Dr. Johnathan Doe" },
+      doctorInstructions: null,
+      replacesPrescriptionId: null,
+      replacementReason: null,
+      lines: [
+        {
+          detailId: "CTDT-DT-26-0106-0001",
+          medication: {
+            medicationId: "TH-0002",
+            medicationCode: "MED-WARF-5",
+            commercialName: "Coumadin 5mg",
+            activeIngredient: "Warfarin",
+            dosageStrength: "5mg",
+            unitOfMeasure: "viên",
+            dosageForm: "Viên nén",
+          },
+          quantity: 10,
+          dosageInstructions: "1 viên/lần",
+          administrationRoute: "Đường uống",
+          usageFrequency: "Tối 1 viên",
+          durationDays: 10,
+        },
+      ],
+    };
+
+    const html = renderToStaticMarkup(
+      <PrescriptionPrintSheet
+        prescription={draftPrescription}
+        encounterId="PK-26-0100"
+        patient={{
+          id: "BN-26-0001",
+          name: "Nguyễn Văn Bình",
+          age: 42,
+          gender: "Nam",
+        }}
+        safetyStale
+        safetyCheck={{
+          checkId: "KTAT-26-0106",
+          prescriptionId: "DT-26-0106",
+          evaluationDateTime: "2026-12-16T09:16:00Z",
+          systemDecision: "ALLOW",
+          canProceed: true,
+          stale: true,
+          clinicalJustification: null,
+          allergyCheckResult: "PASSED",
+          allergySeverity: null,
+          ddiCheckResult: "PASSED",
+          ddiSeverity: null,
+          interactionSource: "internal / cache",
+          warnings: [],
+          allergyConflicts: [],
+          ddiConflicts: [],
+        }}
+      />,
+    );
+
+    expect(html).toContain("kết quả trước đó đã lỗi thời");
+    expect(html).toContain("KTAT-26-0106");
+    expect(html).not.toContain("Quyết định:");
+    expect(html).not.toContain("ALLOW");
+    expect(html).not.toContain("PASSED");
+  });
+
+  it("renders legacy CONFLICT snapshot fallback warnings instead of green safe banners", () => {
+    const legacyConflictCheck: SafetyCheckResponse = {
+      checkId: "KTAT-26-0107",
+      prescriptionId: "DT-26-0107",
+      evaluationDateTime: "2026-12-16T10:40:00Z",
+      systemDecision: "BLOCK",
+      canProceed: false,
+      stale: false,
+      clinicalJustification: null,
+      allergyCheckResult: "CONFLICT",
+      allergySeverity: "SEVERE",
+      ddiCheckResult: "CONFLICT",
+      ddiSeverity: "MODERATE",
+      interactionSource: "internal / cache",
+      warnings: [
+        {
+          warningType: "ALLERGY",
+          severity: "SEVERE",
+          title: "Xung đột dị ứng lịch sử",
+          message: "Bệnh nhân có tiền sử dị ứng hoạt chất trong đơn.",
+        },
+        {
+          warningType: "INTERACTION",
+          severity: "MODERATE",
+          title: "Tương tác thuốc lịch sử",
+          message: "Hai thuốc trong đơn có tương tác cần lưu ý.",
+        },
+      ],
+      allergyConflicts: [],
+      ddiConflicts: [],
+    };
+
+    const html = renderToStaticMarkup(
+      <SafetyPanel
+        loading={false}
+        error=""
+        safetyCheck={legacyConflictCheck}
+        stale={false}
+        hasUnverified={false}
+        unverifiedWarnings={[]}
+        prescriptionStatus="DRAFT"
+        onRetry={() => {}}
+        canRetry
+      />,
+    );
+
+    expect(html).toContain("Xung đột dị ứng lịch sử");
+    expect(html).toContain("Tương tác thuốc lịch sử");
+    expect(html).not.toContain("Không phát hiện trùng tiền sử dị ứng.");
+    expect(html).not.toContain("Không phát hiện tương tác thuốc.");
+  });
+
+  it("renders reopen justification button on SafetyPanel when WARNING requires justification", () => {
+    const warningCheck: SafetyCheckResponse = {
+      checkId: "KTAT-26-0108",
+      prescriptionId: "DT-26-0108",
+      evaluationDateTime: "2026-12-16T10:45:00Z",
+      systemDecision: "WARNING",
+      canProceed: false,
+      stale: false,
+      clinicalJustification: null,
+      allergyCheckResult: "PASSED",
+      allergySeverity: null,
+      ddiCheckResult: "CONFLICT",
+      ddiSeverity: "MODERATE",
+      interactionSource: "rxcheck / external",
+      warnings: [],
+      allergyConflicts: [],
+      ddiConflicts: [
+        {
+          ingredientA: "Amlodipine",
+          ingredientB: "Simvastatin",
+          severity: "MODERATE",
+          description: "Tăng nguy cơ đau cơ",
+          source: "rxcheck / external",
+        },
+      ],
+    };
+
+    const html = renderToStaticMarkup(
+      <SafetyPanel
+        loading={false}
+        error=""
+        safetyCheck={warningCheck}
+        stale={false}
+        hasUnverified={false}
+        unverifiedWarnings={[]}
+        prescriptionStatus="DRAFT"
+        onRetry={() => {}}
+        canRetry
+        canJustify
+        onOpenJustification={() => {}}
+      />,
+    );
+
+    expect(html).toContain("Cần nhập lý do chuyên môn để tiếp tục khóa đơn");
+    expect(html).toContain("Nhập lý do chuyên môn");
   });
 });
 
