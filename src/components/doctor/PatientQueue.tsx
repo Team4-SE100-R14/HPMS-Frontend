@@ -154,7 +154,7 @@ export default function PatientQueue({
         <TopNav
           user={user}
           onLogout={onLogout}
-          title="Không gian làm việc Bác sĩ"
+          title="Bác sĩ"
           actions={
             <Button
               variant="ghost"
@@ -170,20 +170,16 @@ export default function PatientQueue({
       <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-8 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-deep">
+            <div className="mb-2 inline-flex items-center gap-2 text-xs font-medium text-brand-deep">
               <span
                 className={`h-2 w-2 rounded-full ${
                   streamState === "open" ? "bg-normal" : "bg-warning"
                 }`}
               />
-              Tiếp nhận ngoại trú ·{" "}
               {streamState === "open" ? "Trực tuyến" : "Đồng bộ định kỳ"}
             </div>
             <div className="font-display text-3xl font-bold text-text-primary">
               Hàng đợi phòng khám
-            </div>
-            <div className="mt-2 text-sm text-text-muted">
-              Theo dõi phiên khám đang mở và gọi bệnh nhân theo thứ tự ưu tiên.
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -209,7 +205,7 @@ export default function PatientQueue({
               </span>
               <div>
                 <div className="text-xs font-medium text-text-muted">
-                  Tổng số đang chờ
+                  Đang chờ
                 </div>
                 <div className="font-display text-lg font-bold text-text-primary">
                   {loading
@@ -233,11 +229,8 @@ export default function PatientQueue({
             <div className="flex items-center justify-between border-b border-brand-primary/20 px-5 py-3.5">
               <div className="flex items-center gap-2 font-display text-base font-bold text-brand-deep">
                 <Stethoscope aria-hidden="true" className="h-5 w-5" />
-                Phiên khám đang mở của tôi ({myEncounters.length})
+                Đang khám ({myEncounters.length})
               </div>
-              <span className="text-xs text-text-secondary">
-                Có thể mở lại để tiếp tục khám hoặc xem kết quả CLS
-              </span>
             </div>
             <div className="divide-y divide-border-subtle bg-surface">
               {myEncounters.map((enc) => (
@@ -330,7 +323,7 @@ export default function PatientQueue({
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-4xl text-left text-sm">
-              <thead className="bg-subsurface text-xs uppercase tracking-wide text-text-muted">
+              <thead className="bg-subsurface text-xs text-text-muted">
                 <tr>
                   {[
                     "STT",

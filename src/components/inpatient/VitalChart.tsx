@@ -100,10 +100,10 @@ export default function VitalChart({
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h2 className="font-heading text-base font-semibold text-text-primary">
-            Xu hướng sinh hiệu gần nhất
+            Xu hướng sinh hiệu
           </h2>
           <p className="mt-1 text-xs text-text-muted">
-            Tổng hợp các phiếu đo hợp lệ theo thời gian đo thực tế (tối đa 12 lần gần nhất)
+            Tối đa 12 lần đo gần nhất
           </p>
         </div>
         <div className="flex flex-wrap gap-3">

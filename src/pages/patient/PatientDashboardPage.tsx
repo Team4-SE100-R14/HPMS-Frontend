@@ -81,12 +81,12 @@ interface PortalTabDefinition {
 const TABS: PortalTabDefinition[] = [
   {
     id: "outpatient",
-    label: "Lịch sử khám ngoại trú",
+    label: "Khám ngoại trú",
     shortLabel: "Khám ngoại trú",
   },
   {
     id: "inpatient",
-    label: "Hồ sơ điều trị nội trú",
+    label: "Điều trị nội trú",
     shortLabel: "Điều trị nội trú",
   },
   {
@@ -96,7 +96,7 @@ const TABS: PortalTabDefinition[] = [
   },
   {
     id: "results",
-    label: "Kết quả Cận lâm sàng & Hình ảnh",
+    label: "Kết quả cận lâm sàng",
     shortLabel: "Kết quả y khoa",
   },
 ];
@@ -122,7 +122,7 @@ function PortalSectionShell({
 }: {
   icon: ReactNode;
   title: string;
-  subtitle: string;
+  subtitle?: string;
   loading: boolean;
   error: string;
   onRefresh: () => void;
@@ -143,7 +143,9 @@ function PortalSectionShell({
           </div>
           <div>
             <h2 className="heading-page text-text-primary">{title}</h2>
-            <p className="body-clinical mt-0.5 text-text-muted">{subtitle}</p>
+            {subtitle && (
+              <p className="body-clinical mt-0.5 text-text-muted">{subtitle}</p>
+            )}
           </div>
         </div>
         <Button
@@ -712,10 +714,7 @@ export default function PatientDashboardPage({
           <BrandMark />
           <div className="min-w-0 flex-1">
             <p className="heading-card text-text-primary sm:heading-section">
-              HPMS - Cổng Thông Tin Bệnh Nhân
-            </p>
-            <p className="caption-meta hidden text-text-muted sm:block">
-              Hồ sơ sức khỏe cá nhân an toàn và liên tục
+              Cổng bệnh nhân
             </p>
           </div>
           <SessionSecurityMenu
@@ -737,7 +736,7 @@ export default function PatientDashboardPage({
                 Bệnh nhân: {patientName}
               </p>
               <span className="caption-meta mt-0.5 inline-flex rounded-full bg-normal-bg px-2 py-0.5 font-medium text-normal">
-                Chỉ xem (Read-only)
+                Chỉ xem
               </span>
             </div>
           </div>
@@ -761,7 +760,7 @@ export default function PatientDashboardPage({
             Bệnh nhân: {patientName}
           </span>
           <span className="caption-meta rounded-full bg-normal-bg px-2 py-1 font-medium text-normal">
-            Chỉ xem (Read-only)
+            Chỉ xem
           </span>
         </div>
       </header>
@@ -816,8 +815,7 @@ export default function PatientDashboardPage({
         >
           {activeTab === "outpatient" && (
             <PortalSectionShell
-              title="Lịch sử khám ngoại trú"
-              subtitle="Các lượt khám ngoại trú đã hoàn tất và ký duyệt trên hệ thống."
+              title="Khám ngoại trú"
               loading={outpatientState.loading || !outpatientState.loaded}
               error={outpatientState.error}
               onRefresh={() => setOutpatientState(applyPortalTabRefresh)}
@@ -885,8 +883,7 @@ export default function PatientDashboardPage({
 
           {activeTab === "inpatient" && (
             <PortalSectionShell
-              title="Hồ sơ điều trị nội trú"
-              subtitle="Các đợt điều trị nội trú đã hoàn tất xuất viện."
+              title="Điều trị nội trú"
               loading={inpatientState.loading || !inpatientState.loaded}
               error={inpatientState.error}
               onRefresh={() => setInpatientState(applyPortalTabRefresh)}
@@ -969,7 +966,6 @@ export default function PatientDashboardPage({
           {activeTab === "medications" && (
             <PortalSectionShell
               title="Đơn thuốc đang dùng"
-              subtitle="Các thuốc còn trong thời gian điều trị tính theo ngày kê đơn và thời lượng dùng."
               loading={medicationsState.loading || !medicationsState.loaded}
               error={medicationsState.error}
               onRefresh={() => setMedicationsState(applyPortalTabRefresh)}
@@ -1069,8 +1065,8 @@ export default function PatientDashboardPage({
 
           {activeTab === "results" && (
             <PortalSectionShell
-              title="Kết quả Cận lâm sàng & Hình ảnh"
-              subtitle="Chỉ hiển thị các kết quả xét nghiệm và chẩn đoán hình ảnh đã được bác sĩ xác nhận."
+              title="Kết quả cận lâm sàng"
+              subtitle="Đã được bác sĩ xác nhận"
               loading={resultsState.loading || !resultsState.loaded}
               error={resultsState.error}
               onRefresh={() => setResultsState(applyPortalTabRefresh)}

@@ -16,7 +16,7 @@ export function ReportHeading({
   exportDisabled = false,
 }: {
   title: string
-  description: string
+  description?: string
   onExport: (format: ReportFormat) => void
   exportingFormat?: ReportFormat | null
   exportDisabled?: boolean
@@ -29,9 +29,11 @@ export function ReportHeading({
         <h1 className="font-heading text-xl font-bold tracking-tight text-text-primary sm:text-2xl">
           {title}
         </h1>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-text-muted">
-          {description}
-        </p>
+        {description && (
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-text-muted">
+            {description}
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button
@@ -260,18 +262,15 @@ export function OutcomeChart({
   return (
     <section className="admin-panel-elevate rounded-xl border border-border-subtle bg-surface p-5 shadow-clinical-xs">
       <h2 className="font-heading text-base font-semibold text-text-primary">
-        Phân bổ kết luận điều trị
+        Kết luận điều trị
       </h2>
-      <p className="mt-1 text-xs text-text-muted">
-        Di chuột vào từng phân khúc hoặc chú thích để xem chi tiết
-      </p>
       <div className="mt-5 flex flex-col items-center gap-6 sm:flex-row sm:justify-center">
         <div className="relative size-44 shrink-0">
           <svg
             viewBox="0 0 120 120"
             className="-rotate-90 overflow-visible"
             role="img"
-            aria-label="Biểu đồ tròn phân bổ kết luận điều trị"
+            aria-label="Biểu đồ tròn kết luận điều trị"
           >
             <circle
               cx="60"
@@ -371,7 +370,7 @@ export function BarList({
   rows,
 }: {
   title: string
-  subtitle: string
+  subtitle?: string
   badge?: string
   rows: Array<{ label: string; value: string; percent: number; color: string }>
 }) {
@@ -384,7 +383,9 @@ export function BarList({
           <h2 className="font-heading text-base font-semibold text-text-primary">
             {title}
           </h2>
-          <p className="mt-1 text-xs text-text-muted">{subtitle}</p>
+          {subtitle && (
+            <p className="mt-1 text-xs text-text-muted">{subtitle}</p>
+          )}
         </div>
         {badge && (
           <span className="rounded-full border border-brand-primary/30 bg-brand-surface px-2.5 py-1 font-heading text-xs font-semibold text-brand-deep">

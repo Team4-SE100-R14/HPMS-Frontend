@@ -12,7 +12,6 @@ import { Bed, Bell, ClipboardList, Volume2 } from "@/components/ui/Icon";
 import { useAuth } from "@/hooks/useAuth";
 import useIntakeQueue from "@/hooks/useIntakeQueue";
 import type { AuthUser } from "@/types/account";
-import { getDemoUser } from "@/utils/demoUsers";
 import { getLoginPathForRole } from "@/utils/session";
 
 export type NurseWorkspace = "inpatient" | "intake";
@@ -23,13 +22,6 @@ export interface NurseDashboardPageProps {
   initialWorkspace?: NurseWorkspace;
   initialInpatientTab?: UnifiedWorkspaceTab;
 }
-
-const FALLBACK_NURSE: AuthUser = {
-  id: "NV-26-012",
-  name: "ĐD. Phạm Thị Lan",
-  role: "nurse",
-  department: "Khoa Nội trú",
-};
 
 const NURSE_NAV_ITEMS: {
   id: NurseWorkspace;
@@ -48,11 +40,9 @@ export default function NurseDashboardPage({
 }: NurseDashboardPageProps) {
   const navigate = useNavigate();
   const { user: sessionUser, logout } = useAuth();
-  const effectiveUser: AuthUser =
+  const effectiveUser: AuthUser | null =
     user ??
-    (sessionUser && sessionUser.role === "nurse" ? sessionUser : undefined) ??
-    getDemoUser("mai.le") ??
-    FALLBACK_NURSE;
+    (sessionUser && sessionUser.role === "nurse" ? sessionUser : null);
 
   const [workspace, setWorkspace] = useState<NurseWorkspace>(initialWorkspace);
   const [inpatientTab, setInpatientTab] =
@@ -69,7 +59,7 @@ export default function NurseDashboardPage({
     unread: 0,
     bellShake: false,
   });
-  const intakeQueue = useIntakeQueue();
+  const intakeQueue = useIntakeQueue({ enabled: Boolean(effectiveUser) });
 
   if (
     prevInitialWorkspace !== initialWorkspace ||
@@ -104,18 +94,20 @@ export default function NurseDashboardPage({
     (async () => {
       try {
         await logout();
-        navigate(getLoginPathForRole(effectiveUser.role), { replace: true });
+        navigate(getLoginPathForRole(effectiveUser?.role ?? "nurse"), { replace: true });
       } catch {
         // AuthProvider displays the error toast when server logout confirmation fails.
       }
     });
+
+  if (!effectiveUser) return null;
 
   return (
     <div className="min-h-screen bg-canvas text-text-primary">
       <TopNav
         user={effectiveUser}
         onLogout={handleLogout}
-        title="Không gian Điều dưỡng"
+        title="Điều dưỡng"
         actions={
           <div className="ml-auto hidden items-center gap-2 xl:flex">
             <span
@@ -169,7 +161,7 @@ export default function NurseDashboardPage({
         <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 self-start overflow-y-auto border-r border-border-subtle bg-surface p-4 lg:block">
           <div className="mb-5 rounded-lg bg-brand-surface p-3">
             <div className="text-xs font-semibold text-brand-deep">
-              KHOA PHỤ TRÁCH
+              Khoa phụ trách
             </div>
             <div className="mt-1 text-sm font-semibold text-text-primary">
               {effectiveUser.department || "Khoa Nội trú"}

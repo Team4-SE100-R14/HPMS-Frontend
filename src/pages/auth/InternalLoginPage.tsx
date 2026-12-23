@@ -11,14 +11,8 @@ export function InternalLoginPage() {
   return (
     <AuthLoginShell
       portal="internal"
-      brandBadge={
-        <span className="label-ui inline-flex items-center gap-1.5 rounded-full border border-role-admin-border bg-role-admin-bg px-3 py-1 text-role-admin">
-          <ShieldCheck aria-hidden="true" className="h-3.5 w-3.5" />
-          Cổng Nội Bộ Bệnh Viện · Bảo mật MFA
-        </span>
-      }
-      brandTitle="HPMS · Nội Bộ Bệnh Viện"
-      brandSubtitle="Cổng đăng nhập dành riêng cho Bác sĩ, Điều dưỡng, KTV CLS, Tiếp đón và Quản trị"
+      brandTitle="HPMS Nội bộ"
+      brandSubtitle="Dành cho nhân viên y tế và quản trị"
       brandIcon={
         <ShieldCheck
           aria-hidden="true"
@@ -27,11 +21,11 @@ export function InternalLoginPage() {
         />
       }
       brandIconClassName="bg-brand-dark text-surface"
-      heading="Đăng nhập Hệ thống Nội bộ"
-      subheading="Nhập tên đăng nhập hoặc mã nhân viên được Quản trị viên cấp."
+      heading="Đăng nhập"
+      subheading="Nhập tên đăng nhập hoặc mã nhân viên."
       usernameLabel="Tên đăng nhập / Mã nhân viên"
       usernamePlaceholder="VD: dat.nguyen, tuan.cls, AD001 hoặc NV-26-004"
-      submitLabel="Đăng nhập Cổng Nội bộ"
+      submitLabel="Đăng nhập"
       username={username}
       password={password}
       onUsernameChange={setUsername}
@@ -47,7 +41,7 @@ export function InternalLoginPage() {
             to={PATHS.AUTH.LOGIN}
             className="caption-meta inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-3.5 py-2 font-medium text-text-secondary shadow-clinical-xs transition-colors hover:border-brand-primary hover:text-brand-deep"
           >
-            ← Quay lại Cổng đăng nhập Bệnh nhân
+            Đăng nhập bệnh nhân
           </Link>
         </div>
       }

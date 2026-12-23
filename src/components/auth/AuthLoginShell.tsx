@@ -31,7 +31,7 @@ export interface AuthLoginShellProps {
   portal: "patient" | "internal";
   brandBadge?: ReactNode;
   brandTitle: string;
-  brandSubtitle: string;
+  brandSubtitle?: string;
   brandIcon: ReactNode;
   brandIconClassName?: string;
   heading: string;
@@ -39,8 +39,6 @@ export interface AuthLoginShellProps {
   usernameLabel: string;
   usernamePlaceholder: string;
   submitLabel: string;
-  quickFillSection?: ReactNode;
-  selectedQuickFillLabel?: string;
   secondaryAction: ReactNode;
   footerLink?: ReactNode;
   username: string;
@@ -63,8 +61,6 @@ export function AuthLoginShell({
   usernameLabel,
   usernamePlaceholder,
   submitLabel,
-  quickFillSection,
-  selectedQuickFillLabel,
   secondaryAction,
   footerLink,
   username,
@@ -177,7 +173,9 @@ export function AuthLoginShell({
             )}
             <div>
               <p className="heading-page text-text-primary">{brandTitle}</p>
-              <p className="caption-meta text-text-muted">{brandSubtitle}</p>
+              {brandSubtitle && (
+                <p className="caption-meta text-text-muted">{brandSubtitle}</p>
+              )}
             </div>
           </div>
         </div>
@@ -206,23 +204,10 @@ export function AuthLoginShell({
               </div>
             )}
 
-            {quickFillSection && (
-              <>
-                <div className="mt-5">{quickFillSection}</div>
-                <div className="my-6 flex items-center gap-3">
-                  <div className="h-px flex-1 bg-border-subtle" />
-                  <span className="caption-meta text-text-muted uppercase">
-                    Hoặc nhập thông tin
-                  </span>
-                  <div className="h-px flex-1 bg-border-subtle" />
-                </div>
-              </>
-            )}
-
             <form
               onSubmit={handleSubmit}
               noValidate
-              className={quickFillSection ? "space-y-4" : "mt-6 space-y-4"}
+              className="mt-6 space-y-4"
             >
               <TextInput
                 id="login-username"
@@ -293,27 +278,10 @@ export function AuthLoginShell({
                 />
               </Button>
             </form>
-
-            {selectedQuickFillLabel && (
-              <p className="caption-meta mt-5 text-center text-text-muted">
-                {selectedQuickFillLabel}
-              </p>
-            )}
           </div>
         </section>
 
         <footer className="mt-6 space-y-3 text-center">
-          <div className="caption-meta flex items-center justify-center gap-2 text-text-muted">
-            <ShieldCheck
-              aria-hidden="true"
-              strokeWidth={1.75}
-              className="h-4 w-4 shrink-0"
-            />
-            <p>
-              Hệ thống Quản lý Bệnh viện &amp; Bệnh nhân HPMS - Tiêu chuẩn bảo
-              mật TLS 1.3
-            </p>
-          </div>
           {footerLink}
         </footer>
       </div>

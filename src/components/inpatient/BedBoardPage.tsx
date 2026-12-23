@@ -180,11 +180,8 @@ export default function BedBoardPage({
             <div className="flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
               <div>
                 <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-                  Quản lý giường bệnh
+                  Sơ đồ giường
                 </h1>
-                <p className="mt-1 text-sm text-slate-500">
-                  Theo dõi công suất và tình trạng giường nội trú trực tuyến
-                </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <SummaryChip label="Trống" count={counts.available} tone="green" />
@@ -298,7 +295,7 @@ export default function BedBoardPage({
           {hideHeader && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
               <div className="text-sm font-bold text-slate-800">
-                Danh sách giường bệnh ({visibleBeds.length})
+                Giường bệnh ({visibleBeds.length})
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <SummaryChip

@@ -46,20 +46,16 @@ const NAV_ITEMS = [
   },
 ]
 
-const FALLBACK_PHYSICIAN: AuthUser = {
-  id: "BS001",
-  name: "BS. Trần Minh Khoa",
-  role: "physician",
-  department: "Phòng khám Ngoại trú",
-}
-
-export default function PhysicianDashboardPage() {
+export default function PhysicianDashboardPage({
+  user: userProp,
+}: {
+  user?: AuthUser
+} = {}) {
   const navigate = useNavigate()
   const { user: sessionUser, logout } = useAuth()
-  const user: AuthUser =
-    sessionUser && sessionUser.role === "physician"
-      ? sessionUser
-      : FALLBACK_PHYSICIAN
+  const user: AuthUser | null =
+    userProp ??
+    (sessionUser && sessionUser.role === "physician" ? sessionUser : null)
 
   const onLogout = async () => {
     try {
@@ -236,13 +232,15 @@ export default function PhysicianDashboardPage() {
     </nav>
   )
 
+  if (!user) return null
+
   return (
     <div className="min-h-screen bg-canvas text-text-primary">
       <div className="print:hidden">
         <TopNav
           user={user}
           onLogout={onLogout}
-          title="Không gian làm việc Bác sĩ"
+          title="Bác sĩ"
           actions={
             <div className="ml-auto hidden items-center gap-2 xl:flex">
               <span
@@ -291,17 +289,13 @@ export default function PhysicianDashboardPage() {
         <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 self-start overflow-y-auto border-r border-border-subtle bg-surface p-4 lg:block print:hidden">
           <div className="mb-5 rounded-lg bg-brand-surface p-3">
             <div className="text-xs font-semibold text-brand-deep">
-              KHOA ĐƯỢC PHÂN CÔNG
+              Khoa phụ trách
             </div>
             <div className="mt-1 text-sm font-semibold text-text-primary">
               {user.department || "Phòng khám Ngoại trú"}
             </div>
           </div>
           {navigation}
-          <div className="mt-8 border-t border-border-subtle pt-4 text-xs leading-relaxed text-text-muted">
-            Dữ liệu bệnh nhân và cảnh báo được giới hạn trong phạm vi khoa được
-            phân công.
-          </div>
         </aside>
 
         <div className="min-w-0 flex-1">

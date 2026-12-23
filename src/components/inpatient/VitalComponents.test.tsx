@@ -114,7 +114,7 @@ describe("FE #34 Vital Signs & Alerts UI", () => {
     const chartHtml = renderToStaticMarkup(
       <VitalChart records={[SAMPLE_VITALS_VOIDED, SAMPLE_VITALS_ACTIVE]} />,
     );
-    expect(chartHtml).toContain("Xu hướng sinh hiệu gần nhất");
+    expect(chartHtml).toContain("Xu hướng sinh hiệu");
     expect(chartHtml).toContain("<circle");
     expect(chartHtml).toContain("SpO2: 88 %");
     for (const forbidden of FORBIDDEN_DEMO_STRINGS) {
@@ -147,7 +147,7 @@ describe("FE #34 Vital Signs & Alerts UI", () => {
       />,
     );
 
-    expect(html).toContain("Nhập phiếu sinh hiệu");
+    expect(html).toContain("Nhập sinh hiệu");
     expect(html).toContain("Tự cập nhật giờ hiện tại");
     expect(html).toContain("Lấy giờ hiện tại");
     expect(html).toContain("Tri giác (AVPU)");
@@ -194,7 +194,6 @@ describe("FE #34 Vital Signs & Alerts UI", () => {
         loading={false}
         error={null}
         sseState="open"
-        lastEventId="17"
         resyncing={false}
         acknowledgingId={null}
         onAcknowledge={vi.fn(async () => {})}
@@ -203,10 +202,9 @@ describe("FE #34 Vital Signs & Alerts UI", () => {
       />,
     );
 
-    expect(alertsHtml).toContain("SSE: Trực tuyến");
-    expect(alertsHtml).toContain("Event #17");
+    expect(alertsHtml).toContain("Trực tuyến");
     expect(alertsHtml).toContain("CB-26-0001");
-    expect(alertsHtml).toContain("CẢNH BÁO ĐỎ");
+    expect(alertsHtml).toContain("Cảnh báo đỏ");
     expect(alertsHtml).toContain("Phiếu nguồn đã hủy");
     expect(alertsHtml).toContain("Xác nhận tiếp nhận");
     expect(alertsHtml).toContain("Xem sinh hiệu");
@@ -221,7 +219,7 @@ describe("FE #34 Vital Signs & Alerts UI", () => {
       />,
     );
 
-    expect(bannerHtml).toContain("NGUY HIỂM · ĐỎ");
+    expect(bannerHtml).toContain("Nguy kịch");
     expect(bannerHtml).toContain("Nguyễn Văn An (BN-26-9001)");
     expect(bannerHtml).toContain("Phiếu sinh hiệu nguồn đã được hủy");
     expect(bannerHtml).toContain("z-[var(--z-sse-alert)]");
@@ -264,7 +262,7 @@ describe("FE #34 Vital Signs & Alerts UI", () => {
       />,
     );
 
-    expect(html).toContain("Theo dõi nội trú &amp; sinh hiệu");
+    expect(html).toContain("Nội trú &amp; sinh hiệu");
     expect(html).toContain("Theo dõi sinh hiệu");
     expect(html).toContain("Cảnh báo");
     for (const forbidden of FORBIDDEN_DEMO_STRINGS) {

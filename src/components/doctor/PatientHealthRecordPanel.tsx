@@ -126,7 +126,7 @@ export default function PatientHealthRecordPanel({
                   Cảnh báo dị ứng thuốc ({allergies.length})
                 </span>
                 <span className="text-xs font-medium opacity-90">
-                  Hệ thống tự động cảnh báo khi kê đơn chứa hoạt chất liên quan
+                  Tự động cảnh báo khi kê đơn
                 </span>
               </div>
               <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
@@ -223,8 +223,8 @@ export default function PatientHealthRecordPanel({
 
       {activeTab === "history" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wide text-text-muted">
-            <span>Bệnh mạn tính đã chẩn đoán ({chronicConditions.length})</span>
+          <div className="flex items-center justify-between text-xs font-semibold text-text-muted">
+            <span>Bệnh mạn tính ({chronicConditions.length})</span>
             <span className="inline-flex items-center gap-1 font-normal normal-case">
               <ShieldCheck
                 aria-hidden="true"
@@ -268,8 +268,8 @@ export default function PatientHealthRecordPanel({
             </div>
           )}
 
-          <div className="text-xs font-bold uppercase tracking-wide text-text-muted">
-            Tiền sử bệnh lý ghi nhận ({medicalHistory.length})
+          <div className="text-xs font-semibold text-text-muted">
+            Tiền sử bệnh ({medicalHistory.length})
           </div>
           {medicalHistory.length > 0 ? (
             <ul className="divide-y divide-border-subtle rounded-xl border border-border-subtle bg-surface">
@@ -348,8 +348,8 @@ export default function PatientHealthRecordPanel({
 
           {recentSignedEncounters.length > 0 ? (
             <div className="space-y-2.5">
-              <div className="text-xs font-bold uppercase tracking-wide text-text-muted">
-                Phiếu khám vừa ký duyệt trong phiên làm việc
+              <div className="text-xs font-semibold text-text-muted">
+                Phiếu khám vừa ký
               </div>
               {recentSignedEncounters.map((enc) => (
                 <div

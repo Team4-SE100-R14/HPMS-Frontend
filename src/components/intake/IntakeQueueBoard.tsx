@@ -36,12 +36,12 @@ const SSE_STATUS_BADGE: Readonly<
   >
 > = {
   open: {
-    label: "Trực tiếp (SSE)",
+    label: "Trực tiếp",
     badgeClass: "border-normal/20 bg-normal-bg text-normal",
     dotClass: "bg-normal animate-pulse",
   },
   connecting: {
-    label: "Đang kết nối SSE…",
+    label: "Đang kết nối…",
     badgeClass: "border-info/20 bg-info-bg text-info",
     dotClass: "bg-info animate-pulse",
   },
@@ -106,11 +106,8 @@ function QuickIntakeModal({
             id="quick-intake-title"
             className="font-display text-lg font-semibold text-text-primary"
           >
-            Tiếp nhận nhanh &amp; phân loại tuyến khám
+            Tiếp nhận nhanh
           </h2>
-          <p className="mt-1 text-xs text-text-muted">
-            Tạo lượt khám thật trên server theo mã bệnh nhân và mức độ ưu tiên.
-          </p>
         </div>
         <div className="space-y-4 p-5">
           {submitError && (
@@ -282,12 +279,8 @@ export default function IntakeQueueBoard({
               id="intake-board-title"
               className="font-display text-base font-semibold text-text-primary"
             >
-              Hàng đợi tiếp nhận (phiếu khám)
+              Hàng đợi tiếp nhận
             </h2>
-            <p className="mt-1 text-xs text-text-muted">
-              Cấp cứu (ưu tiên 1) luôn đứng trước; ngoại trú khám theo số thứ
-              tự tại khoa.
-            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span
@@ -476,8 +469,8 @@ export default function IntakeQueueBoard({
                         }`}
                       >
                         {emergency
-                          ? `CẤP CỨU · ƯT ${item.priorityLevel}`
-                          : `NGOẠI TRÚ · ƯT ${item.priorityLevel}`}
+                          ? `Cấp cứu · ƯT ${item.priorityLevel}`
+                          : `Ngoại trú · ƯT ${item.priorityLevel}`}
                       </span>
                     </td>
                     <td className="min-w-40 px-4 py-4 text-xs text-text-secondary">

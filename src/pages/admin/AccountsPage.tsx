@@ -55,7 +55,7 @@ export function AccountsPage({
             variant="ghost"
             onClick={() => navigate(PATHS.DASHBOARD.ADMIN)}
           >
-            Quay về Trang chủ của tôi
+            Về trang quản trị
           </Button>
         </div>
         <IdentityManagement

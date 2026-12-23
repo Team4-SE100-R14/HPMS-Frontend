@@ -52,10 +52,9 @@ export default function EncounterDetailModal({
     >
       <div className="flex items-start justify-between gap-4 border-b border-border-subtle px-6 py-4">
         <div>
-          <p className="label-ui text-brand-deep">CHI TIẾT LƯỢT KHÁM</p>
           <h2
             id="encounter-detail-title"
-            className="heading-page mt-0.5 text-text-primary"
+            className="heading-page text-text-primary"
           >
             Phiếu khám <span className="mono-data">{encounterId}</span>
           </h2>
@@ -143,7 +142,7 @@ export default function EncounterDetailModal({
 
             <section className="space-y-3 rounded-xl border border-border-subtle p-4">
               <h3 className="heading-card text-text-primary">
-                Chẩn đoán &amp; Kết luận điều trị
+                Chẩn đoán &amp; kết luận
               </h3>
               <div className="space-y-2">
                 <p className="body-clinical text-text-secondary">

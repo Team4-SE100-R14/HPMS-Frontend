@@ -319,7 +319,7 @@ export default function UnifiedInpatientWorkspace({
     }
     if (!candidate) {
       show(
-        `Không có người bệnh nào đang chờ xếp giường tại khoa ${targetDepartment}.`,
+        `Không có bệnh nhân nào đang chờ xếp giường tại khoa ${targetDepartment}.`,
         "error",
       )
       return
@@ -341,7 +341,7 @@ export default function UnifiedInpatientWorkspace({
     setMarkingBedId(bed.bedId)
     try {
       await care.markBedReady(bed.bedId)
-      show(`Giường ${bed.bedLabel || bed.bedId} đã sẵn sàng tiếp nhận người bệnh.`)
+      show(`Giường ${bed.bedLabel || bed.bedId} đã sẵn sàng tiếp nhận bệnh nhân.`)
     } catch (err) {
       show(
         getDetailedErrorMessage(err, "Không thể xác nhận giường sẵn sàng."),
@@ -359,7 +359,7 @@ export default function UnifiedInpatientWorkspace({
       openDialog({
         kind: "transfer",
         inpatientId: detail.inpatientId ?? card.inpatientId,
-        patientName: detail.patientName ?? card.patientName ?? "Người bệnh",
+        patientName: detail.patientName ?? card.patientName ?? "Bệnh nhân",
         patientCode: detail.patientCode ?? card.patientCode,
         departmentName: detail.departmentName || detail.departmentCode,
         currentBedId: detail.bedId,
@@ -553,7 +553,7 @@ export default function UnifiedInpatientWorkspace({
             openDialog({
               kind: "transfer",
               inpatientId: care.bedDetail.inpatientId,
-              patientName: care.bedDetail.patientName ?? "Người bệnh",
+              patientName: care.bedDetail.patientName ?? "Bệnh nhân",
               patientCode: care.bedDetail.patientCode,
               departmentName:
                 care.bedDetail.departmentName || care.bedDetail.departmentCode,
@@ -617,15 +617,9 @@ export default function UnifiedInpatientWorkspace({
           {/* Header & Live Monitoring Summary */}
           <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-end">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-brand-deep">
-                Nội trú · Giường bệnh · Sinh hiệu trực tuyến
-              </p>
-              <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-slate-900">
-                Theo dõi nội trú &amp; sinh hiệu
+              <h1 className="font-display text-2xl font-extrabold tracking-tight text-slate-900">
+                Nội trú &amp; sinh hiệu
               </h1>
-              <p className="mt-1 text-sm text-slate-500">
-                Điều phối giường bệnh, ghi nhận diễn biến và theo dõi sinh hiệu theo thời gian thực qua SSE
-              </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1.5 text-xs font-bold text-cyan-800">
@@ -855,11 +849,8 @@ export default function UnifiedInpatientWorkspace({
               <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <div className="border-b border-slate-200 px-4 py-3.5">
                   <h2 className="font-display text-sm font-bold text-slate-900">
-                    Bệnh nhân đang điều trị ({filteredInpatients.length})
+                    Đang điều trị ({filteredInpatients.length})
                   </h2>
-                  <p className="mt-0.5 text-xs text-slate-500">
-                    Chọn bệnh nhân để ghi nhận và theo dõi sinh hiệu
-                  </p>
                 </div>
 
                 {monitoring.inpatientsError ? (
@@ -1127,7 +1118,6 @@ export default function UnifiedInpatientWorkspace({
                 loading={monitoring.alertsLoading}
                 error={monitoring.alertsError}
                 sseState={monitoring.sseState}
-                lastEventId={monitoring.lastEventId}
                 resyncing={monitoring.resyncing}
                 acknowledgingId={monitoring.acknowledgingId}
                 onAcknowledge={async (alertId) => {
@@ -1201,10 +1191,10 @@ export default function UnifiedInpatientWorkspace({
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
                 <div>
                   <h2 className="font-extrabold text-slate-900">
-                    Danh sách chờ xếp giường
+                    Chờ xếp giường
                   </h2>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    {waitingBadgeCount} người bệnh đang chờ tiếp nhận giường nội trú
+                    {waitingBadgeCount} bệnh nhân đang chờ
                   </p>
                 </div>
                 <Button
@@ -1239,7 +1229,7 @@ export default function UnifiedInpatientWorkspace({
                 </div>
               ) : filteredQueueItems.length === 0 ? (
                 <div className="py-16 text-center text-sm text-slate-500">
-                  Không có người bệnh nào đang chờ xếp giường phù hợp bộ lọc.
+                  Không có bệnh nhân nào đang chờ xếp giường phù hợp bộ lọc.
                 </div>
               ) : (
                 <>
@@ -1249,7 +1239,7 @@ export default function UnifiedInpatientWorkspace({
                         <tr>
                           {[
                             "Mã hồ sơ",
-                            "Người bệnh",
+                            "Bệnh nhân",
                             "Khoa điều trị",
                             "Bác sĩ phụ trách",
                             "Chẩn đoán",

@@ -54,7 +54,7 @@ export default function WaitingList({
           <div>
             <h2 className="font-extrabold text-slate-900">Chờ xếp giường</h2>
             <p className="mt-0.5 text-xs text-slate-500">
-              {totalCount} người bệnh đang chờ
+              {totalCount} bệnh nhân đang chờ
             </p>
           </div>
         )}
@@ -103,7 +103,7 @@ export default function WaitingList({
 
           {!loading && !error && records.length === 0 && (
             <div className="rounded-lg bg-slate-50 py-8 text-center text-xs text-slate-500">
-              Không có người bệnh nào đang chờ xếp giường.
+              Không có bệnh nhân nào đang chờ xếp giường.
             </div>
           )}
 

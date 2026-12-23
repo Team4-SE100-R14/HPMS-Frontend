@@ -37,7 +37,7 @@ describe("Operational reports UI", () => {
   it("renders ReportsPage with server PDF/XLSX export buttons and zero mock data", () => {
     const html = renderToStaticMarkup(<ReportsPage user={ADMIN_USER} />);
 
-    expect(html).toContain("Báo cáo Tiếp nhận &amp; Lượng bệnh nhân");
+    expect(html).toContain(">Lượng bệnh nhân</h1>");
     expect(html).toContain("Xuất PDF");
     expect(html).toContain("Xuất Excel (.xlsx)");
     assertNoForbiddenMock(html);

@@ -142,7 +142,8 @@ describe("Doctor EXAM workspace components", () => {
 
     expect(html).toContain("Thêm phụ lục bệnh án")
     expect(html).toContain("PK-26-0100")
-    expect(html).toContain("Idempotency-Key")
+    expect(html).toContain("Phiếu khám gốc đã khóa")
+    expect(html).toContain("/255 ký tự (tối thiểu 5)")
   })
 
   it("renders ClinicalOrderResultModal with real paraclinical details and acknowledge button", () => {

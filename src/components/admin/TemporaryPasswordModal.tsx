@@ -79,8 +79,8 @@ export function TemporaryPasswordModal({
         </div>
 
         <div className="rounded-xl border border-brand-primary/30 bg-brand-surface/40 p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-brand-deep">
-            Mật khẩu tạm thời (cấp bởi máy chủ)
+          <p className="text-xs font-semibold text-brand-deep">
+            Mật khẩu tạm thời
           </p>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
             <code
@@ -125,7 +125,7 @@ export function TemporaryPasswordModal({
 
       <div className="flex justify-end border-t border-border-subtle bg-canvas px-6 py-4">
         <Button type="button" data-initial-focus onClick={onClose}>
-          Tôi đã lưu / bàn giao mật khẩu — Đóng
+          Đã lưu, đóng
         </Button>
       </div>
     </Modal>

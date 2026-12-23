@@ -85,13 +85,13 @@ export const CREATABLE_STAFF_ROLE_OPTIONS: ReadonlyArray<{
   value: CreatableStaffRole;
   label: string;
 }> = [
-  { value: "DOCTOR", label: "Bác sĩ (DOCTOR)" },
-  { value: "NURSE", label: "Điều dưỡng (NURSE)" },
+  { value: "DOCTOR", label: "Bác sĩ" },
+  { value: "NURSE", label: "Điều dưỡng" },
   {
     value: "PARACLINICAL_TECHNICIAN",
-    label: "KTV Cận lâm sàng (PARACLINICAL_TECHNICIAN)",
+    label: "KTV Cận lâm sàng",
   },
-  { value: "RECEPTIONIST", label: "Nhân viên Tiếp đón (RECEPTIONIST)" },
+  { value: "RECEPTIONIST", label: "Tiếp đón" },
 ];
 
 export const ALL_STAFF_ROLE_OPTIONS: ReadonlyArray<{
@@ -99,7 +99,7 @@ export const ALL_STAFF_ROLE_OPTIONS: ReadonlyArray<{
   label: string;
 }> = [
   ...CREATABLE_STAFF_ROLE_OPTIONS,
-  { value: "ADMIN", label: "Quản trị viên (ADMIN)" },
+  { value: "ADMIN", label: "Quản trị viên" },
 ];
 
 export const GENDER_LABELS: Readonly<Record<Gender, string>> = {

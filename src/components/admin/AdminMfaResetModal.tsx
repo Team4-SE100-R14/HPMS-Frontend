@@ -69,7 +69,7 @@ export default function AdminMfaResetModal({
     <Modal titleId={titleId} onClose={onClose} dismissible={!busy}>
       <SecurityDialogHeader
         titleId={titleId}
-        title="Đặt lại xác thực đa yếu tố (Administrative MFA Reset)"
+        title="Đặt lại MFA"
         onClose={onClose}
         disabled={busy}
       />
@@ -93,15 +93,15 @@ export default function AdminMfaResetModal({
             </p>
           </div>
           <SecurityAlert tone="warning">
-            Hành động này sẽ xóa toàn bộ khóa bí mật TOTP và hủy bỏ mọi mã phục
-            hồi còn lại. Toàn bộ phiên làm việc trên mọi thiết bị sẽ bị chấm dứt
+            Hành động này sẽ xóa toàn bộ khóa bí mật TOTP và hủy bỏ mọi mã khôi
+            phục còn lại. Toàn bộ phiên làm việc trên mọi thiết bị sẽ bị chấm dứt
             ngay lập tức. Người dùng sẽ bắt buộc thiết lập lại MFA từ đầu ở lần
             đăng nhập tiếp theo.
           </SecurityAlert>
           {selfReset && (
             <SecurityAlert tone="danger">
-              Quản trị viên không thể tự đặt lại MFA cho chính mình (Self-Reset
-              Denial). Phải do một Quản trị viên khác thực hiện.
+              Không thể tự đặt lại MFA của chính mình. Cần quản trị viên khác
+              thực hiện.
             </SecurityAlert>
           )}
           <div>
@@ -146,9 +146,7 @@ export default function AdminMfaResetModal({
             variant="destructive"
             disabled={!canSubmit}
           >
-            {busy
-              ? "Đang đặt lại…"
-              : "Xác nhận đặt lại MFA & Hủy phiên làm việc"}
+            {busy ? "Đang đặt lại…" : "Xác nhận đặt lại MFA"}
           </Button>
         </div>
       </form>

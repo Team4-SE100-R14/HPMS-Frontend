@@ -215,7 +215,7 @@ export default function ClinicalOrderModal({
             id="clinical-order-title"
             className="font-display text-xl font-semibold text-text-primary"
           >
-            Tạo Phiếu Chỉ định Cận lâm sàng
+            Chỉ định cận lâm sàng
           </h2>
           <div
             id="clinical-order-patient"
@@ -238,11 +238,8 @@ export default function ClinicalOrderModal({
       <div className="space-y-5 p-6">
         <section className="space-y-3">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-surface font-mono text-xs font-bold text-brand-deep">
-              01
-            </span>
             <span className="font-display text-base font-semibold text-text-primary">
-              Chẩn đoán sơ bộ / Lý do chỉ định
+              Chẩn đoán sơ bộ
             </span>
           </div>
 
@@ -274,16 +271,8 @@ export default function ClinicalOrderModal({
 
         <section className="space-y-4 border-t border-border-subtle pt-5">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-surface font-mono text-xs font-bold text-brand-deep">
-              02
-            </span>
-            <div>
-              <div className="font-display text-base font-semibold text-text-primary">
-                Danh mục dịch vụ Cận lâm sàng
-              </div>
-              <div className="text-xs text-text-muted">
-                Dữ liệu dịch vụ đang hoạt động từ hệ thống.
-              </div>
+            <div className="font-display text-base font-semibold text-text-primary">
+              Danh mục dịch vụ
             </div>
           </div>
 
@@ -440,7 +429,7 @@ export default function ClinicalOrderModal({
                   <div className="flex items-center justify-between border-b border-border-subtle pb-2.5">
                     <div>
                       <div className="text-sm font-semibold text-text-primary">
-                        Phiếu chỉ định tóm tắt
+                        Dịch vụ đã chọn
                       </div>
                       <div className="font-mono text-xs text-text-muted">
                         Đã chọn {selectedItems.length}/{MAX_SERVICES_PER_ORDER}{" "}
@@ -499,23 +488,18 @@ export default function ClinicalOrderModal({
         {error && <Notice tone="error">{error}</Notice>}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle bg-canvas px-6 py-4">
-        <div className="text-xs text-text-muted">
-          Gửi trùng sẽ tự động chống lặp qua Idempotency-Key.
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            Hủy
-          </Button>
-          <Button
-            onClick={() => void submit()}
-            disabled={submitting || selectedItems.length === 0}
-          >
-            {submitting
-              ? "Đang gửi chỉ định..."
-              : `Gửi chỉ định (${selectedItems.length} dịch vụ)`}
-          </Button>
-        </div>
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle bg-canvas px-6 py-4">
+        <Button variant="ghost" onClick={onClose}>
+          Hủy
+        </Button>
+        <Button
+          onClick={() => void submit()}
+          disabled={submitting || selectedItems.length === 0}
+        >
+          {submitting
+            ? "Đang gửi chỉ định..."
+            : `Gửi chỉ định (${selectedItems.length} dịch vụ)`}
+        </Button>
       </div>
     </Modal>
   )
@@ -532,7 +516,7 @@ function SelectedGroup({
 }) {
   return (
     <div className="space-y-1.5">
-      <div className="text-[11px] font-bold uppercase tracking-wide text-text-muted">
+      <div className="text-xs font-semibold text-text-muted">
         {title}
       </div>
       {items.map((item) => (
