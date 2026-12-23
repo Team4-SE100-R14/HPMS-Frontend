@@ -54,6 +54,13 @@ export interface AiReportDownloadFallback {
   url: string;
 }
 
+export interface PopupWindowLike {
+  opener: unknown;
+  closed?: boolean;
+  close: () => void;
+  location: { replace: (url: string) => void };
+}
+
 export function readStoredAiCooldowns(now = Date.now()): Record<string, number> {
   if (typeof window === "undefined") return {};
   try {
@@ -175,32 +182,51 @@ export async function openVerifiedDownloadUrl({
   reportId,
   reportMonth,
   fetchDownloadUrl,
-  openWindow = (url, target, features) => window.open(url, target, features),
+  openWindow = (url, target) => window.open(url, target),
 }: {
   reportId: string;
   reportMonth: string;
   fetchDownloadUrl: (id: string) => Promise<AiReportDownloadResponse>;
-  openWindow?: (
-    url: string,
-    target?: string,
-    features?: string,
-  ) => unknown;
+  openWindow?: (url: string, target?: string) => PopupWindowLike | null;
 }): Promise<
   | { status: "opened"; url: string }
   | { status: "blocked"; fallback: AiReportDownloadFallback }
 > {
-  const { url } = await fetchDownloadUrl(reportId);
-  if (!isSafeAiReportDownloadUrl(url)) {
-    throw new Error("Liên kết tải báo cáo không hợp lệ.");
+  // Open blank tab synchronously within the user gesture (without `noopener` feature,
+  // which per HTML spec always forces `window.open` to return `null` even on success),
+  // then immediately sever `opener` to prevent reverse tabnabbing.
+  const popup = openWindow("", "_blank");
+  if (popup) {
+    try {
+      popup.opener = null;
+    } catch {
+      // Ignore read-only opener environments.
+    }
   }
-  const opened = openWindow(url, "_blank", "noopener,noreferrer");
-  if (!opened) {
-    return {
-      status: "blocked",
-      fallback: { reportId, reportMonth, url },
-    };
+
+  try {
+    const { url } = await fetchDownloadUrl(reportId);
+    if (!isSafeAiReportDownloadUrl(url)) {
+      throw new Error("Liên kết tải báo cáo không hợp lệ.");
+    }
+    if (!popup) {
+      return {
+        status: "blocked",
+        fallback: { reportId, reportMonth, url },
+      };
+    }
+    popup.location.replace(url);
+    return { status: "opened", url };
+  } catch (error) {
+    if (popup && !popup.closed) {
+      try {
+        popup.close();
+      } catch {
+        // Ignore close failures on already-closed windows.
+      }
+    }
+    throw error;
   }
-  return { status: "opened", url };
 }
 
 export function startAiReportPolling({
@@ -620,7 +646,10 @@ export function useAiReport({
     enabled && report?.factCheckStatus === "PENDING" ? report.reportId : null;
 
   useEffect(() => {
-    if (!pendingReportId) return;
+    if (!pendingReportId) {
+      pollStartedAtRef.current = 0;
+      return;
+    }
 
     const startedAt = pollStartedAtRef.current || Date.now();
     pollStartedAtRef.current = startedAt;
@@ -669,6 +698,7 @@ export function useAiReport({
 
   const selectMonth = useCallback((month: string) => {
     selectedMonthRef.current = month;
+    pollStartedAtRef.current = 0;
     statusCheckAbortRef.current?.abort();
     setSelectedMonth(month);
     setTriggerFeedback(null);
@@ -806,7 +836,6 @@ export function useAiReport({
 
     setTriggering(true);
     setTriggerFeedback(null);
-    setPollTimedOut(false);
     setDownloadFallback(null);
 
     try {
@@ -907,6 +936,13 @@ export function useAiReport({
               report: latestReport,
               error: null,
             });
+            if (latestReport.factCheckStatus === "PENDING") {
+              pollStartedAtRef.current = Date.now();
+              setPollTimedOut(false);
+              setPollNonce((n) => n + 1);
+            } else {
+              setPollTimedOut(false);
+            }
           }
         }
 
@@ -1058,10 +1094,14 @@ export function useAiReport({
           onNotify("Đã cập nhật người nhận báo cáo AI.", "success");
         } else {
           const created = await aiReportService.createRecipient(payload);
-          setRecipientsState((prev) => ({
-            ...prev,
-            items: [...prev.items, created],
-          }));
+          if (recipientsError) {
+            retryRecipients();
+          } else {
+            setRecipientsState((prev) => ({
+              ...prev,
+              items: [...prev.items, created],
+            }));
+          }
           onNotify("Đã thêm người nhận báo cáo AI mới.", "success");
         }
         closeRecipientForm();
@@ -1081,6 +1121,8 @@ export function useAiReport({
       recipientChannel,
       recipientDestination,
       recipientLabel,
+      recipientsError,
+      retryRecipients,
     ],
   );
 

@@ -273,6 +273,20 @@ describe("AI Report modular components", () => {
     expect(historyHtml).toContain("Lỗi tải");
     expect(historyHtml).toContain("Thử tải lại");
 
+    const allErrorHistoryHtml = renderToStaticMarkup(
+      <AiReportHistoryTable
+        history={[
+          { month: "2026-11", report: null, error: "Lỗi máy chủ 500" },
+        ]}
+        loading={false}
+        error="Lỗi máy chủ 500"
+        selectedMonth="2026-11"
+        onSelectMonth={() => {}}
+        onRetry={() => {}}
+      />,
+    );
+    expect(allErrorHistoryHtml.match(/Thử tải lại/g)?.length).toBe(1);
+
     const recipientsHtml = renderToStaticMarkup(
       <AiReportRecipientsPanel
         recipients={SAMPLE_RECIPIENTS}

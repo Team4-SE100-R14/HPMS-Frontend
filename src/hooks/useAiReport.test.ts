@@ -82,7 +82,7 @@ describe("useAiReport core helpers", () => {
     expect(fallbackUnknown.cooldownUntilMs).toBeNull();
   });
 
-  it("stops auto-poll on 5-minute timeout, skips overlapping ticks, and restarts cleanly on re-invocation", async () => {
+  it("stops auto-poll on 5-minute timeout and restarts cleanly on re-invocation", async () => {
     vi.useFakeTimers();
     const startMs = Date.parse("2026-12-01T10:00:00Z");
     vi.setSystemTime(startMs);
@@ -148,12 +148,53 @@ describe("useAiReport core helpers", () => {
     stopSecond();
   });
 
+  it("skips overlapping ticks while a poll request is still in flight", async () => {
+    vi.useFakeTimers();
+    const startMs = Date.parse("2026-12-01T10:00:00Z");
+    vi.setSystemTime(startMs);
+
+    const deferred: { resolve: ((value: AiReportDetailResponse) => void) | null } = {
+      resolve: null,
+    };
+    const fetchReportById = vi.fn(
+      () =>
+        new Promise<AiReportDetailResponse>((resolve) => {
+          deferred.resolve = resolve;
+        }),
+    );
+    const onUpdate = vi.fn();
+    const onTimeout = vi.fn();
+
+    const stop = startAiReportPolling({
+      reportId: "AI-RPT-2026-11",
+      startedAt: startMs,
+      fetchReportById,
+      onUpdate,
+      onTimeout,
+    });
+
+    // Advance across 3 intervals while the first request has not settled
+    await vi.advanceTimersByTimeAsync(AI_REPORT_POLL_INTERVAL_MS * 3);
+    expect(fetchReportById).toHaveBeenCalledTimes(1);
+    expect(onUpdate).not.toHaveBeenCalled();
+
+    // Settle first request -> next interval triggers second request
+    deferred.resolve?.(makeReport({ factCheckStatus: "PENDING" }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onUpdate).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(AI_REPORT_POLL_INTERVAL_MS);
+    expect(fetchReportById).toHaveBeenCalledTimes(2);
+    stop();
+  });
+
   it("guards month-switch races so stale month responses do not overwrite the active month", () => {
     expect(shouldApplyMonthResult("2026-11", "2026-11")).toBe(true);
     expect(shouldApplyMonthResult("2026-10", "2026-11")).toBe(false);
   });
 
-  it("returns popup-blocked fallback when window.open returns null and rejects unsafe URLs", async () => {
+  it("opens blank tab synchronously without noopener feature, navigates on valid URL, closes on error/unsafe URL, and returns fallback when blocked", async () => {
     const blocked = await openVerifiedDownloadUrl({
       reportId: "AI-RPT-2026-11",
       reportMonth: "2026-11",
@@ -172,6 +213,15 @@ describe("useAiReport core helpers", () => {
       },
     });
 
+    const replace = vi.fn();
+    const close = vi.fn();
+    const popup = {
+      opener: { existing: true } as unknown,
+      closed: false,
+      close,
+      location: { replace },
+    };
+    const openWindow = vi.fn(() => popup);
     const opened = await openVerifiedDownloadUrl({
       reportId: "AI-RPT-2026-11",
       reportMonth: "2026-11",
@@ -179,10 +229,23 @@ describe("useAiReport core helpers", () => {
         url: "https://s3.ap-southeast-1.amazonaws.com/hpms/report.pdf?sig=abc",
         expiresInSeconds: 300,
       })),
-      openWindow: vi.fn(() => ({ closed: false })),
+      openWindow,
     });
+    expect(openWindow).toHaveBeenCalledWith("", "_blank");
+    expect(popup.opener).toBeNull();
+    expect(replace).toHaveBeenCalledWith(
+      "https://s3.ap-southeast-1.amazonaws.com/hpms/report.pdf?sig=abc",
+    );
+    expect(close).not.toHaveBeenCalled();
     expect(opened.status).toBe("opened");
 
+    const unsafeClose = vi.fn();
+    const unsafePopup = {
+      opener: { existing: true } as unknown,
+      closed: false,
+      close: unsafeClose,
+      location: { replace: vi.fn() },
+    };
     await expect(
       openVerifiedDownloadUrl({
         reportId: "AI-RPT-2026-11",
@@ -191,9 +254,11 @@ describe("useAiReport core helpers", () => {
           url: "javascript:alert(1)",
           expiresInSeconds: 300,
         })),
-        openWindow: vi.fn(() => ({ closed: false })),
+        openWindow: vi.fn(() => unsafePopup),
       }),
     ).rejects.toThrow("Liên kết tải báo cáo không hợp lệ.");
+    expect(unsafePopup.opener).toBeNull();
+    expect(unsafeClose).toHaveBeenCalledTimes(1);
   });
 
   it("preserves per-month API errors in history instead of swallowing them as empty", async () => {

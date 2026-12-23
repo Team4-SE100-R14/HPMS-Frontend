@@ -33,7 +33,7 @@ export default function AiReportHistoryTable({
       title="Lịch sử báo cáo AI"
       subtitle={`${AI_REPORT_HISTORY_MONTH_COUNT} tháng gần nhất. Chọn một tháng để xem chi tiết.`}
       actions={
-        hasRowError && onRetry ? (
+        !loading && !error && hasRowError && onRetry ? (
           <Button size="sm" variant="secondary" onClick={onRetry}>
             Thử tải lại
           </Button>
