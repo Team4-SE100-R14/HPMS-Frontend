@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useToast } from "@/components/ui/useToast"
 import type { AuthUser } from "@/types/account"
 import type { ExportedReportFile } from "@/types/analytics"
+import AiReportPanel from "./AiReportPanel"
 import BedCapacityReport from "./BedCapacityReport"
 import IcdPatternReport from "./IcdPatternReport"
 import MedicationSafetyReport from "./MedicationSafetyReport"
@@ -12,6 +13,7 @@ const REPORT_ITEMS = [
   { id: "rpt02", label: "Công suất giường" },
   { id: "rpt03", label: "Bệnh tật ICD-10" },
   { id: "rpt06", label: "An toàn dùng thuốc" },
+  { id: "rpt07", label: "Báo cáo AI" },
 ] as const
 
 export type ReportId = (typeof REPORT_ITEMS)[number]["id"]
@@ -52,7 +54,9 @@ export default function ReportsPage({
           role="tablist"
           aria-label="Danh mục báo cáo"
         >
-          {REPORT_ITEMS.map((report) => (
+          {REPORT_ITEMS.filter(
+            (report) => report.id !== "rpt07" || user.role === "admin",
+          ).map((report) => (
             <button
               key={report.id}
               type="button"
@@ -97,6 +101,9 @@ export default function ReportsPage({
           onExported={onExported}
           onExportError={onExportError}
         />
+      )}
+      {active === "rpt07" && user.role === "admin" && (
+        <AiReportPanel user={user} onNotify={show} />
       )}
       {node}
     </div>

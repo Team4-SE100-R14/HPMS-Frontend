@@ -45,12 +45,19 @@ const ADMIN_GROUPS: readonly NavGroupConfig[] = [
       { id: "rpt02", label: "Công suất giường" },
       { id: "rpt03", label: "Bệnh tật ICD-10" },
       { id: "rpt06", label: "An toàn dùng thuốc" },
+      { id: "rpt07", label: "Báo cáo AI" },
     ],
   },
 ]
 
 function isReportTab(tab: AdminTabId): tab is ReportId {
-  return tab === "rpt01" || tab === "rpt02" || tab === "rpt03" || tab === "rpt06"
+  return (
+    tab === "rpt01" ||
+    tab === "rpt02" ||
+    tab === "rpt03" ||
+    tab === "rpt06" ||
+    tab === "rpt07"
+  )
 }
 
 export default function AdminDashboardPage() {
