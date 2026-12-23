@@ -14,4 +14,5 @@ export * from "./prescription";
 export * from "./paraclinical";
 export * from "./inpatient";
 export * from "./analytics";
+export * from "./department";
 

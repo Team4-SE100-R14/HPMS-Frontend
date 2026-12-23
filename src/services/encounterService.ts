@@ -17,7 +17,7 @@ import type {
   SignedEncounterResponse,
   SignOffRequest,
 } from "@/types/consultation";
-import { HOSPITAL_DEPARTMENTS } from "@/utils/departments";
+import { getDepartmentName } from "@/utils/departments";
 import type { ApiError } from "./apiError";
 import { httpClient } from "./httpClient";
 import {
@@ -137,15 +137,11 @@ export async function fetchAllWaitingQueuePages(params: {
   };
 }
 
-const DEPARTMENT_NAME_MAP: ReadonlyMap<string, string> = new Map(
-  HOSPITAL_DEPARTMENTS.map((dept) => [dept.code, dept.name]),
-);
-
 /**
  * Resolve human-readable Vietnamese department name from BE `departmentCode`.
  */
 export function formatDepartmentLabel(departmentCode: string): string {
-  return DEPARTMENT_NAME_MAP.get(departmentCode) ?? departmentCode;
+  return getDepartmentName(departmentCode);
 }
 
 /**

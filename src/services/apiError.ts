@@ -252,6 +252,20 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   RPT_022: "Dữ liệu phản hồi từ đường ống báo cáo AI không hợp lệ.",
   RPT_023:
     "Báo cáo đã xác minh hiện chưa thể tải xuống (chưa có tệp lưu trữ trên S3).",
+  DEP_001: "Không tìm thấy khoa/phòng.",
+  DEP_002: "Mã khoa/phòng đã tồn tại trong hệ thống.",
+  DEP_003:
+    "Loại khoa/phòng không hợp lệ. Vui lòng chọn một loại trong danh sách.",
+  DEP_004:
+    "Không thể xóa khoa/phòng vì vẫn còn dữ liệu liên quan (nhân viên, giường bệnh, bệnh án, lượt khám hoặc cảnh báo). Hãy chuyển sang trạng thái ngừng hoạt động.",
+  DEP_005:
+    "Không thể ngừng hoạt động khoa/phòng khi vẫn còn bệnh nhân nội trú đang điều trị, giường đang sử dụng hoặc bệnh nhân đang chờ khám.",
+  DEP_006:
+    "Không thể tắt cấu hình giường bệnh vì khoa vẫn còn giường bệnh hoặc bệnh án nội trú đang hoạt động.",
+  DEP_007:
+    "Khoa/phòng này chưa được bật tùy chọn quản lý giường bệnh nên không thể thêm giường.",
+  DEP_008: "Không thể thêm giường bệnh vào khoa/phòng đã ngừng hoạt động.",
+  DEP_009: "Mã giường bệnh đã tồn tại trong hệ thống.",
 };
 
 const HTTP_STATUS_MESSAGES: Readonly<Record<number, string>> = {

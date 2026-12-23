@@ -1,3 +1,8 @@
+import type {
+  DepartmentOption,
+  DepartmentResponse,
+} from "@/types/department";
+
 export type HospitalDepartmentCode =
   | "DEP_EMERGENCY"
   | "DEP_OUTPATIENT"
@@ -11,11 +16,16 @@ export type HospitalDepartmentType =
   | "INPATIENT"
   | "PARACLINICAL";
 
+/**
+ * Departments are configured by the administrator, so a code is any string the
+ * backend returns. The five seeded departments below are only an offline
+ * fallback while the catalog request has not answered (or failed).
+ */
 export interface HospitalDepartmentMeta {
-  code: HospitalDepartmentCode;
-  name: HospitalDepartmentName;
-  englishName: string;
-  type: HospitalDepartmentType;
+  code: string;
+  name: string;
+  englishName?: string;
+  type: string;
 }
 
 export const DEPARTMENT_NAMES = [
@@ -55,6 +65,7 @@ export const PARACLINICAL_DEPARTMENTS = [
 export type ParaclinicalDepartmentName =
   (typeof PARACLINICAL_DEPARTMENTS)[number];
 
+/** Offline fallback of the five seeded departments. */
 export const HOSPITAL_DEPARTMENTS: readonly HospitalDepartmentMeta[] = [
   {
     code: "DEP_EMERGENCY",
@@ -88,10 +99,99 @@ export const HOSPITAL_DEPARTMENTS: readonly HospitalDepartmentMeta[] = [
   },
 ];
 
+export const DEPARTMENT_TYPE_OPTIONS: ReadonlyArray<{
+  value: string;
+  label: string;
+}> = [
+  { value: "EMERGENCY", label: "Cấp cứu" },
+  { value: "OUTPATIENT", label: "Ngoại trú" },
+  { value: "INPATIENT", label: "Nội trú" },
+  { value: "PARACLINICAL", label: "Cận lâm sàng" },
+  { value: "ADMINISTRATIVE", label: "Hành chính" },
+  { value: "OTHER", label: "Khác" },
+];
+
+const DEPARTMENT_TYPE_LABELS: Readonly<Record<string, string>> =
+  Object.fromEntries(
+    DEPARTMENT_TYPE_OPTIONS.map((option) => [option.value, option.label]),
+  );
+
+export function getDepartmentTypeLabel(type: string): string {
+  return DEPARTMENT_TYPE_LABELS[type] ?? type;
+}
+
 const DEPARTMENT_NAME_BY_CODE: Readonly<Record<string, string>> =
   Object.fromEntries(HOSPITAL_DEPARTMENTS.map((dept) => [dept.code, dept.name]));
 
-export function getDepartmentName(code: string): string {
-  return DEPARTMENT_NAME_BY_CODE[code] ?? code;
+/** Names learnt from the backend catalog; they win over the static fallback. */
+const runtimeDepartmentNames = new Map<string, string>();
+
+export function registerDepartmentNames(
+  entries: ReadonlyArray<Pick<DepartmentResponse, "departmentCode" | "departmentName">>,
+): void {
+  for (const entry of entries) {
+    if (entry.departmentCode && entry.departmentName) {
+      runtimeDepartmentNames.set(entry.departmentCode, entry.departmentName);
+    }
+  }
 }
 
+export function resetDepartmentNamesForTests(): void {
+  runtimeDepartmentNames.clear();
+}
+
+export function getDepartmentName(code: string): string {
+  return (
+    runtimeDepartmentNames.get(code) ?? DEPARTMENT_NAME_BY_CODE[code] ?? code
+  );
+}
+
+export function toDepartmentOptions(
+  departments: readonly DepartmentResponse[],
+): DepartmentOption[] {
+  return departments.map((dept) => ({
+    code: dept.departmentCode,
+    name: dept.departmentName,
+    type: dept.departmentType,
+    hasBeds: dept.hasBeds,
+    isActive: dept.isActive,
+  }));
+}
+
+/** The seeded departments as options, used until the catalog answers. */
+export function fallbackDepartmentOptions(
+  filter: { hasBeds?: boolean } = {},
+): DepartmentOption[] {
+  return HOSPITAL_DEPARTMENTS.map((dept) => ({
+    code: dept.code,
+    name: dept.name,
+    type: dept.type,
+    hasBeds: dept.type === "INPATIENT",
+    isActive: true,
+  })).filter(
+    (option) => filter.hasBeds === undefined || option.hasBeds === filter.hasBeds,
+  );
+}
+
+/**
+ * Options for a checkbox/select list that must also show departments a record
+ * already points to (for example a staff member of a department that has since
+ * been deactivated), without offering them as a fresh choice.
+ */
+export function mergeAssignedDepartments(
+  options: readonly DepartmentOption[],
+  assignedCodes: readonly string[],
+): DepartmentOption[] {
+  const known = new Set(options.map((option) => option.code));
+  const missing = assignedCodes
+    .filter((code, index) => assignedCodes.indexOf(code) === index)
+    .filter((code) => !known.has(code))
+    .map<DepartmentOption>((code) => ({
+      code,
+      name: getDepartmentName(code),
+      type: "",
+      hasBeds: false,
+      isActive: false,
+    }));
+  return [...options, ...missing];
+}

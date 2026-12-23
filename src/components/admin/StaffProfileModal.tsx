@@ -6,6 +6,7 @@ import FieldLabel from "@/components/ui/FieldLabel";
 import { Check, ShieldCheck, ShieldPlus, X } from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import TextInput from "@/components/ui/TextInput";
+import { useDepartments } from "@/hooks/useDepartments";
 import {
   adminAccountService,
   buildStaffUpdatePayload,
@@ -25,7 +26,7 @@ import {
   isValidPhoneNumber,
   STAFF_ROLE_META,
 } from "@/utils/adminAccounts";
-import { HOSPITAL_DEPARTMENTS } from "@/utils/departments";
+import { mergeAssignedDepartments } from "@/utils/departments";
 
 export interface StaffProfileModalProps {
   staffId: string;
@@ -41,6 +42,7 @@ export function StaffProfileModal({
   onUpdated,
 }: StaffProfileModalProps) {
   const titleId = useId();
+  const { departments: activeDepartmentOptions } = useDepartments();
   const [record, setRecord] = useState<StaffAccountResponse>(initialAccount);
   const [loadingDetail, setLoadingDetail] = useState(true);
   const [detailError, setDetailError] = useState("");
@@ -89,6 +91,11 @@ export function StaffProfileModal({
     void loadDetail();
     return () => controller.abort();
   }, [staffId]);
+
+  const departmentOptions = useMemo(
+    () => mergeAssignedDepartments(activeDepartmentOptions, departmentCodes),
+    [activeDepartmentOptions, departmentCodes],
+  );
 
   const toggleDepartment = (code: string) => {
     setDepartmentCodes((prev) =>
@@ -442,7 +449,7 @@ export function StaffProfileModal({
                 : "(tùy chọn)"}
             </FieldLabel>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              {HOSPITAL_DEPARTMENTS.map((dept) => {
+              {departmentOptions.map((dept) => {
                 const checked = departmentCodes.includes(dept.code);
                 return (
                   <label
