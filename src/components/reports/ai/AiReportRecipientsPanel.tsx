@@ -21,6 +21,7 @@ interface AiReportRecipientsPanelProps {
   recipients: AiReportRecipientResponse[];
   loading: boolean;
   error: string | null;
+  onRetry?: () => void;
   formOpen: boolean;
   editingRecipientId: string | null;
   channel: AiReportChannel;
@@ -48,6 +49,7 @@ export default function AiReportRecipientsPanel({
   recipients,
   loading,
   error,
+  onRetry,
   formOpen,
   editingRecipientId,
   channel,
@@ -72,8 +74,8 @@ export default function AiReportRecipientsPanel({
 }: AiReportRecipientsPanelProps) {
   return (
     <ReportPanel
-      title="Danh sách người nhận báo cáo AI (Telegram & Email)"
-      subtitle="Các địa chỉ đang bật sẽ tự động nhận báo cáo điều hành sau khi đường ống AI xác minh số liệu."
+      title="Người nhận báo cáo AI"
+      subtitle="Các địa chỉ đang bật sẽ tự động nhận báo cáo sau khi xác minh số liệu."
       actions={
         <Button
           size="sm"
@@ -201,8 +203,21 @@ export default function AiReportRecipientsPanel({
           Đang tải danh sách người nhận...
         </div>
       ) : error ? (
-        <div className="px-5 py-6 text-center text-sm text-sptt-red">
-          {error}
+        <div
+          role="alert"
+          className="px-5 py-6 text-center text-sm text-sptt-red"
+        >
+          <p className="font-medium">{error}</p>
+          {onRetry && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="mt-3"
+              onClick={onRetry}
+            >
+              Thử tải lại
+            </Button>
+          )}
         </div>
       ) : recipients.length === 0 ? (
         <div className="px-5 py-8 text-center text-sm text-text-muted">
@@ -245,7 +260,7 @@ export default function AiReportRecipientsPanel({
                           className="size-3.5 text-brand-primary"
                         />
                       )}
-                      {item.channel}
+                      {item.channel === "TELEGRAM" ? "Telegram" : "Email"}
                     </span>
                   </td>
                   <td className={`${TD} font-mono text-xs text-text-primary`}>

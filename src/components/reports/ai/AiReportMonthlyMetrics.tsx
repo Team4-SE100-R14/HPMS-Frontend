@@ -1,3 +1,4 @@
+import Button from "@/components/ui/Button";
 import { Activity, Bed, FileText, ShieldCheck } from "@/components/ui/Icon";
 import { formatMonthLabelVi } from "@/services/aiReportService";
 import type { MonthlyMetricsReportResponse } from "@/types/analytics";
@@ -12,28 +13,49 @@ interface AiReportMonthlyMetricsProps {
   selectedMonth: string;
   monthlyMetrics: MonthlyMetricsReportResponse | null;
   loading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
 }
 
 export default function AiReportMonthlyMetrics({
   selectedMonth,
   monthlyMetrics,
   loading,
+  error = null,
+  onRetry,
 }: AiReportMonthlyMetricsProps) {
   const months = monthlyMetrics?.months ?? [];
   const primary = months[0] ?? null;
 
   return (
     <ReportPanel
-      title={`Số liệu thống kê gốc đã khử định danh · ${formatMonthLabelVi(selectedMonth)}`}
+      title={`Số liệu đối chiếu · ${formatMonthLabelVi(selectedMonth)}`}
       subtitle={
         monthlyMetrics
-          ? `Kỳ đối chiếu: ${monthlyMetrics.comparisonPeriod} · Nguồn: GET /api/v1/analytics/monthly-data (không chứa PII/PHI)`
-          : "Số liệu chuẩn dùng để đối chiếu độc lập với nội dung báo cáo AI."
+          ? `Kỳ đối chiếu: ${monthlyMetrics.comparisonPeriod}`
+          : "Số liệu chuẩn dùng đối chiếu với báo cáo AI."
       }
     >
       {loading ? (
         <div className="px-5 py-8 text-center text-sm text-text-muted">
-          Đang tải số liệu thống kê gốc...
+          Đang tải số liệu đối chiếu...
+        </div>
+      ) : error ? (
+        <div
+          role="alert"
+          className="px-5 py-6 text-center text-sm text-sptt-red"
+        >
+          <p className="font-medium">{error}</p>
+          {onRetry && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="mt-3"
+              onClick={onRetry}
+            >
+              Thử tải lại
+            </Button>
+          )}
         </div>
       ) : !primary ? (
         <div className="px-5 py-8 text-center text-sm text-text-muted">
@@ -84,7 +106,7 @@ export default function AiReportMonthlyMetrics({
           {/* Multi-month comparison table when monthsCount > 1 */}
           {months.length > 1 && (
             <div>
-              <h3 className="mb-2.5 flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wide text-text-secondary">
+              <h3 className="mb-2.5 flex items-center gap-1.5 font-heading text-xs font-semibold text-text-secondary">
                 <FileText aria-hidden="true" className="size-3.5" />
                 Đối chiếu đa tháng ({months.length} tháng)
               </h3>
@@ -100,7 +122,7 @@ export default function AiReportMonthlyMetrics({
                         "Xuất viện",
                         "Công suất giường",
                         "Đơn khóa",
-                        "Override Rx",
+                        "Vượt cảnh báo",
                       ].map((h) => (
                         <th key={h} className={TH}>
                           {h}
@@ -150,7 +172,7 @@ export default function AiReportMonthlyMetrics({
           {/* Top ICD-10 Diseases */}
           {primary.topDiseases.length > 0 && (
             <div>
-              <h3 className="mb-2.5 font-heading text-xs font-bold uppercase tracking-wide text-text-secondary">
+              <h3 className="mb-2.5 font-heading text-xs font-semibold text-text-secondary">
                 Nhóm bệnh lý ICD-10 hàng đầu ({formatMonthLabelVi(primary.reportMonth)})
               </h3>
               <div className="overflow-x-auto rounded-lg border border-border-subtle">

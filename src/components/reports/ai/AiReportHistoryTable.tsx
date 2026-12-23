@@ -12,24 +12,54 @@ import { getFactCheckStatusMeta } from "./aiReportStatusMeta";
 interface AiReportHistoryTableProps {
   history: AiReportHistoryEntry[];
   loading: boolean;
+  error?: string | null;
   selectedMonth: string;
   onSelectMonth: (month: string) => void;
+  onRetry?: () => void;
 }
 
 export default function AiReportHistoryTable({
   history,
   loading,
+  error = null,
   selectedMonth,
   onSelectMonth,
+  onRetry,
 }: AiReportHistoryTableProps) {
+  const hasRowError = history.some((entry) => Boolean(entry.error));
+
   return (
     <ReportPanel
-      title="Lịch sử báo cáo AI các tháng gần đây"
-      subtitle={`Theo dõi nhanh trạng thái fact-check của ${AI_REPORT_HISTORY_MONTH_COUNT} tháng gần nhất. Chọn một tháng để xem chi tiết.`}
+      title="Lịch sử báo cáo AI"
+      subtitle={`${AI_REPORT_HISTORY_MONTH_COUNT} tháng gần nhất. Chọn một tháng để xem chi tiết.`}
+      actions={
+        hasRowError && onRetry ? (
+          <Button size="sm" variant="secondary" onClick={onRetry}>
+            Thử tải lại
+          </Button>
+        ) : undefined
+      }
     >
       {loading ? (
         <div className="px-5 py-8 text-center text-sm text-text-muted">
           Đang tải lịch sử báo cáo các tháng...
+        </div>
+      ) : error ? (
+        <div
+          role="alert"
+          className="px-5 py-6 text-center text-sm text-sptt-red"
+        >
+          <p className="font-medium">{error}</p>
+          {onRetry && (
+            <Button
+              size="sm"
+              variant="secondary"
+              className="mt-3"
+              onClick={onRetry}
+            >
+              Thử tải lại
+            </Button>
+          )}
         </div>
       ) : (
         <table className="w-full text-sm">
@@ -69,7 +99,14 @@ export default function AiReportHistoryTable({
                     </span>
                   </td>
                   <td className={TD}>
-                    {meta ? (
+                    {entry.error ? (
+                      <span
+                        title={entry.error}
+                        className="inline-flex items-center rounded-full border border-sptt-red-border/50 bg-sptt-red-bg px-2.5 py-0.5 font-heading text-xs font-semibold text-sptt-red"
+                      >
+                        Lỗi tải
+                      </span>
+                    ) : meta ? (
                       <span
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-heading text-xs font-semibold ${meta.badgeClass}`}
                       >

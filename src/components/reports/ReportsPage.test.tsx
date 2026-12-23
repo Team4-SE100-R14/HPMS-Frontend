@@ -164,6 +164,7 @@ describe("Operational reports UI", () => {
       <ReportsPage user={ADMIN_USER} activeReport="rpt07" hideTabs />,
     );
     expect(adminAiPanelHtml).toContain("Báo cáo AI điều hành hàng tháng");
+    expect(adminAiPanelHtml).not.toContain("(UC-REPORT-07)");
     expect(adminAiPanelHtml).toContain("Tạo báo cáo AI");
   });
 });

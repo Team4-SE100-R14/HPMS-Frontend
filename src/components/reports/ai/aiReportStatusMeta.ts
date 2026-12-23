@@ -47,7 +47,7 @@ export function getFactCheckStatusMeta(
       return {
         label: "Đang chạy & kiểm tra số liệu",
         description:
-          "Đường ống AI (trích xuất dữ liệu, tổng hợp Bedrock, kiểm chứng số liệu & gửi thông báo) đang xử lý. Trạng thái sẽ tự động cập nhật.",
+          "Hệ thống đang tổng hợp, kiểm chứng số liệu và chuẩn bị gửi thông báo. Trạng thái sẽ tự động cập nhật.",
         badgeClass:
           "border-brand-primary/40 bg-brand-surface text-brand-deep",
         bannerClass:

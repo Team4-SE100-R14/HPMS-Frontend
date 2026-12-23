@@ -18,6 +18,7 @@ import { ApiError, isAbortError } from "@/services/apiError";
 import type {
   AiReportChannel,
   AiReportDetailResponse,
+  AiReportDownloadResponse,
   AiReportRecipientResponse,
   MonthlyMetricsReportResponse,
 } from "@/types/analytics";
@@ -28,16 +29,29 @@ export const AI_REPORT_POLL_INTERVAL_MS = 6_000;
 export const AI_REPORT_MAX_POLL_DURATION_MS = 5 * 60 * 1000;
 export const AI_REPORT_HISTORY_MONTH_COUNT = 6;
 
+const AI_UNAVAILABLE_FALLBACK_MESSAGE =
+  "Dịch vụ AI tạm thời không khả dụng. Đang hiển thị số liệu thống kê chuẩn.";
+
+const EMPTY_HISTORY: AiReportHistoryEntry[] = [];
+const EMPTY_RECIPIENTS: AiReportRecipientResponse[] = [];
+
 export type AiReportViewMode = "summary" | "full";
 
 export interface AiReportHistoryEntry {
   month: string;
   report: AiReportDetailResponse | null;
+  error?: string | null;
 }
 
 export interface AiReportTriggerFeedback {
   tone: "info" | "warning" | "error";
   message: string;
+}
+
+export interface AiReportDownloadFallback {
+  reportId: string;
+  reportMonth: string;
+  url: string;
 }
 
 export function readStoredAiCooldowns(now = Date.now()): Record<string, number> {
@@ -70,6 +84,192 @@ export function writeStoredAiCooldowns(map: Record<string, number>): void {
   }
 }
 
+export function computeCooldownUntilFromGeneratedAt(
+  generatedAt: string | null | undefined,
+  now = Date.now(),
+  cooldownMs = AI_REPORT_COOLDOWN_MS,
+): number | null {
+  if (!generatedAt) return null;
+  const generatedMs = Date.parse(generatedAt);
+  if (!Number.isFinite(generatedMs)) return null;
+  const untilMs = generatedMs + cooldownMs;
+  return untilMs > now ? untilMs : null;
+}
+
+export function shouldApplyMonthResult(
+  activeMonth: string,
+  targetMonth: string,
+): boolean {
+  return activeMonth === targetMonth;
+}
+
+export async function loadAiReportHistoryEntries(
+  months: readonly string[],
+  fetchMonthReport: (
+    month: string,
+    signal?: AbortSignal,
+  ) => Promise<AiReportDetailResponse | null>,
+  signal?: AbortSignal,
+): Promise<AiReportHistoryEntry[]> {
+  return Promise.all(
+    months.map(async (month): Promise<AiReportHistoryEntry> => {
+      try {
+        const detail = await fetchMonthReport(month, signal);
+        return { month, report: detail, error: null };
+      } catch (error: unknown) {
+        if (signal?.aborted || isAbortError(error)) {
+          return { month, report: null, error: null };
+        }
+        return {
+          month,
+          report: null,
+          error: formatReportError(
+            error,
+            "Không thể tải trạng thái báo cáo của tháng này.",
+          ),
+        };
+      }
+    }),
+  );
+}
+
+export async function resolveRateLimitCooldown({
+  targetMonth,
+  currentReport,
+  fetchLatestReport,
+  now = Date.now(),
+  cooldownMs = AI_REPORT_COOLDOWN_MS,
+}: {
+  targetMonth: string;
+  currentReport: AiReportDetailResponse | null;
+  fetchLatestReport: (month: string) => Promise<AiReportDetailResponse | null>;
+  now?: number;
+  cooldownMs?: number;
+}): Promise<{
+  latestReport: AiReportDetailResponse | null;
+  cooldownUntilMs: number | null;
+}> {
+  let latestReport: AiReportDetailResponse | null = null;
+  try {
+    latestReport = await fetchLatestReport(targetMonth);
+  } catch {
+    latestReport = null;
+  }
+
+  const candidateGeneratedAt =
+    latestReport?.generatedAt ??
+    (currentReport?.reportMonth === targetMonth
+      ? currentReport.generatedAt
+      : null);
+
+  const cooldownUntilMs = computeCooldownUntilFromGeneratedAt(
+    candidateGeneratedAt,
+    now,
+    cooldownMs,
+  );
+
+  return { latestReport, cooldownUntilMs };
+}
+
+export async function openVerifiedDownloadUrl({
+  reportId,
+  reportMonth,
+  fetchDownloadUrl,
+  openWindow = (url, target, features) => window.open(url, target, features),
+}: {
+  reportId: string;
+  reportMonth: string;
+  fetchDownloadUrl: (id: string) => Promise<AiReportDownloadResponse>;
+  openWindow?: (
+    url: string,
+    target?: string,
+    features?: string,
+  ) => unknown;
+}): Promise<
+  | { status: "opened"; url: string }
+  | { status: "blocked"; fallback: AiReportDownloadFallback }
+> {
+  const { url } = await fetchDownloadUrl(reportId);
+  if (!isSafeAiReportDownloadUrl(url)) {
+    throw new Error("Liên kết tải báo cáo không hợp lệ.");
+  }
+  const opened = openWindow(url, "_blank", "noopener,noreferrer");
+  if (!opened) {
+    return {
+      status: "blocked",
+      fallback: { reportId, reportMonth, url },
+    };
+  }
+  return { status: "opened", url };
+}
+
+export function startAiReportPolling({
+  reportId,
+  startedAt,
+  intervalMs = AI_REPORT_POLL_INTERVAL_MS,
+  maxDurationMs = AI_REPORT_MAX_POLL_DURATION_MS,
+  fetchReportById,
+  onUpdate,
+  onTimeout,
+  now = () => Date.now(),
+  setIntervalFn = (handler, delay) => globalThis.setInterval(handler, delay),
+  clearIntervalFn = (id) => globalThis.clearInterval(id),
+}: {
+  reportId: string;
+  startedAt: number;
+  intervalMs?: number;
+  maxDurationMs?: number;
+  fetchReportById: (
+    id: string,
+    signal: AbortSignal,
+  ) => Promise<AiReportDetailResponse>;
+  onUpdate: (latest: AiReportDetailResponse) => void;
+  onTimeout: () => void;
+  now?: () => number;
+  setIntervalFn?: (
+    handler: () => void,
+    delay: number,
+  ) => ReturnType<typeof globalThis.setInterval>;
+  clearIntervalFn?: (id: ReturnType<typeof globalThis.setInterval>) => void;
+}): () => void {
+  let active = true;
+  let inFlight = false;
+  const controller = new AbortController();
+
+  const timer = setIntervalFn(() => {
+    if (!active) return;
+    if (now() - startedAt > maxDurationMs) {
+      active = false;
+      clearIntervalFn(timer);
+      onTimeout();
+      return;
+    }
+    if (inFlight) return;
+    inFlight = true;
+    void fetchReportById(reportId, controller.signal)
+      .then((latest) => {
+        if (!active || controller.signal.aborted) return;
+        if (latest.factCheckStatus !== "PENDING") {
+          active = false;
+          clearIntervalFn(timer);
+        }
+        onUpdate(latest);
+      })
+      .catch(() => {
+        // Keep polling quietly on transient network blips.
+      })
+      .finally(() => {
+        inFlight = false;
+      });
+  }, intervalMs);
+
+  return () => {
+    active = false;
+    controller.abort();
+    clearIntervalFn(timer);
+  };
+}
+
 export function useAiReport({
   enabled,
   onNotify,
@@ -97,24 +297,96 @@ export function useAiReport({
     AI_REPORT_DEFAULT_MONTHS_COUNT,
   );
 
-  const [report, setReport] = useState<AiReportDetailResponse | null>(null);
-  const [loadingReport, setLoadingReport] = useState(true);
-  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportReloadNonce, setReportReloadNonce] = useState(0);
+  const [metricsReloadNonce, setMetricsReloadNonce] = useState(0);
+  const [historyReloadNonce, setHistoryReloadNonce] = useState(0);
+  const [recipientsReloadNonce, setRecipientsReloadNonce] = useState(0);
+  const [pollNonce, setPollNonce] = useState(0);
+
+  const selectedMonthRef = useRef<string>(selectedMonth);
+  const reportReloadNonceRef = useRef<number>(reportReloadNonce);
+  const pollStartedAtRef = useRef<number>(0);
+  const statusCheckAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    selectedMonthRef.current = selectedMonth;
+  }, [selectedMonth]);
+
+  useEffect(() => {
+    reportReloadNonceRef.current = reportReloadNonce;
+  }, [reportReloadNonce]);
+
+  useEffect(() => {
+    return () => {
+      statusCheckAbortRef.current?.abort();
+    };
+  }, []);
+
+  const comparisonMonths = useMemo(
+    () => getComparisonMonthRange(selectedMonth, monthsCount),
+    [selectedMonth, monthsCount],
+  );
+
+  const reportRequestKey = `${selectedMonth}|${reportReloadNonce}`;
+  const metricsRequestKey = `${selectedMonth}|${comparisonMonths.join(",")}|${topDiseases}|${metricsReloadNonce}`;
+  const historyRequestKey = `${recentMonths.join(",")}|${historyReloadNonce}`;
+  const recipientsRequestKey = `recipients|${recipientsReloadNonce}`;
+
+  const [reportState, setReportState] = useState<{
+    settledKey: string;
+    report: AiReportDetailResponse | null;
+    error: string | null;
+  }>({ settledKey: "", report: null, error: null });
+
+  const [metricsState, setMetricsState] = useState<{
+    settledKey: string;
+    data: MonthlyMetricsReportResponse | null;
+    error: string | null;
+  }>({ settledKey: "", data: null, error: null });
+
+  const [historyState, setHistoryState] = useState<{
+    settledKey: string;
+    entries: AiReportHistoryEntry[];
+  }>({ settledKey: "", entries: [] });
+
+  const [recipientsState, setRecipientsState] = useState<{
+    settledKey: string;
+    items: AiReportRecipientResponse[];
+    error: string | null;
+  }>({ settledKey: "", items: [], error: null });
+
+  const loadingReport = enabled && reportState.settledKey !== reportRequestKey;
+  const report = loadingReport ? null : reportState.report;
+  const reportError = loadingReport ? null : reportState.error;
+
+  const loadingMetrics = enabled && metricsState.settledKey !== metricsRequestKey;
+  const monthlyMetrics = loadingMetrics ? null : metricsState.data;
+  const metricsError = loadingMetrics ? null : metricsState.error;
+
+  const loadingHistory = enabled && historyState.settledKey !== historyRequestKey;
+  const history = loadingHistory ? EMPTY_HISTORY : historyState.entries;
+  const historyError =
+    !loadingHistory &&
+    history.length > 0 &&
+    history.every((entry) => Boolean(entry.error))
+      ? (history[0]?.error ?? "Không thể tải lịch sử báo cáo AI.")
+      : null;
+
+  const loadingRecipients =
+    enabled && recipientsState.settledKey !== recipientsRequestKey;
+  const recipients = loadingRecipients
+    ? EMPTY_RECIPIENTS
+    : recipientsState.items;
+  const recipientsError = loadingRecipients ? null : recipientsState.error;
+
+  const refreshing =
+    loadingReport || loadingMetrics || loadingHistory || loadingRecipients;
+
   const [viewMode, setViewMode] = useState<AiReportViewMode>("full");
-
-  const [monthlyMetrics, setMonthlyMetrics] =
-    useState<MonthlyMetricsReportResponse | null>(null);
-  const [loadingMetrics, setLoadingMetrics] = useState(false);
-
-  const [history, setHistory] = useState<AiReportHistoryEntry[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState(true);
-
   const [triggering, setTriggering] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(false);
   const [triggerFeedback, setTriggerFeedback] =
     useState<AiReportTriggerFeedback | null>(null);
-  const [disclaimerText, setDisclaimerText] = useState<string>(
-    AI_REPORT_DISCLAIMER,
-  );
   const [pollTimedOut, setPollTimedOut] = useState(false);
 
   const [cooldowns, setCooldowns] = useState<Record<string, number>>(() =>
@@ -122,11 +394,10 @@ export function useAiReport({
   );
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [downloading, setDownloading] = useState(false);
+  const [downloadFallback, setDownloadFallback] =
+    useState<AiReportDownloadFallback | null>(null);
 
-  // Recipients state
-  const [recipients, setRecipients] = useState<AiReportRecipientResponse[]>([]);
-  const [loadingRecipients, setLoadingRecipients] = useState(true);
-  const [recipientsError, setRecipientsError] = useState<string | null>(null);
+  // Recipients form state
   const [recipientFormOpen, setRecipientFormOpen] = useState(false);
   const [editingRecipientId, setEditingRecipientId] = useState<string | null>(
     null,
@@ -143,19 +414,17 @@ export function useAiReport({
   const [busyRecipientId, setBusyRecipientId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const pollStartedAtRef = useRef<number>(0);
-
   const cooldownUntilMs = cooldowns[selectedMonth] ?? 0;
   const cooldownRemainingMs = Math.max(0, cooldownUntilMs - nowMs);
   const isInCooldown = cooldownRemainingMs > 0;
+  const hasActiveCooldown = useMemo(
+    () => Object.values(cooldowns).some((ts) => ts > nowMs),
+    [cooldowns, nowMs],
+  );
 
   // Tick every second while any cooldown is active
   useEffect(() => {
-    if (!enabled) return;
-    const hasActiveCooldown = Object.values(cooldowns).some(
-      (ts) => ts > Date.now(),
-    );
-    if (!hasActiveCooldown) return;
+    if (!enabled || !hasActiveCooldown) return;
 
     const timer = window.setInterval(() => {
       const current = Date.now();
@@ -179,165 +448,172 @@ export function useAiReport({
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [cooldowns, enabled]);
+  }, [enabled, hasActiveCooldown]);
 
   const setMonthCooldown = useCallback((month: string, untilMs: number) => {
-    setNowMs(Date.now());
+    const now = Date.now();
+    if (!Number.isFinite(untilMs) || untilMs <= now) return;
+    setNowMs(now);
     setCooldowns((prev) => {
+      if (prev[month] === untilMs) return prev;
       const next = { ...prev, [month]: untilMs };
       writeStoredAiCooldowns(next);
       return next;
     });
   }, []);
 
-  const comparisonMonths = useMemo(
-    () => getComparisonMonthRange(selectedMonth, monthsCount),
-    [selectedMonth, monthsCount],
-  );
-
-  const loadMonthData = useCallback(
-    async (month: string, signal?: AbortSignal) => {
-      setLoadingReport(true);
-      setLoadingMetrics(true);
-      setReportError(null);
-      setPollTimedOut(false);
-
-      const monthsForMetrics = getComparisonMonthRange(month, monthsCount);
-      const [reportResult, metricsResult] = await Promise.allSettled([
-        aiReportService.findAiReportByMonth(month, { signal }),
-        aiReportService.getMonthlyData(
-          { months: monthsForMetrics, topDiseases },
-          { signal },
-        ),
-      ]);
-
-      if (signal?.aborted) return;
-
-      if (reportResult.status === "fulfilled") {
-        setReport(reportResult.value);
-        if (reportResult.value?.factCheckStatus === "PENDING") {
-          pollStartedAtRef.current = Date.now();
-        }
-      } else if (!isAbortError(reportResult.reason)) {
-        setReport(null);
-        setReportError(
-          formatReportError(
-            reportResult.reason,
-            "Không thể tải trạng thái báo cáo AI của tháng đã chọn.",
-          ),
-        );
+  const syncCooldownFromReport = useCallback(
+    (detail: AiReportDetailResponse | null) => {
+      if (!detail) return;
+      const untilMs = computeCooldownUntilFromGeneratedAt(detail.generatedAt);
+      if (untilMs !== null) {
+        setMonthCooldown(detail.reportMonth, untilMs);
       }
-      setLoadingReport(false);
-
-      if (metricsResult.status === "fulfilled") {
-        setMonthlyMetrics(metricsResult.value);
-      } else if (!isAbortError(metricsResult.reason)) {
-        setMonthlyMetrics(null);
-      }
-      setLoadingMetrics(false);
     },
-    [monthsCount, topDiseases],
+    [setMonthCooldown],
   );
 
-  // Load selected month report + multi-month baseline metrics
-  useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    let active = true;
-
-    Promise.allSettled([
-      aiReportService.findAiReportByMonth(selectedMonth, {
-        signal: controller.signal,
-      }),
-      aiReportService.getMonthlyData(
-        { months: comparisonMonths, topDiseases },
-        { signal: controller.signal },
+  const updateHistoryRow = useCallback((detail: AiReportDetailResponse) => {
+    setHistoryState((prev) => ({
+      ...prev,
+      entries: prev.entries.map((entry) =>
+        entry.month === detail.reportMonth
+          ? { month: entry.month, report: detail, error: null }
+          : entry,
       ),
-    ]).then(([reportResult, metricsResult]) => {
-      if (!active || controller.signal.aborted) return;
+    }));
+  }, []);
 
-      if (reportResult.status === "fulfilled") {
-        setReport(reportResult.value);
-        setReportError(null);
-        setPollTimedOut(false);
-        if (reportResult.value?.factCheckStatus === "PENDING") {
-          pollStartedAtRef.current = Date.now();
-        }
-      } else if (!isAbortError(reportResult.reason)) {
-        setReport(null);
-        setReportError(
-          formatReportError(
-            reportResult.reason,
-            "Không thể tải trạng thái báo cáo AI của tháng đã chọn.",
-          ),
-        );
-      }
-      setLoadingReport(false);
-
-      if (metricsResult.status === "fulfilled") {
-        setMonthlyMetrics(metricsResult.value);
-      } else if (!isAbortError(metricsResult.reason)) {
-        setMonthlyMetrics(null);
-      }
-      setLoadingMetrics(false);
-    });
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [comparisonMonths, enabled, selectedMonth, topDiseases]);
-
-  // Load 6-month history & delivery recipients once on mount
+  // Load selected month AI report
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
     let active = true;
-
-    Promise.all(
-      recentMonths.map(async (month): Promise<AiReportHistoryEntry> => {
-        try {
-          const detail = await aiReportService.findAiReportByMonth(month, {
-            signal: controller.signal,
-          });
-          return { month, report: detail };
-        } catch {
-          return { month, report: null };
-        }
-      }),
-    ).then((results) => {
-      if (active && !controller.signal.aborted) {
-        setHistory(results);
-        setLoadingHistory(false);
-      }
-    });
 
     aiReportService
-      .listRecipients({ signal: controller.signal })
-      .then((items) => {
-        if (active && !controller.signal.aborted) {
-          setRecipients(items);
-          setRecipientsError(null);
-          setLoadingRecipients(false);
+      .findAiReportByMonth(selectedMonth, { signal: controller.signal })
+      .then((detail) => {
+        if (!active || controller.signal.aborted) return;
+        setReportState({
+          settledKey: reportRequestKey,
+          report: detail,
+          error: null,
+        });
+        setPollTimedOut(false);
+        if (detail?.factCheckStatus === "PENDING") {
+          pollStartedAtRef.current = Date.now();
         }
+        syncCooldownFromReport(detail);
       })
       .catch((error: unknown) => {
-        if (active && !isAbortError(error) && !controller.signal.aborted) {
-          setRecipientsError(
-            formatReportError(
-              error,
-              "Không thể tải danh sách người nhận báo cáo AI.",
-            ),
-          );
-          setLoadingRecipients(false);
-        }
+        if (!active || controller.signal.aborted || isAbortError(error)) return;
+        setReportState({
+          settledKey: reportRequestKey,
+          report: null,
+          error: formatReportError(
+            error,
+            "Không thể tải trạng thái báo cáo AI của tháng đã chọn.",
+          ),
+        });
       });
 
     return () => {
       active = false;
       controller.abort();
     };
-  }, [enabled, recentMonths]);
+  }, [enabled, reportRequestKey, selectedMonth, syncCooldownFromReport]);
+
+  // Load multi-month baseline metrics
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    let active = true;
+
+    aiReportService
+      .getMonthlyData(
+        { months: comparisonMonths, topDiseases },
+        { signal: controller.signal },
+      )
+      .then((data) => {
+        if (!active || controller.signal.aborted) return;
+        setMetricsState({
+          settledKey: metricsRequestKey,
+          data,
+          error: null,
+        });
+      })
+      .catch((error: unknown) => {
+        if (!active || controller.signal.aborted || isAbortError(error)) return;
+        setMetricsState({
+          settledKey: metricsRequestKey,
+          data: null,
+          error: formatReportError(
+            error,
+            "Không thể tải số liệu đối chiếu của tháng đã chọn.",
+          ),
+        });
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [comparisonMonths, enabled, metricsRequestKey, topDiseases]);
+
+  // Load 6-month history
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    let active = true;
+
+    void loadAiReportHistoryEntries(
+      recentMonths,
+      (month, signal) => aiReportService.findAiReportByMonth(month, { signal }),
+      controller.signal,
+    ).then((entries) => {
+      if (!active || controller.signal.aborted) return;
+      setHistoryState({ settledKey: historyRequestKey, entries });
+    });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [enabled, historyRequestKey, recentMonths]);
+
+  // Load delivery recipients
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    let active = true;
+
+    aiReportService
+      .listRecipients({ signal: controller.signal })
+      .then((items) => {
+        if (!active || controller.signal.aborted) return;
+        setRecipientsState({
+          settledKey: recipientsRequestKey,
+          items,
+          error: null,
+        });
+      })
+      .catch((error: unknown) => {
+        if (!active || controller.signal.aborted || isAbortError(error)) return;
+        setRecipientsState({
+          settledKey: recipientsRequestKey,
+          items: [],
+          error: formatReportError(
+            error,
+            "Không thể tải danh sách người nhận báo cáo AI.",
+          ),
+        });
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [enabled, recipientsRequestKey]);
 
   // Auto-poll while current report is PENDING
   const pendingReportId =
@@ -349,65 +625,171 @@ export function useAiReport({
     const startedAt = pollStartedAtRef.current || Date.now();
     pollStartedAtRef.current = startedAt;
 
-    let active = true;
-    const controller = new AbortController();
-
-    const timer = window.setInterval(async () => {
-      if (!active) return;
-      if (Date.now() - startedAt > AI_REPORT_MAX_POLL_DURATION_MS) {
-        window.clearInterval(timer);
+    return startAiReportPolling({
+      reportId: pendingReportId,
+      startedAt,
+      fetchReportById: (id, signal) =>
+        aiReportService.getAiReportById(id, { signal }),
+      onTimeout: () => {
         setPollTimedOut(true);
-        return;
-      }
-      try {
-        const latest = await aiReportService.getAiReportById(pendingReportId, {
-          signal: controller.signal,
-        });
-        if (!active) return;
-        setReport(latest);
-        if (latest.factCheckStatus !== "PENDING") {
-          window.clearInterval(timer);
-          setPollTimedOut(false);
-          setHistory((prev) =>
-            prev.map((entry) =>
-              entry.month === latest.reportMonth
-                ? { ...entry, report: latest }
-                : entry,
-            ),
-          );
-          if (latest.factCheckStatus === "VERIFIED") {
-            onNotify(
-              `Báo cáo AI tháng ${latest.reportMonth} đã vượt qua bước fact-check và sẵn sàng xem.`,
-              "success",
-            );
-          } else if (latest.factCheckStatus === "FAILED") {
-            onNotify(
-              `Báo cáo AI tháng ${latest.reportMonth} không đạt kiểm tra fact-check.`,
-              "error",
-            );
+      },
+      onUpdate: (latest) => {
+        updateHistoryRow(latest);
+        syncCooldownFromReport(latest);
+        if (shouldApplyMonthResult(selectedMonthRef.current, latest.reportMonth)) {
+          setReportState({
+            settledKey: `${latest.reportMonth}|${reportReloadNonceRef.current}`,
+            report: latest,
+            error: null,
+          });
+          if (latest.factCheckStatus !== "PENDING") {
+            setPollTimedOut(false);
           }
         }
-      } catch {
-        // Keep polling quietly on transient network blips.
-      }
-    }, AI_REPORT_POLL_INTERVAL_MS);
-
-    return () => {
-      active = false;
-      controller.abort();
-      window.clearInterval(timer);
-    };
-  }, [pendingReportId, onNotify]);
+        if (latest.factCheckStatus === "VERIFIED") {
+          onNotify(
+            `Báo cáo AI tháng ${latest.reportMonth} đã vượt qua bước fact-check và sẵn sàng xem.`,
+            "success",
+          );
+        } else if (latest.factCheckStatus === "FAILED") {
+          onNotify(
+            `Báo cáo AI tháng ${latest.reportMonth} không đạt kiểm tra fact-check.`,
+            "error",
+          );
+        }
+      },
+    });
+  }, [
+    onNotify,
+    pendingReportId,
+    pollNonce,
+    syncCooldownFromReport,
+    updateHistoryRow,
+  ]);
 
   const selectMonth = useCallback((month: string) => {
+    selectedMonthRef.current = month;
+    statusCheckAbortRef.current?.abort();
     setSelectedMonth(month);
     setTriggerFeedback(null);
     setPollTimedOut(false);
+    setDownloadFallback(null);
   }, []);
+
+  const retryReport = useCallback(() => {
+    statusCheckAbortRef.current?.abort();
+    setPollTimedOut(false);
+    setDownloadFallback(null);
+    const next = reportReloadNonceRef.current + 1;
+    reportReloadNonceRef.current = next;
+    setReportReloadNonce(next);
+  }, []);
+
+  const retryMetrics = useCallback(() => {
+    setMetricsReloadNonce((n) => n + 1);
+  }, []);
+
+  const retryHistory = useCallback(() => {
+    setHistoryReloadNonce((n) => n + 1);
+  }, []);
+
+  const retryRecipients = useCallback(() => {
+    setRecipientsReloadNonce((n) => n + 1);
+  }, []);
+
+  const handleRefreshAll = useCallback(() => {
+    statusCheckAbortRef.current?.abort();
+    setPollTimedOut(false);
+    setDownloadFallback(null);
+    const nextReportNonce = reportReloadNonceRef.current + 1;
+    reportReloadNonceRef.current = nextReportNonce;
+    setReportReloadNonce(nextReportNonce);
+    setMetricsReloadNonce((n) => n + 1);
+    setHistoryReloadNonce((n) => n + 1);
+    setRecipientsReloadNonce((n) => n + 1);
+  }, []);
+
+  const handleCheckPendingStatus = useCallback(async () => {
+    if (checkingStatus) return;
+    const targetMonth = selectedMonthRef.current;
+    const targetReportId = report?.reportId ?? null;
+
+    statusCheckAbortRef.current?.abort();
+    const controller = new AbortController();
+    statusCheckAbortRef.current = controller;
+
+    setCheckingStatus(true);
+    try {
+      const latest = targetReportId
+        ? await aiReportService.getAiReportById(targetReportId, {
+            signal: controller.signal,
+          })
+        : await aiReportService.findAiReportByMonth(targetMonth, {
+            signal: controller.signal,
+          });
+
+      if (controller.signal.aborted) return;
+
+      if (latest) {
+        updateHistoryRow(latest);
+        syncCooldownFromReport(latest);
+      }
+
+      if (!shouldApplyMonthResult(selectedMonthRef.current, targetMonth)) {
+        return;
+      }
+
+      setReportState({
+        settledKey: `${targetMonth}|${reportReloadNonceRef.current}`,
+        report: latest,
+        error: null,
+      });
+
+      if (latest?.factCheckStatus === "PENDING") {
+        pollStartedAtRef.current = Date.now();
+        setPollTimedOut(false);
+        setPollNonce((n) => n + 1);
+        onNotify(
+          "Báo cáo vẫn đang được xử lý. Đã khởi động lại tự động cập nhật trạng thái.",
+          "success",
+        );
+      } else {
+        setPollTimedOut(false);
+        if (latest?.factCheckStatus === "VERIFIED") {
+          onNotify(
+            `Báo cáo AI tháng ${latest.reportMonth} đã vượt qua bước fact-check và sẵn sàng xem.`,
+            "success",
+          );
+        } else if (latest?.factCheckStatus === "FAILED") {
+          onNotify(
+            `Báo cáo AI tháng ${latest.reportMonth} không đạt kiểm tra fact-check.`,
+            "error",
+          );
+        } else {
+          onNotify("Đã cập nhật trạng thái mới nhất của báo cáo AI.", "success");
+        }
+      }
+    } catch (error: unknown) {
+      if (controller.signal.aborted || isAbortError(error)) return;
+      onNotify(
+        formatReportError(
+          error,
+          "Không thể kiểm tra trạng thái mới nhất của báo cáo AI.",
+        ),
+        "error",
+      );
+    } finally {
+      if (statusCheckAbortRef.current === controller) {
+        statusCheckAbortRef.current = null;
+      }
+      setCheckingStatus(false);
+    }
+  }, [checkingStatus, onNotify, report, syncCooldownFromReport, updateHistoryRow]);
 
   const handleTrigger = useCallback(async () => {
     if (triggering || isInCooldown) return;
-    if (selectedMonth > currentMonth) {
+    const targetMonth = selectedMonth;
+    if (targetMonth > currentMonth) {
       setTriggerFeedback({
         tone: "error",
         message: "Không thể tạo báo cáo AI cho tháng trong tương lai.",
@@ -425,10 +807,11 @@ export function useAiReport({
     setTriggering(true);
     setTriggerFeedback(null);
     setPollTimedOut(false);
+    setDownloadFallback(null);
 
     try {
       const response = await aiReportService.triggerAiReport({
-        month: selectedMonth,
+        month: targetMonth,
         monthsCount,
         topDiseases,
         compareMonth:
@@ -437,21 +820,21 @@ export function useAiReport({
           showAdvancedCompare && compareMonth ? compareMonthsCount : undefined,
       });
 
+      const resolvedMonth = response.reportMonth || targetMonth;
       const parsedCooldown = Date.parse(response.cooldownUntil);
+      const fallbackCooldown =
+        computeCooldownUntilFromGeneratedAt(response.generatedAt) ??
+        Date.now() + AI_REPORT_COOLDOWN_MS;
       setMonthCooldown(
-        response.reportMonth || selectedMonth,
-        Number.isFinite(parsedCooldown)
+        resolvedMonth,
+        Number.isFinite(parsedCooldown) && parsedCooldown > Date.now()
           ? parsedCooldown
-          : Date.now() + AI_REPORT_COOLDOWN_MS,
+          : fallbackCooldown,
       );
-
-      if (response.disclaimer?.trim()) {
-        setDisclaimerText(response.disclaimer.trim());
-      }
 
       const optimisticDetail: AiReportDetailResponse = {
         reportId: response.reportId,
-        reportMonth: response.reportMonth,
+        reportMonth: resolvedMonth,
         comparisonPeriod: response.comparisonPeriod,
         factCheckStatus: response.factCheckStatus,
         aiInsightSummary: null,
@@ -463,39 +846,78 @@ export function useAiReport({
         zaloDispatchedAt: null,
         downloadable: false,
       };
-      setReport(optimisticDetail);
-      setReportError(null);
-      pollStartedAtRef.current = Date.now();
+      updateHistoryRow(optimisticDetail);
 
-      setHistory((prev) =>
-        prev.map((entry) =>
-          entry.month === response.reportMonth
-            ? { ...entry, report: optimisticDetail }
-            : entry,
-        ),
+      const isStillViewingTarget = shouldApplyMonthResult(
+        selectedMonthRef.current,
+        resolvedMonth,
       );
 
+      if (isStillViewingTarget) {
+        setReportState({
+          settledKey: `${resolvedMonth}|${reportReloadNonceRef.current}`,
+          report: optimisticDetail,
+          error: null,
+        });
+        if (optimisticDetail.factCheckStatus === "PENDING") {
+          pollStartedAtRef.current = Date.now();
+          setPollTimedOut(false);
+          setPollNonce((n) => n + 1);
+        }
+      }
+
       if (response.webhookDispatched) {
-        const msg = `Đã kích hoạt đường ống báo cáo AI cho ${formatMonthLabelVi(response.reportMonth)} (mã ${response.reportId}). Hệ thống đang phân tích và sẽ tự động cập nhật trạng thái.`;
-        setTriggerFeedback({ tone: "info", message: msg });
+        const msg = `Đã kích hoạt báo cáo AI cho ${formatMonthLabelVi(resolvedMonth)} (mã ${response.reportId}). Hệ thống đang phân tích và sẽ tự động cập nhật trạng thái.`;
+        if (isStillViewingTarget) {
+          setTriggerFeedback({ tone: "info", message: msg });
+        }
         onNotify(msg, "success");
       } else {
-        const fallbackMsg =
-          response.message ||
-          "Dịch vụ AI tạm thời không khả dụng. Đang hiển thị số liệu thống kê chuẩn.";
-        setTriggerFeedback({ tone: "warning", message: fallbackMsg });
-        onNotify(fallbackMsg, "error");
+        if (isStillViewingTarget) {
+          setTriggerFeedback({
+            tone: "warning",
+            message: AI_UNAVAILABLE_FALLBACK_MESSAGE,
+          });
+        }
+        onNotify(AI_UNAVAILABLE_FALLBACK_MESSAGE, "error");
       }
     } catch (error) {
+      const isStillViewingTarget = shouldApplyMonthResult(
+        selectedMonthRef.current,
+        targetMonth,
+      );
+
       if (
         error instanceof ApiError &&
         (error.status === 429 || error.errorCode === "RPT_015")
       ) {
+        const { latestReport, cooldownUntilMs: resolvedCooldown } =
+          await resolveRateLimitCooldown({
+            targetMonth,
+            currentReport: report,
+            fetchLatestReport: (month) =>
+              aiReportService.findAiReportByMonth(month),
+          });
+
+        if (latestReport) {
+          updateHistoryRow(latestReport);
+          if (shouldApplyMonthResult(selectedMonthRef.current, targetMonth)) {
+            setReportState({
+              settledKey: `${targetMonth}|${reportReloadNonceRef.current}`,
+              report: latestReport,
+              error: null,
+            });
+          }
+        }
+
+        if (resolvedCooldown !== null) {
+          setMonthCooldown(targetMonth, resolvedCooldown);
+        }
+
         const friendly429 =
-          "Báo cáo AI cho tháng này vừa được kích hoạt trong vòng 15 phút gần đây (HTTP 429). Vui lòng chờ hết thời gian hồi trước khi tạo lại.";
-        setTriggerFeedback({ tone: "warning", message: friendly429 });
-        if (!isInCooldown) {
-          setMonthCooldown(selectedMonth, Date.now() + AI_REPORT_COOLDOWN_MS);
+          "Báo cáo AI cho tháng này vừa được kích hoạt trong vòng 15 phút gần đây. Vui lòng chờ hết thời gian hồi trước khi tạo lại.";
+        if (shouldApplyMonthResult(selectedMonthRef.current, targetMonth)) {
+          setTriggerFeedback({ tone: "warning", message: friendly429 });
         }
         onNotify(friendly429, "error");
       } else {
@@ -503,7 +925,9 @@ export function useAiReport({
           error,
           "Không thể kích hoạt báo cáo AI. Vui lòng thử lại.",
         );
-        setTriggerFeedback({ tone: "error", message });
+        if (isStillViewingTarget) {
+          setTriggerFeedback({ tone: "error", message });
+        }
         onNotify(message, "error");
       }
     } finally {
@@ -516,24 +940,41 @@ export function useAiReport({
     isInCooldown,
     monthsCount,
     onNotify,
+    report,
     selectedMonth,
     setMonthCooldown,
     showAdvancedCompare,
     topDiseases,
     triggering,
+    updateHistoryRow,
   ]);
 
   const handleDownload = useCallback(async () => {
     if (!report || !report.downloadable || downloading) return;
+    const targetReport = report;
     setDownloading(true);
+    setDownloadFallback(null);
     try {
-      const { url } = await aiReportService.getAiReportDownloadUrl(
-        report.reportId,
-      );
-      if (!isSafeAiReportDownloadUrl(url)) {
-        throw new Error("Liên kết tải báo cáo không hợp lệ.");
+      const outcome = await openVerifiedDownloadUrl({
+        reportId: targetReport.reportId,
+        reportMonth: targetReport.reportMonth,
+        fetchDownloadUrl: (id) => aiReportService.getAiReportDownloadUrl(id),
+      });
+      if (outcome.status === "blocked") {
+        if (
+          shouldApplyMonthResult(
+            selectedMonthRef.current,
+            targetReport.reportMonth,
+          )
+        ) {
+          setDownloadFallback(outcome.fallback);
+        }
+        onNotify(
+          "Trình duyệt đã chặn cửa sổ tải báo cáo. Nhấn liên kết trực tiếp bên dưới để mở.",
+          "error",
+        );
+        return;
       }
-      window.open(url, "_blank", "noopener,noreferrer");
       onNotify("Đã mở liên kết tải báo cáo AI đã xác minh.", "success");
     } catch (error) {
       onNotify(
@@ -548,30 +989,9 @@ export function useAiReport({
     }
   }, [downloading, onNotify, report]);
 
-  const handleRefreshStatus = useCallback(async () => {
-    setPollTimedOut(false);
-    if (report?.reportId) {
-      try {
-        const latest = await aiReportService.getAiReportById(report.reportId);
-        setReport(latest);
-        if (latest.factCheckStatus === "PENDING") {
-          pollStartedAtRef.current = Date.now();
-        }
-        setHistory((prev) =>
-          prev.map((entry) =>
-            entry.month === latest.reportMonth
-              ? { ...entry, report: latest }
-              : entry,
-          ),
-        );
-        onNotify("Đã cập nhật trạng thái mới nhất của báo cáo AI.", "success");
-        return;
-      } catch {
-        // Fall through to full reload
-      }
-    }
-    await loadMonthData(selectedMonth);
-  }, [loadMonthData, onNotify, report, selectedMonth]);
+  const dismissDownloadFallback = useCallback(() => {
+    setDownloadFallback(null);
+  }, []);
 
   // Recipient form handlers
   const openCreateRecipientForm = useCallback(() => {
@@ -629,15 +1049,19 @@ export function useAiReport({
             editingRecipientId,
             payload,
           );
-          setRecipients((prev) =>
-            prev.map((r) =>
+          setRecipientsState((prev) => ({
+            ...prev,
+            items: prev.items.map((r) =>
               r.recipientId === updated.recipientId ? updated : r,
             ),
-          );
+          }));
           onNotify("Đã cập nhật người nhận báo cáo AI.", "success");
         } else {
           const created = await aiReportService.createRecipient(payload);
-          setRecipients((prev) => [...prev, created]);
+          setRecipientsState((prev) => ({
+            ...prev,
+            items: [...prev.items, created],
+          }));
           onNotify("Đã thêm người nhận báo cáo AI mới.", "success");
         }
         closeRecipientForm();
@@ -674,11 +1098,12 @@ export function useAiReport({
             active: !item.active,
           },
         );
-        setRecipients((prev) =>
-          prev.map((r) =>
+        setRecipientsState((prev) => ({
+          ...prev,
+          items: prev.items.map((r) =>
             r.recipientId === updated.recipientId ? updated : r,
           ),
-        );
+        }));
         onNotify(
           updated.active
             ? "Đã bật nhận báo cáo cho địa chỉ này."
@@ -703,9 +1128,10 @@ export function useAiReport({
       setBusyRecipientId(item.recipientId);
       try {
         await aiReportService.deleteRecipient(item.recipientId);
-        setRecipients((prev) =>
-          prev.filter((r) => r.recipientId !== item.recipientId),
-        );
+        setRecipientsState((prev) => ({
+          ...prev,
+          items: prev.items.filter((r) => r.recipientId !== item.recipientId),
+        }));
         setConfirmDeleteId(null);
         onNotify("Đã xóa người nhận khỏi danh sách gửi báo cáo AI.", "success");
       } catch (error) {
@@ -759,26 +1185,37 @@ export function useAiReport({
     setViewMode,
     parsedFull,
     effectiveSummary,
-    disclaimerText,
+    disclaimerText: AI_REPORT_DISCLAIMER,
     pollTimedOut,
+    checkingStatus,
 
     // Baseline monthly metrics
     monthlyMetrics,
     loadingMetrics,
+    metricsError,
 
     // History
     history,
     loadingHistory,
+    historyError,
 
-    // Trigger & cooldown
+    // Trigger, refresh & download
+    refreshing,
     triggering,
     triggerFeedback,
     cooldownRemainingMs,
     isInCooldown,
     downloading,
+    downloadFallback,
+    dismissDownloadFallback,
     handleTrigger,
     handleDownload,
-    handleRefreshStatus,
+    handleRefreshAll,
+    handleCheckPendingStatus,
+    retryReport,
+    retryMetrics,
+    retryHistory,
+    retryRecipients,
 
     // Recipients CRUD
     recipients,

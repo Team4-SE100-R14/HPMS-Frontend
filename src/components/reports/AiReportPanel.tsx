@@ -48,22 +48,25 @@ export default function AiReportPanel({
             <VerifiedBadgeNote />
           </div>
           <h1 className="mt-2 font-heading text-xl font-bold tracking-tight text-text-primary sm:text-2xl">
-            Báo cáo AI điều hành hàng tháng (UC-REPORT-07)
+            Báo cáo AI điều hành hàng tháng
           </h1>
           <p className="mt-1.5 max-w-3xl text-sm leading-6 text-text-muted">
-            Kích hoạt đường ống phân tích AI trên số liệu đã khử định danh, theo
-            dõi trạng thái kiểm chứng fact-check, xem tóm tắt/chi tiết và cấu
-            hình danh sách nhận báo cáo Telegram &amp; Email.
+            Tổng hợp phân tích vận hành từ số liệu đã khử định danh, theo dõi
+            kiểm chứng và quản lý danh sách nhận báo cáo.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
-            onClick={() => void ai.handleRefreshStatus()}
+            disabled={ai.refreshing}
+            onClick={ai.handleRefreshAll}
             className="inline-flex items-center gap-1.5"
           >
-            <RefreshCw aria-hidden="true" className="size-4" />
+            <RefreshCw
+              aria-hidden="true"
+              className={`size-4 ${ai.refreshing ? "animate-spin" : ""}`}
+            />
             Làm mới
           </Button>
           <Button
@@ -171,9 +174,13 @@ export default function AiReportPanel({
         effectiveSummary={ai.effectiveSummary}
         disclaimerText={ai.disclaimerText}
         pollTimedOut={ai.pollTimedOut}
+        checkingStatus={ai.checkingStatus}
         downloading={ai.downloading}
+        downloadFallback={ai.downloadFallback}
+        onDismissDownloadFallback={ai.dismissDownloadFallback}
         onDownload={() => void ai.handleDownload()}
-        onRefresh={() => void ai.handleRefreshStatus()}
+        onRefresh={ai.retryReport}
+        onCheckPendingStatus={() => void ai.handleCheckPendingStatus()}
       />
 
       {/* Baseline De-identified Monthly Metrics for Cross-Checking */}
@@ -181,14 +188,18 @@ export default function AiReportPanel({
         selectedMonth={ai.selectedMonth}
         monthlyMetrics={ai.monthlyMetrics}
         loading={ai.loadingMetrics}
+        error={ai.metricsError}
+        onRetry={ai.retryMetrics}
       />
 
       {/* 6-Month History Table */}
       <AiReportHistoryTable
         history={ai.history}
         loading={ai.loadingHistory}
+        error={ai.historyError}
         selectedMonth={ai.selectedMonth}
         onSelectMonth={ai.selectMonth}
+        onRetry={ai.retryHistory}
       />
 
       {/* Telegram & Email Delivery Recipients Management */}
@@ -196,6 +207,7 @@ export default function AiReportPanel({
         recipients={ai.recipients}
         loading={ai.loadingRecipients}
         error={ai.recipientsError}
+        onRetry={ai.retryRecipients}
         formOpen={ai.recipientFormOpen}
         editingRecipientId={ai.editingRecipientId}
         channel={ai.recipientChannel}

@@ -11,7 +11,10 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "@/components/ui/Icon";
-import type { AiReportViewMode } from "@/hooks/useAiReport";
+import type {
+  AiReportDownloadFallback,
+  AiReportViewMode,
+} from "@/hooks/useAiReport";
 import { formatMonthLabelVi } from "@/services/aiReportService";
 import type {
   AiReportDetailResponse,
@@ -33,9 +36,13 @@ interface AiReportInsightCardProps {
   effectiveSummary: string | null;
   disclaimerText: string;
   pollTimedOut: boolean;
+  checkingStatus?: boolean;
   downloading: boolean;
+  downloadFallback?: AiReportDownloadFallback | null;
+  onDismissDownloadFallback?: () => void;
   onDownload: () => void;
   onRefresh: () => void;
+  onCheckPendingStatus?: () => void;
 }
 
 export default function AiReportInsightCard({
@@ -49,9 +56,13 @@ export default function AiReportInsightCard({
   effectiveSummary,
   disclaimerText,
   pollTimedOut,
+  checkingStatus = false,
   downloading,
+  downloadFallback = null,
+  onDismissDownloadFallback,
   onDownload,
   onRefresh,
+  onCheckPendingStatus,
 }: AiReportInsightCardProps) {
   const statusMeta = report
     ? getFactCheckStatusMeta(report.factCheckStatus)
@@ -154,14 +165,51 @@ export default function AiReportInsightCard({
             <Button
               size="sm"
               variant="secondary"
-              onClick={onRefresh}
+              disabled={checkingStatus}
+              onClick={onCheckPendingStatus ?? onRefresh}
               className="inline-flex shrink-0 items-center gap-1.5"
             >
-              <RefreshCw aria-hidden="true" className="size-3.5" />
-              Kiểm tra lại ngay
+              <RefreshCw
+                aria-hidden="true"
+                className={`size-3.5 ${checkingStatus ? "animate-spin" : ""}`}
+              />
+              {checkingStatus ? "Đang kiểm tra..." : "Kiểm tra lại ngay"}
             </Button>
           )}
         </div>
+
+        {downloadFallback && downloadFallback.reportId === report.reportId && (
+          <div
+            role="alert"
+            className="flex flex-col gap-3 rounded-xl border border-sptt-yellow-border/50 bg-sptt-yellow-bg/60 px-4 py-3 text-xs text-sptt-yellow sm:flex-row sm:items-center sm:justify-between"
+          >
+            <span>
+              Trình duyệt đã chặn cửa sổ tải tự động. Nhấn liên kết bên cạnh để
+              mở báo cáo gốc trực tiếp.
+            </span>
+            <div className="flex shrink-0 items-center gap-2">
+              <a
+                href={downloadFallback.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={onDismissDownloadFallback}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-sptt-yellow-border bg-surface px-3 py-1.5 font-heading text-xs font-semibold text-text-primary transition-colors hover:bg-subsurface"
+              >
+                <Download aria-hidden="true" className="size-3.5" />
+                Mở báo cáo gốc
+              </a>
+              {onDismissDownloadFallback && (
+                <button
+                  type="button"
+                  onClick={onDismissDownloadFallback}
+                  className="cursor-pointer rounded px-2 py-1 text-xs font-medium text-text-secondary hover:text-text-primary"
+                >
+                  Ẩn
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {pollTimedOut && report.factCheckStatus === "PENDING" && (
           <div
@@ -171,9 +219,9 @@ export default function AiReportInsightCard({
           >
             <Clock aria-hidden="true" className="size-4 shrink-0" />
             <span>
-              Quá trình tự động cập nhật tạm dừng sau 5 phút. Đường ống AI có
-              thể vẫn đang hoàn tất — nhấn &ldquo;Kiểm tra lại ngay&rdquo; để
-              lấy trạng thái mới nhất.
+              Quá trình tự động cập nhật tạm dừng sau 5 phút. Báo cáo có thể vẫn
+              đang hoàn tất, nhấn &ldquo;Kiểm tra lại ngay&rdquo; để lấy trạng
+              thái mới nhất.
             </span>
           </div>
         )}
@@ -196,7 +244,7 @@ export default function AiReportInsightCard({
                   : "text-text-secondary hover:text-text-primary"
               }`}
             >
-              Báo cáo đầy đủ (Full Report)
+              Báo cáo đầy đủ
             </button>
             <button
               type="button"
@@ -209,7 +257,7 @@ export default function AiReportInsightCard({
                   : "text-text-secondary hover:text-text-primary"
               }`}
             >
-              Tóm tắt điều hành (Summary)
+              Tóm tắt điều hành
             </button>
           </div>
 
@@ -244,8 +292,8 @@ export default function AiReportInsightCard({
           </div>
         ) : viewMode === "summary" ? (
           <div className="rounded-xl border border-border-subtle bg-subsurface/35 p-4">
-            <h3 className="font-heading text-xs font-bold uppercase tracking-wide text-text-secondary">
-              Tóm tắt điều hành (Executive Summary)
+            <h3 className="font-heading text-xs font-semibold text-text-secondary">
+              Tóm tắt điều hành
             </h3>
             <p className="mt-2 whitespace-pre-line text-sm leading-6 text-text-primary">
               {effectiveSummary ?? parsedFull.rawText}
@@ -255,8 +303,8 @@ export default function AiReportInsightCard({
           <div className="space-y-4">
             {effectiveSummary && (
               <div className="rounded-xl border border-border-subtle bg-subsurface/35 p-4">
-                <h3 className="font-heading text-xs font-bold uppercase tracking-wide text-text-secondary">
-                  Tóm tắt điều hành (Executive Summary)
+                <h3 className="font-heading text-xs font-semibold text-text-secondary">
+                  Tóm tắt điều hành
                 </h3>
                 <p className="mt-2 whitespace-pre-line text-sm leading-6 text-text-primary">
                   {effectiveSummary}
@@ -266,9 +314,9 @@ export default function AiReportInsightCard({
 
             {parsedFull.highlights.length > 0 && (
               <div className="rounded-xl border border-sptt-stable-border/40 bg-sptt-stable-bg/35 p-4">
-                <h3 className="flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wide text-sptt-stable">
+                <h3 className="flex items-center gap-1.5 font-heading text-xs font-semibold text-sptt-stable">
                   <CheckCircle2 aria-hidden="true" className="size-4" />
-                  Điểm nổi bật &amp; Xu hướng chính (Highlights)
+                  Điểm nổi bật &amp; xu hướng chính
                 </h3>
                 <ul className="mt-2.5 list-disc space-y-1.5 pl-5 text-sm leading-6 text-text-primary">
                   {parsedFull.highlights.map((item, idx) => (
@@ -280,9 +328,9 @@ export default function AiReportInsightCard({
 
             {parsedFull.alerts.length > 0 && (
               <div className="rounded-xl border border-sptt-yellow-border/50 bg-sptt-yellow-bg/45 p-4">
-                <h3 className="flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wide text-sptt-yellow">
+                <h3 className="flex items-center gap-1.5 font-heading text-xs font-semibold text-sptt-yellow">
                   <AlertTriangle aria-hidden="true" className="size-4" />
-                  Cảnh báo &amp; Khuyến nghị vận hành (Alerts)
+                  Cảnh báo &amp; khuyến nghị vận hành
                 </h3>
                 <ul className="mt-2.5 list-disc space-y-1.5 pl-5 text-sm leading-6 text-text-primary">
                   {parsedFull.alerts.map((item, idx) => (
@@ -294,7 +342,7 @@ export default function AiReportInsightCard({
 
             {parsedFull.rawText && !hasStructuredFull && (
               <div className="rounded-xl border border-border-subtle bg-subsurface/35 p-4">
-                <h3 className="flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wide text-text-secondary">
+                <h3 className="flex items-center gap-1.5 font-heading text-xs font-semibold text-text-secondary">
                   <Info aria-hidden="true" className="size-4" />
                   Nội dung báo cáo chi tiết
                 </h3>
@@ -333,7 +381,7 @@ export function VerifiedBadgeNote() {
   return (
     <span className="inline-flex items-center gap-1 text-xs text-sptt-stable">
       <ShieldCheck aria-hidden="true" className="size-3.5" />
-      <span>Dữ liệu đã khử định danh (không chứa PII/PHI)</span>
+      <span>Dữ liệu đã khử định danh</span>
     </span>
   );
 }

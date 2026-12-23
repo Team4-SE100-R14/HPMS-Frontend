@@ -45,7 +45,7 @@ export default function AiReportControls({
             htmlFor="ai-report-month"
             className="mb-1.5 block font-heading text-xs font-semibold text-text-secondary"
           >
-            Tháng đánh giá (T)
+            Tháng báo cáo
           </label>
           <input
             id="ai-report-month"
@@ -64,7 +64,7 @@ export default function AiReportControls({
             htmlFor="ai-report-months-count"
             className="mb-1.5 block font-heading text-xs font-semibold text-text-secondary"
           >
-            Số tháng so sánh (T..T-n)
+            Số tháng đối chiếu
           </label>
           <select
             id="ai-report-months-count"
@@ -91,7 +91,7 @@ export default function AiReportControls({
             htmlFor="ai-report-top-diseases"
             className="mb-1.5 block font-heading text-xs font-semibold text-text-secondary"
           >
-            Số bệnh lý ICD-10 hàng đầu
+            Top bệnh lý ICD-10
           </label>
           <select
             id="ai-report-top-diseases"

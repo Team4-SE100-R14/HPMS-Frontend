@@ -127,6 +127,43 @@ describe("AI Report modular components", () => {
     expect(html).toContain("Công suất giường đạt 81,2%");
     expect(html).toContain("Cần theo dõi lưu lượng khoa Nội vào cuối tuần");
     expect(html).toContain("TUYÊN BỐ MIỄN TRỪ TRÁCH NHIỆM AI");
+    expect(html).not.toContain("(Full Report)");
+    expect(html).not.toContain("(Summary)");
+    expect(html).not.toContain("(Executive Summary)");
+    expect(html).not.toContain("(Highlights)");
+    expect(html).not.toContain("(Alerts)");
+  });
+
+  it("renders direct fallback link when browser blocks download popup", () => {
+    const html = renderToStaticMarkup(
+      <AiReportInsightCard
+        selectedMonth="2026-11"
+        report={VERIFIED_REPORT}
+        loading={false}
+        error={null}
+        viewMode="full"
+        onChangeViewMode={() => {}}
+        parsedFull={parseAiInsightFull(VERIFIED_REPORT.aiInsightFull)}
+        effectiveSummary={VERIFIED_REPORT.aiInsightSummary}
+        disclaimerText={AI_REPORT_DISCLAIMER}
+        pollTimedOut={false}
+        downloading={false}
+        downloadFallback={{
+          reportId: VERIFIED_REPORT.reportId,
+          reportMonth: VERIFIED_REPORT.reportMonth,
+          url: "https://s3.ap-southeast-1.amazonaws.com/hpms/2026-11.pdf",
+        }}
+        onDismissDownloadFallback={() => {}}
+        onDownload={() => {}}
+        onRefresh={() => {}}
+      />,
+    );
+
+    expect(html).toContain("Trình duyệt đã chặn cửa sổ tải tự động");
+    expect(html).toContain("Mở báo cáo gốc");
+    expect(html).toContain(
+      "https://s3.ap-southeast-1.amazonaws.com/hpms/2026-11.pdf",
+    );
   });
 
   it("renders summary-only view without highlights/alerts lists while keeping disclaimer", () => {
@@ -183,9 +220,10 @@ describe("AI Report modular components", () => {
     expect(html).toContain("Đang chạy &amp; kiểm tra số liệu");
     expect(html).toContain("Kiểm tra lại ngay");
     expect(html).not.toContain("Tải báo cáo gốc");
+    expect(html).not.toContain("Bedrock");
   });
 
-  it("renders multi-month baseline metrics and top ICD-10 table", () => {
+  it("renders multi-month baseline metrics, top ICD-10 table, and explicit error state without leaking REST paths", () => {
     const html = renderToStaticMarkup(
       <AiReportMonthlyMetrics
         selectedMonth="2026-11"
@@ -195,21 +233,45 @@ describe("AI Report modular components", () => {
     );
 
     expect(html).toContain("Đối chiếu đa tháng (2 tháng)");
+    expect(html).toContain("Vượt cảnh báo");
     expect(html).toContain("J06.9");
     expect(html).toContain("Nhiễm khuẩn hô hấp trên cấp");
+    expect(html).not.toContain("GET /api/v1/analytics/monthly-data");
+    expect(html).not.toContain("Override Rx");
+
+    const errorHtml = renderToStaticMarkup(
+      <AiReportMonthlyMetrics
+        selectedMonth="2026-11"
+        monthlyMetrics={null}
+        loading={false}
+        error="Không thể tải số liệu đối chiếu."
+        onRetry={() => {}}
+      />,
+    );
+    expect(errorHtml).toContain("Không thể tải số liệu đối chiếu.");
+    expect(errorHtml).toContain("Thử tải lại");
+    expect(errorHtml).not.toContain("Chưa có số liệu thống kê gốc");
   });
 
-  it("renders monthly history table and recipient delete confirmation", () => {
+  it("renders monthly history table with error distinction and readable recipient channels", () => {
     const historyHtml = renderToStaticMarkup(
       <AiReportHistoryTable
-        history={[{ month: "2026-11", report: VERIFIED_REPORT }]}
+        history={[
+          { month: "2026-11", report: VERIFIED_REPORT, error: null },
+          { month: "2026-10", report: null, error: null },
+          { month: "2026-09", report: null, error: "Lỗi máy chủ 500" },
+        ]}
         loading={false}
         selectedMonth="2026-11"
         onSelectMonth={() => {}}
+        onRetry={() => {}}
       />,
     );
     expect(historyHtml).toContain("Tháng 11/2026");
     expect(historyHtml).toContain("Đang xem");
+    expect(historyHtml).toContain("Chưa tạo");
+    expect(historyHtml).toContain("Lỗi tải");
+    expect(historyHtml).toContain("Thử tải lại");
 
     const recipientsHtml = renderToStaticMarkup(
       <AiReportRecipientsPanel
@@ -240,6 +302,8 @@ describe("AI Report modular components", () => {
       />,
     );
     expect(recipientsHtml).toContain("-1001234567890");
+    expect(recipientsHtml).toContain("Telegram");
+    expect(recipientsHtml).not.toContain(">TELEGRAM<");
     expect(recipientsHtml).toContain("Xác nhận xóa");
   });
 });
