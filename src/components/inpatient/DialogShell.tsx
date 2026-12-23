@@ -14,7 +14,7 @@ export default function DialogShell({
 }: {
   id: string
   title: string
-  eyebrow: string
+  eyebrow?: string
   onClose: () => void
   dismissible?: boolean
   children: ReactNode
@@ -30,9 +30,11 @@ export default function DialogShell({
     >
       <div className="flex items-center justify-between border-b border-border-subtle px-6 py-5">
         <div>
-          <div className="mb-1 font-heading text-xs font-bold uppercase tracking-widest text-brand-deep">
-            {eyebrow}
-          </div>
+          {eyebrow && (
+            <div className="mb-1 font-heading text-xs font-medium text-brand-deep">
+              {eyebrow}
+            </div>
+          )}
           <h2
             id={`${id}-title`}
             className="font-heading text-lg font-bold text-text-primary"

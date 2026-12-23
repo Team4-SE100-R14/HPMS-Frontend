@@ -33,11 +33,11 @@ export function Toast({
       </div>
       <div className="flex-1">
         <div
-          className={`font-heading text-xs font-bold uppercase tracking-wide ${
+          className={`font-heading text-xs font-bold ${
             tone === "success" ? "text-sptt-stable" : "text-sptt-red"
           }`}
         >
-          {tone === "success" ? "Thành công" : "Không thể thực hiện"}
+          {tone === "success" ? "Thành công" : "Lỗi"}
         </div>
         <div className="mt-1 text-sm leading-5 text-text-secondary">
           {message}

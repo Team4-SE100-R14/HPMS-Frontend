@@ -83,17 +83,17 @@ const SEARCH_MODES: readonly {
   {
     id: "cccd",
     label: "CCCD",
-    hint: "Tra cứu chính xác 12 chữ số CCCD (gửi qua POST body)",
+    hint: "Nhập 12 số CCCD",
   },
   {
     id: "phone",
     label: "Số điện thoại",
-    hint: "Tra cứu chính xác 10 chữ số SĐT bắt đầu bằng 0",
+    hint: "Nhập 10 số điện thoại bắt đầu bằng 0",
   },
   {
     id: "name_dob",
     label: "Họ tên & Ngày sinh",
-    hint: "Tra cứu kết hợp họ tên (hỗ trợ không dấu) và ngày sinh",
+    hint: "Nhập họ tên và ngày sinh",
   },
 ];
 
@@ -128,13 +128,13 @@ const SSE_INDICATOR_MAP: Readonly<
   >
 > = {
   open: {
-    label: "Trực tiếp (SSE)",
+    label: "Trực tiếp",
     badgeClass: "border-normal/20 bg-normal-bg text-normal",
     dotClass: "bg-normal",
     ping: true,
   },
   connecting: {
-    label: "Đang kết nối SSE…",
+    label: "Đang kết nối…",
     badgeClass: "border-info/20 bg-info-bg text-info",
     dotClass: "bg-info",
     ping: true,
@@ -318,7 +318,7 @@ function MaskedValueBadge({
       <div className="flex min-w-0 items-center gap-2.5 pr-2">
         <span className="shrink-0 text-text-muted">{icon}</span>
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+          <p className="text-[11px] font-medium text-text-muted">
             {label}
           </p>
           <p className="truncate font-mono text-xs font-bold text-text-primary">
@@ -368,20 +368,16 @@ export default function ReceptionistDashboardPage({
 }: ReceptionistDashboardPageProps) {
   const navigate = useNavigate();
   const { user: sessionUser, logout } = useAuth();
-  const effectiveUser: AuthUser = user ??
-    sessionUser ?? {
-      id: "",
-      name: "Nhân viên tiếp đón",
-      role: "receptionist",
-      department: "Bàn Tiếp đón Trung tâm",
-    };
+  const effectiveUser: AuthUser | null =
+    user ??
+    (sessionUser && sessionUser.role === "receptionist" ? sessionUser : null);
 
   const handleLogout =
     onLogout ??
     (async () => {
       try {
         await logout();
-        navigate(getLoginPathForRole(effectiveUser.role), { replace: true });
+        navigate(getLoginPathForRole(effectiveUser?.role ?? "receptionist"), { replace: true });
       } catch {
         // AuthProvider displays the logout error state if server confirmation fails.
       }
@@ -441,7 +437,7 @@ export default function ReceptionistDashboardPage({
     loadMore: loadMoreQueue,
     dismissEmergencyArrival,
     clearRecentCall,
-  } = useIntakeQueue();
+  } = useIntakeQueue({ enabled: Boolean(effectiveUser) });
 
   const [queueFilter, setQueueFilter] = useState<QueueFilter>("all");
   const [queueSearch, setQueueSearch] = useState("");
@@ -735,12 +731,14 @@ export default function ReceptionistDashboardPage({
 
   const sseIndicator = SSE_INDICATOR_MAP[connectionState];
 
+  if (!effectiveUser) return null;
+
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
       <TopNav
         user={effectiveUser}
         onLogout={handleLogout}
-        title="Bàn Tiếp đón Trung tâm"
+        title="Tiếp đón"
       />
 
       <EmergencyArrivalBanner
@@ -755,12 +753,8 @@ export default function ReceptionistDashboardPage({
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <h1 className="font-display text-xl font-bold tracking-tight text-text-primary sm:text-2xl">
-                Tiếp Nhận &amp; Điều Phối Khám
+                Tiếp nhận khám
               </h1>
-              <p className="mt-0.5 text-xs text-text-muted">
-                Tra cứu hồ sơ bảo mật, đăng ký bệnh nhân và điều phối hàng đợi
-                theo thời gian thực.
-              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 sm:gap-3">
@@ -1005,8 +999,8 @@ export default function ReceptionistDashboardPage({
             {searchResults !== null && (
               <div className="mt-2 rounded-xl border border-border-subtle bg-surface p-3 shadow-clinical-md">
                 <div className="mb-2 flex items-center justify-between gap-2 px-1">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                    Kết quả từ máy chủ ({searchResults.length})
+                  <span className="text-xs font-medium text-text-muted">
+                    Kết quả tìm kiếm ({searchResults.length})
                   </span>
                   <button
                     type="button"
@@ -1207,7 +1201,7 @@ export default function ReceptionistDashboardPage({
                       <MaskedValueBadge
                         key={`${activePatient.patientId}-cccd`}
                         id="patient-badge-cccd"
-                        label="Số CCCD / Định danh"
+                        label="CCCD"
                         masked={activePatient.citizenIdMasked}
                         onError={setUnmaskError}
                         onUnmask={() =>
@@ -1222,7 +1216,7 @@ export default function ReceptionistDashboardPage({
                       <MaskedValueBadge
                         key={`${activePatient.patientId}-phone`}
                         id="patient-badge-phone"
-                        label="Số điện thoại cá nhân"
+                        label="Số điện thoại"
                         masked={activePatient.phoneNumberMasked}
                         onError={setUnmaskError}
                         onUnmask={() =>
@@ -1238,7 +1232,7 @@ export default function ReceptionistDashboardPage({
                         <MaskedValueBadge
                           key={`${activePatient.patientId}-emergency`}
                           id="patient-badge-emergency-phone"
-                          label={`SĐT Khẩn cấp (${
+                          label={`Liên hệ khẩn cấp (${
                             activePatient.emergencyContactName || "Người thân"
                           })`}
                           masked={activePatient.emergencyContactPhoneMasked}
@@ -1261,12 +1255,10 @@ export default function ReceptionistDashboardPage({
                 <div className="p-8 text-center">
                   <User className="mx-auto mb-3 h-12 w-12 text-border-strong" />
                   <h3 className="font-display text-base font-semibold text-text-primary">
-                    Chưa có bệnh nhân nào được chọn
+                    Chưa chọn bệnh nhân
                   </h3>
                   <p className="mx-auto mt-1 max-w-sm text-xs text-text-muted">
-                    Tra cứu bệnh nhân theo CCCD, SĐT hoặc Họ tên + Ngày sinh ở
-                    thanh tìm kiếm phía trên, hoặc đăng ký hồ sơ mới nếu bệnh
-                    nhân khám lần đầu.
+                    Tìm bệnh nhân ở thanh trên hoặc đăng ký hồ sơ mới.
                   </p>
                   <div className="mt-4 flex justify-center">
                     <Button
@@ -1365,7 +1357,7 @@ export default function ReceptionistDashboardPage({
                   {/* Binary Clinical Acuity Selector (REQ-ADM-03) */}
                   <fieldset className="space-y-3">
                     <legend className="text-xs font-semibold text-text-secondary">
-                      Phân loại tuyến khám lâm sàng{" "}
+                      Mức độ ưu tiên{" "}
                       <span className="text-critical">*</span>
                     </legend>
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -1453,12 +1445,12 @@ export default function ReceptionistDashboardPage({
                     className="rounded-xl border border-border-subtle bg-canvas p-3.5"
                     aria-live="polite"
                   >
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                      Định tuyến tự động theo phân loại
+                    <p className="text-xs font-medium text-text-muted">
+                      Khoa tiếp nhận
                     </p>
                     <p className="mt-1 text-xs font-semibold text-text-primary">
                       {!intakeAcuity
-                        ? "— Chọn Cấp cứu hoặc Khám thường để xem khoa tiếp nhận —"
+                        ? "Chọn mức ưu tiên để xem khoa tiếp nhận"
                         : intakeAcuity === "EMERGENCY"
                           ? `${formatDepartmentLabel(DEPARTMENT_EMERGENCY_CODE)} · Mức ưu tiên 1`
                           : `${formatDepartmentLabel(DEPARTMENT_OUTPATIENT_CODE)} · Mức ưu tiên 2`}
@@ -1490,10 +1482,10 @@ export default function ReceptionistDashboardPage({
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="font-display text-lg font-bold text-text-primary">
-                          Đăng Ký Hồ Sơ Bệnh Nhân Mới
+                          Đăng ký bệnh nhân mới
                         </h2>
                         <span className="shrink-0 whitespace-nowrap rounded-full bg-normal-bg px-2.5 py-0.5 font-mono text-xs font-semibold text-normal">
-                          Mã BN do hệ thống cấp tự động
+                          Tự cấp mã BN
                         </span>
                       </div>
                     </div>
@@ -1521,8 +1513,8 @@ export default function ReceptionistDashboardPage({
                 )}
 
                 <section>
-                  <h3 className="mb-3 flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wider text-brand-deep">
-                    <User className="size-3.5" /> 1. Thông tin cá nhân
+                  <h3 className="mb-3 flex items-center gap-1.5 font-heading text-xs font-semibold text-brand-deep">
+                    <User className="size-3.5" /> Thông tin cá nhân
                   </h3>
                   <div className="grid gap-3.5 sm:grid-cols-2">
                     <Field
@@ -1641,9 +1633,8 @@ export default function ReceptionistDashboardPage({
                 </section>
 
                 <section className="border-t border-border-subtle pt-4">
-                  <h3 className="mb-3 flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wider text-brand-deep">
-                    <Phone className="size-3.5" /> 2. Liên lạc &amp; Bảo hiểm y
-                    tế
+                  <h3 className="mb-3 flex items-center gap-1.5 font-heading text-xs font-semibold text-brand-deep">
+                    <Phone className="size-3.5" /> Liên lạc &amp; BHYT
                   </h3>
                   <div className="grid gap-3.5 sm:grid-cols-2">
                     <Field
@@ -1679,7 +1670,7 @@ export default function ReceptionistDashboardPage({
                     </Field>
 
                     <Field
-                      label="Số thẻ BHYT (Tùy chọn)"
+                      label="Số thẻ BHYT (tùy chọn)"
                       htmlFor="reg-insurance"
                       error={registerErrors.healthInsuranceNumber}
                     >
@@ -1710,7 +1701,7 @@ export default function ReceptionistDashboardPage({
 
                     <div className="sm:col-span-2">
                       <Field
-                        label="Địa chỉ thường trú (Tùy chọn)"
+                        label="Địa chỉ thường trú (tùy chọn)"
                         htmlFor="reg-address"
                         error={registerErrors.address}
                       >
@@ -1743,9 +1734,8 @@ export default function ReceptionistDashboardPage({
 
                 <section className="border-t border-border-subtle pt-4">
                   <div className="rounded-xl border border-amber-200/60 bg-amber-50/50 p-4">
-                    <h3 className="mb-2 flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wider text-amber-900">
-                      <ShieldAlert className="size-3.5" /> 3. Người liên hệ khẩn
-                      cấp
+                    <h3 className="mb-2 flex items-center gap-1.5 font-heading text-xs font-semibold text-amber-900">
+                      <ShieldAlert className="size-3.5" /> Liên hệ khẩn cấp
                     </h3>
 
                     <div className="grid gap-3.5 sm:grid-cols-2">
@@ -1861,7 +1851,7 @@ export default function ReceptionistDashboardPage({
                   id="queue-title"
                   className="font-display text-base font-bold text-text-primary"
                 >
-                  Danh Sách Chờ Khám
+                  Hàng đợi khám
                 </h2>
               </div>
 
@@ -2092,7 +2082,7 @@ export default function ReceptionistDashboardPage({
                                   : "border border-info/30 bg-info-bg text-info"
                               }`}
                             >
-                              {emergency ? "CẤP CỨU" : "NGOẠI TRÚ"}
+                              {emergency ? "Cấp cứu" : "Ngoại trú"}
                             </span>
                           </Tooltip>
                         </td>
@@ -2181,7 +2171,7 @@ export default function ReceptionistDashboardPage({
                 id="queue-detail-title"
                 className="font-display text-lg font-bold text-text-primary"
               >
-                Chi Tiết Phiếu Tiếp Nhận
+                Chi tiết phiếu tiếp nhận
               </h2>
               <p className="mt-1 font-mono text-xs text-text-muted">
                 Phiếu {selectedEncounter.encounterId} · Bệnh nhân{" "}

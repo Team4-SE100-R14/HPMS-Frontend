@@ -153,6 +153,30 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   CLI_012:
     "Khóa chống gửi trùng này đã được dùng cho một phụ lục có nội dung khác.",
 
+  // PrescriptionErrorCode (UC-PRES-04.1..04.7)
+  RX_001: "Không tìm thấy đơn thuốc.",
+  RX_002: "Phát hiện chống chỉ định do dị ứng thuốc của bệnh nhân.",
+  RX_003: "Phát hiện tương tác thuốc nguy hiểm.",
+  RX_004: "Liều thuốc kê vượt ngưỡng an toàn lâm sàng.",
+  RX_005: "Đơn thuốc đã được cấp phát và không thể thay đổi.",
+  RX_006:
+    "Lượt khám này đã có đơn thuốc. Mỗi lượt khám chỉ có một đơn thuốc hiệu lực.",
+  RX_007:
+    "Đơn thuốc đã khóa nên không thể sửa hoặc hủy. Nếu cần thay đổi, hãy tạo đơn thay thế.",
+  RX_008: "Đơn thuốc này không còn ở trạng thái đang soạn.",
+  RX_009: "Cần thêm ít nhất một dòng thuốc trước khi lưu đơn nháp.",
+  RX_010: "Thuốc đã chọn hiện không có trong danh mục thuốc của bệnh viện.",
+  RX_011: "Dòng thuốc không thuộc đơn thuốc này.",
+  RX_012: "Chưa có kết quả kiểm tra an toàn cho đơn thuốc này.",
+  RX_013:
+    "Đơn thuốc có cảnh báo lâm sàng. Vui lòng nhập lý do chuyên môn (tối thiểu 5 ký tự) để tiếp tục.",
+  RX_014: "Chỉ có thể tạo đơn thay thế cho đơn thuốc đã khóa.",
+  RX_015: "Đơn thuốc này đã có đơn thay thế đang hiệu lực.",
+  RX_016:
+    "Đơn thuốc vừa được chỉnh sửa trong lúc kiểm tra an toàn. Vui lòng chạy lại kiểm tra an toàn.",
+  RX_017:
+    "Khóa chống gửi trùng (Idempotency-Key) này đã được dùng cho một yêu cầu đơn thuốc khác.",
+
   // InpatientErrorCode
   INP_001:
     "Bệnh nhân đã có bệnh án nội trú đang hoạt động. Không được nhập viện đồng thời nhiều bệnh án.",

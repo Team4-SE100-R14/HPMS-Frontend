@@ -547,3 +547,20 @@ code,
     box-shadow: 0 0 0 3px #d97706 !important;
   }
 }
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+}

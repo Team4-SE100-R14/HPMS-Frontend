@@ -84,8 +84,7 @@ export default function AllocationDialog({
   return (
     <DialogShell
       id="allocation"
-      title="Xác nhận xếp giường"
-      eyebrow="Xếp giường nội trú"
+      title="Xếp giường"
       onClose={onClose}
       dismissible={!submitting}
       footer={
@@ -124,8 +123,8 @@ export default function AllocationDialog({
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-5">
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
-            <div className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-400">
-              Người bệnh
+            <div className="mb-3 text-xs font-semibold text-slate-500">
+              Bệnh nhân
             </div>
             <div className="flex items-center gap-3">
               <div className="flex size-11 items-center justify-center rounded-full bg-cyan-100 font-bold text-cyan-800">
@@ -150,7 +149,7 @@ export default function AllocationDialog({
           </div>
 
           <div className="border-slate-200 sm:border-l sm:pl-5">
-            <div className="mb-3 text-xs font-bold uppercase tracking-wide text-slate-400">
+            <div className="mb-3 text-xs font-semibold text-slate-500">
               Giường chỉ định
             </div>
             {loadingBeds ? (

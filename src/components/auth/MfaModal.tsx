@@ -222,8 +222,8 @@ export default function MfaModal({
             className="font-display text-lg font-semibold text-text-primary"
           >
             {isSetup
-              ? "Thiết lập ứng dụng xác thực 2 bước (MFA)"
-              : "Xác thực bảo mật đa yếu tố (MFA)"}
+              ? "Thiết lập xác thực 2 bước"
+              : "Xác thực 2 bước"}
           </h2>
           <p
             id="mfa-description"
@@ -232,7 +232,7 @@ export default function MfaModal({
             {isSetup
               ? "Quét mã QR bằng Google Authenticator hoặc Microsoft Authenticator, sau đó nhập mã 6 số để hoàn tất."
               : recovery
-                ? "Nhập mã khôi phục dự phòng chưa sử dụng để đăng nhập khẩn cấp."
+                ? "Nhập mã khôi phục chưa sử dụng để đăng nhập khẩn cấp."
                 : "Nhập mã 6 chữ số từ ứng dụng xác thực (Authenticator) của bạn."}
           </p>
         </div>
@@ -362,7 +362,7 @@ export default function MfaModal({
                 htmlFor="mfa-recovery-code"
                 className="mb-2 block text-sm font-medium text-text-secondary"
               >
-                Mã khôi phục dự phòng
+                Mã khôi phục
               </label>
               <TextInput
                 id="mfa-recovery-code"
@@ -385,8 +385,7 @@ export default function MfaModal({
                 required
               />
               <p className="mt-2 text-xs text-text-muted">
-                Mỗi mã gồm 10 ký tự chữ/số và chỉ sử dụng một lần duy nhất
-                (Single-use).
+                Mỗi mã gồm 10 ký tự, chỉ dùng một lần.
               </p>
             </div>
           ) : (
@@ -535,7 +534,7 @@ export default function MfaModal({
               >
                 {recovery
                   ? "Quay lại mã xác thực 6 số"
-                  : "Mất thiết bị? Dùng mã khôi phục dự phòng"}
+                  : "Mất thiết bị? Dùng mã khôi phục"}
               </button>
             </div>
           )}
@@ -564,8 +563,8 @@ export default function MfaModal({
             {busy
               ? "Đang xác thực…"
               : isSetup
-                ? "Kích hoạt bảo vệ 2 lớp"
-                : "Xác thực & Vào hệ thống"}
+                ? "Kích hoạt MFA"
+                : "Xác thực"}
           </Button>
         </div>
       </form>

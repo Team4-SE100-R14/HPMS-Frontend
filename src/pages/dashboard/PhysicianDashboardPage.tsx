@@ -46,20 +46,16 @@ const NAV_ITEMS = [
   },
 ]
 
-const FALLBACK_PHYSICIAN: AuthUser = {
-  id: "BS001",
-  name: "BS. Trần Minh Khoa",
-  role: "physician",
-  department: "Phòng khám Ngoại trú",
-}
-
-export default function PhysicianDashboardPage() {
+export default function PhysicianDashboardPage({
+  user: userProp,
+}: {
+  user?: AuthUser
+} = {}) {
   const navigate = useNavigate()
   const { user: sessionUser, logout } = useAuth()
-  const user: AuthUser =
-    sessionUser && sessionUser.role === "physician"
-      ? sessionUser
-      : FALLBACK_PHYSICIAN
+  const user: AuthUser | null =
+    userProp ??
+    (sessionUser && sessionUser.role === "physician" ? sessionUser : null)
 
   const onLogout = async () => {
     try {
@@ -73,7 +69,6 @@ export default function PhysicianDashboardPage() {
   const [activeEncounterId, setActiveEncounterId] = useState<string | null>(
     null,
   )
-  const [patientId, setPatientId] = useState("BN-2026-0901")
   const [workspace, setWorkspace] = useState<Workspace>("clinical")
   const [examOpen, setExamOpen] = useState(false)
   const [inpatientTab, setInpatientTab] = useState<UnifiedWorkspaceTab>("vitals")
@@ -81,10 +76,13 @@ export default function PhysicianDashboardPage() {
   const [clinicalDirty, setClinicalDirty] = useState(false)
   const [prescriptionDirty, setPrescriptionDirty] = useState(false)
   const [queueRefreshTrigger, setQueueRefreshTrigger] = useState(0)
+  const [prescriptionRefreshTrigger, setPrescriptionRefreshTrigger] = useState(0)
   const [savingBeforeNavigation, setSavingBeforeNavigation] = useState(false)
   const clinicalSaveHandlerRef = useRef<(() => Promise<boolean>) | null>(null)
+  const prescriptionSaveHandlerRef = useRef<(() => Promise<boolean>) | null>(
+    null,
+  )
   const [clinicalDiscardRequest, setClinicalDiscardRequest] = useState(0)
-  const [prescriptionSaveRequest, setPrescriptionSaveRequest] = useState(0)
   const [prescriptionDiscardRequest, setPrescriptionDiscardRequest] =
     useState(0)
   const [pendingNavigation, setPendingNavigation] =
@@ -107,6 +105,13 @@ export default function PhysicianDashboardPage() {
     [],
   )
 
+  const registerPrescriptionSaveDraft = useCallback(
+    (handler: (() => Promise<boolean>) | null) => {
+      prescriptionSaveHandlerRef.current = handler
+    },
+    [],
+  )
+
   const applyNavigation = (intent: NavigationIntent) => {
     const nextExamOpen =
       typeof intent.examOpen === "boolean" ? intent.examOpen : examOpen
@@ -116,6 +121,9 @@ export default function PhysicianDashboardPage() {
       (workspace !== "clinical" || examOpen)
     ) {
       setQueueRefreshTrigger((n) => n + 1)
+    }
+    if (intent.workspace === "prescription" && workspace !== "prescription") {
+      setPrescriptionRefreshTrigger((n) => n + 1)
     }
     setWorkspace(intent.workspace)
     if (typeof intent.examOpen === "boolean") setExamOpen(intent.examOpen)
@@ -174,8 +182,24 @@ export default function PhysicianDashboardPage() {
       }
     }
     if (workspace === "prescription" && prescriptionDirty) {
-      if (save) setPrescriptionSaveRequest((request) => request + 1)
-      else setPrescriptionDiscardRequest((request) => request + 1)
+      if (save) {
+        const saveHandler = prescriptionSaveHandlerRef.current
+        if (saveHandler) {
+          setSavingBeforeNavigation(true)
+          let savedOk = false
+          try {
+            savedOk = await saveHandler()
+          } finally {
+            setSavingBeforeNavigation(false)
+          }
+          if (!savedOk) {
+            setPendingNavigation(null)
+            return
+          }
+        }
+      } else {
+        setPrescriptionDiscardRequest((request) => request + 1)
+      }
     }
     applyNavigation(target)
     setPendingNavigation(null)
@@ -208,74 +232,74 @@ export default function PhysicianDashboardPage() {
     </nav>
   )
 
+  if (!user) return null
+
   return (
     <div className="min-h-screen bg-canvas text-text-primary">
-      <TopNav
-        user={user}
-        onLogout={onLogout}
-        title="Không gian làm việc Bác sĩ"
-        actions={
-          <div className="ml-auto hidden items-center gap-2 xl:flex">
-            <span
-              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
-                wardStatus.connectionProblem
-                  ? "border-warning/30 bg-warning-bg text-warning"
-                  : "border-normal/20 bg-normal-bg text-normal"
-              }`}
-            >
+      <div className="print:hidden">
+        <TopNav
+          user={user}
+          onLogout={onLogout}
+          title="Bác sĩ"
+          actions={
+            <div className="ml-auto hidden items-center gap-2 xl:flex">
               <span
-                className={`h-2 w-2 rounded-full ${
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
                   wardStatus.connectionProblem
-                    ? "bg-warning"
-                    : "animate-pulse bg-normal"
+                    ? "border-warning/30 bg-warning-bg text-warning"
+                    : "border-normal/20 bg-normal-bg text-normal"
                 }`}
-              />
-              {wardStatus.connectionLabel}
-            </span>
-            <Button
-              variant="ghost"
-              className="flex items-center gap-2 border border-border-subtle px-3 py-1.5"
-              onClick={() => setSoundEnabled((enabled) => !enabled)}
-            >
-              <span className={wardStatus.bellShake ? "animate-bell" : ""}>
-                {soundEnabled ? (
-                  <Volume2 aria-hidden="true" className="h-4 w-4" />
-                ) : (
-                  <Bell aria-hidden="true" className="h-4 w-4" />
-                )}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    wardStatus.connectionProblem
+                      ? "bg-warning"
+                      : "animate-pulse bg-normal"
+                  }`}
+                />
+                {wardStatus.connectionLabel}
               </span>
-              Âm báo: {soundEnabled ? "Bật" : "Tắt"}
-            </Button>
-            <button
-              type="button"
-              onClick={() => openWorkspace("inpatient", "alerts")}
-              className="cursor-pointer rounded-full border border-border-subtle bg-subsurface px-3 py-1.5 text-xs font-semibold text-text-secondary transition-colors hover:border-brand-primary hover:bg-brand-surface hover:text-brand-deep"
-            >
-              Cảnh báo chưa xác nhận: {wardStatus.unread}
-            </button>
-          </div>
-        }
-      />
+              <Button
+                variant="ghost"
+                className="flex items-center gap-2 border border-border-subtle px-3 py-1.5"
+                onClick={() => setSoundEnabled((enabled) => !enabled)}
+              >
+                <span className={wardStatus.bellShake ? "animate-bell" : ""}>
+                  {soundEnabled ? (
+                    <Volume2 aria-hidden="true" className="h-4 w-4" />
+                  ) : (
+                    <Bell aria-hidden="true" className="h-4 w-4" />
+                  )}
+                </span>
+                Âm báo: {soundEnabled ? "Bật" : "Tắt"}
+              </Button>
+              <button
+                type="button"
+                onClick={() => openWorkspace("inpatient", "alerts")}
+                className="cursor-pointer rounded-full border border-border-subtle bg-subsurface px-3 py-1.5 text-xs font-semibold text-text-secondary transition-colors hover:border-brand-primary hover:bg-brand-surface hover:text-brand-deep"
+              >
+                Cảnh báo chưa xác nhận: {wardStatus.unread}
+              </button>
+            </div>
+          }
+        />
+      </div>
 
-      <div className="flex min-h-[calc(100vh-3.5rem)]">
-        <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 self-start overflow-y-auto border-r border-border-subtle bg-surface p-4 lg:block">
+      <div className="flex min-h-[calc(100vh-3.5rem)] print:block print:min-h-0">
+        <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 self-start overflow-y-auto border-r border-border-subtle bg-surface p-4 lg:block print:hidden">
           <div className="mb-5 rounded-lg bg-brand-surface p-3">
             <div className="text-xs font-semibold text-brand-deep">
-              KHOA ĐƯỢC PHÂN CÔNG
+              Khoa phụ trách
             </div>
             <div className="mt-1 text-sm font-semibold text-text-primary">
               {user.department || "Phòng khám Ngoại trú"}
             </div>
           </div>
           {navigation}
-          <div className="mt-8 border-t border-border-subtle pt-4 text-xs leading-relaxed text-text-muted">
-            Dữ liệu bệnh nhân và cảnh báo được giới hạn trong phạm vi khoa được
-            phân công.
-          </div>
         </aside>
 
         <div className="min-w-0 flex-1">
-          <div className="border-b border-border-subtle bg-surface p-3 lg:hidden">
+          <div className="border-b border-border-subtle bg-surface p-3 lg:hidden print:hidden">
             <div className="grid grid-cols-3 gap-2">
               {NAV_ITEMS.map((item) => {
                 const active = workspace === item.id
@@ -308,9 +332,8 @@ export default function PhysicianDashboardPage() {
                 onLogout={onLogout}
                 embedded
                 refreshTrigger={queueRefreshTrigger}
-                onOpenExam={(nextEncounterId, nextPatientId) => {
+                onOpenExam={(nextEncounterId) => {
                   setActiveEncounterId(nextEncounterId)
-                  setPatientId(nextPatientId)
                   setExamOpen(true)
                 }}
                 onOpenPrescription={() =>
@@ -325,7 +348,6 @@ export default function PhysicianDashboardPage() {
                 onLogout={onLogout}
                 embedded
                 encounterId={activeEncounterId}
-                onPatientResolved={setPatientId}
                 onDirtyChange={setClinicalDirty}
                 onRegisterSaveDraft={registerClinicalSaveDraft}
                 onBackToQueue={() =>
@@ -343,13 +365,14 @@ export default function PhysicianDashboardPage() {
 
           <div className={workspace === "prescription" ? "block" : "hidden"}>
             <PrescriptionWorkspace
-              key={`prescription-${prescriptionSaveRequest}-${prescriptionDiscardRequest}`}
+              key={`${activeEncounterId ?? "no-encounter"}-${prescriptionDiscardRequest}`}
               user={user}
               onLogout={onLogout}
               embedded
-              patientId={patientId}
+              encounterId={activeEncounterId}
+              refreshTrigger={prescriptionRefreshTrigger}
               onDirtyChange={setPrescriptionDirty}
-              saveDraftRequest={prescriptionSaveRequest}
+              onRegisterSaveDraft={registerPrescriptionSaveDraft}
               onOpenExam={() => {
                 requestNavigation({
                   workspace: "clinical",

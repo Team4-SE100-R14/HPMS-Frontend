@@ -239,7 +239,7 @@ describe("INCARE components (#36)", () => {
         onAddNote={vi.fn(async () => true)}
       />,
     );
-    expect(doctorHtml).toContain("Ghi nhận diễn biến điều trị");
+    expect(doctorHtml).toContain("Diễn biến điều trị");
     expect(doctorHtml).toContain("Nhận định lâm sàng (tùy chọn)");
     expect(doctorHtml).toContain("Bệnh nhân tỉnh táo, đỡ khó thở.");
     expect(doctorHtml).toContain("Đáp ứng kháng sinh tốt");
@@ -255,7 +255,7 @@ describe("INCARE components (#36)", () => {
         onAddNote={vi.fn(async () => true)}
       />,
     );
-    expect(nurseHtml).not.toContain("Ghi nhận diễn biến điều trị");
+    expect(nurseHtml).not.toContain("Diễn biến điều trị");
 
     const admitHtml = renderToStaticMarkup(
       <AdmissionModal

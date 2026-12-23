@@ -43,7 +43,7 @@ export default function HistoricalEncounterDrawer({
             {isCompleted && (
               <span className="inline-flex items-center gap-1 rounded-full bg-subsurface px-2.5 py-0.5 text-xs font-semibold text-text-secondary">
                 <Lock aria-hidden="true" strokeWidth={2} className="h-3 w-3" />
-                Đã khóa bất biến
+                Đã khóa
               </span>
             )}
           </div>
@@ -51,7 +51,7 @@ export default function HistoricalEncounterDrawer({
             id="historical-encounter-title"
             className="mt-2 font-display text-xl font-semibold text-text-primary"
           >
-            Chi tiết Phiếu khám
+            Chi tiết phiếu khám
           </h2>
           <p
             id="historical-encounter-desc"
@@ -118,7 +118,7 @@ export default function HistoricalEncounterDrawer({
 
         <div className="space-y-4 rounded-xl border border-border-subtle bg-canvas p-4">
           <div>
-            <div className="text-xs font-bold uppercase tracking-wide text-text-muted">
+            <div className="text-xs font-semibold text-text-muted">
               Lý do khám
             </div>
             <div className="mt-1 text-sm font-medium text-text-primary">
@@ -126,7 +126,7 @@ export default function HistoricalEncounterDrawer({
             </div>
           </div>
           <div>
-            <div className="text-xs font-bold uppercase tracking-wide text-text-muted">
+            <div className="text-xs font-semibold text-text-muted">
               Triệu chứng lâm sàng
             </div>
             <div className="mt-1 text-sm leading-relaxed text-text-secondary">
@@ -135,7 +135,7 @@ export default function HistoricalEncounterDrawer({
           </div>
           {examination.preliminaryDiagnosis && (
             <div>
-              <div className="text-xs font-bold uppercase tracking-wide text-text-muted">
+              <div className="text-xs font-semibold text-text-muted">
                 Chẩn đoán sơ bộ
               </div>
               <div className="mt-1 text-sm text-text-secondary">
@@ -148,7 +148,7 @@ export default function HistoricalEncounterDrawer({
 
         {orders.length > 0 && (
           <div className="space-y-2">
-            <div className="text-xs font-bold uppercase tracking-wide text-text-muted">
+            <div className="text-xs font-semibold text-text-muted">
               Phiếu chỉ định cận lâm sàng ({orders.length})
             </div>
             <div className="space-y-2">
@@ -177,10 +177,6 @@ export default function HistoricalEncounterDrawer({
             <div>
               <div className="text-sm font-semibold text-text-primary">
                 Phụ lục bệnh án ({addenda.length})
-              </div>
-              <div className="text-xs text-text-muted">
-                Bác sĩ đang điều trị có thể thêm phụ lục mà không sửa nội dung
-                gốc.
               </div>
             </div>
             {isCompleted && (

@@ -13,10 +13,6 @@ export interface SessionMenuUser {
 }
 
 export interface SessionSecurityControls {
-  inactivity?: number | null;
-  simulateLock?: () => void;
-  simulateExpiry?: () => void;
-  checkAccess?: () => void;
   openAccountSecurity?: () => void;
   openStaffDirectory?: () => void;
 }
@@ -89,14 +85,12 @@ export function SessionSecurityMenu({
     });
   };
 
-  const subtitle = controls?.inactivity
-    ? `Tự khóa sau ${controls.inactivity} phút không hoạt động`
-    : activeUser?.role
-      ? ROLE_SUBTITLE[activeUser.role] ||
-        (staffUser
-          ? "Phiên làm việc nội bộ bệnh viện"
-          : "Phiên truy cập của bệnh nhân")
-      : "Phiên truy cập của bệnh nhân";
+  const subtitle = activeUser?.role
+    ? ROLE_SUBTITLE[activeUser.role] ||
+      (staffUser
+        ? "Phiên làm việc nội bộ bệnh viện"
+        : "Phiên truy cập của bệnh nhân")
+    : "Phiên truy cập của bệnh nhân";
 
   return (
     <div ref={container} className="relative">
@@ -122,9 +116,7 @@ export function SessionSecurityMenu({
           className="animate-fade-in absolute right-0 top-full z-[var(--z-dropdown)] mt-2 w-72 overflow-hidden rounded-xl border border-border-subtle bg-surface-elevated shadow-clinical-md"
         >
           <div className="border-b border-border-subtle bg-canvas px-4 py-3">
-            <p className="label-ui text-text-primary">
-              {staffUser ? "Bảo mật phiên nội bộ" : "Mô phỏng bảo mật phiên"}
-            </p>
+            <p className="label-ui text-text-primary">Bảo mật phiên</p>
             <p className="caption-meta mt-1 text-text-muted">{subtitle}</p>
           </div>
           <div className="p-1">
@@ -156,33 +148,6 @@ export function SessionSecurityMenu({
                   Quản trị tài khoản nhân viên
                 </button>
               )
-            )}
-            {controls?.inactivity && (
-              <button
-                type="button"
-                onClick={() => perform(controls.simulateLock)}
-                className="body-clinical w-full cursor-pointer rounded-lg px-3 py-2.5 text-left text-text-secondary transition-colors hover:bg-subsurface"
-              >
-                Mô phỏng khóa máy trạm
-              </button>
-            )}
-            {controls?.simulateExpiry && (
-              <button
-                type="button"
-                onClick={() => perform(controls.simulateExpiry)}
-                className="body-clinical w-full cursor-pointer rounded-lg px-3 py-2.5 text-left text-text-secondary transition-colors hover:bg-subsurface"
-              >
-                Mô phỏng hết hạn phiên
-              </button>
-            )}
-            {controls?.checkAccess && (
-              <button
-                type="button"
-                onClick={() => perform(controls.checkAccess)}
-                className="body-clinical w-full cursor-pointer rounded-lg px-3 py-2.5 text-left text-text-secondary transition-colors hover:bg-subsurface"
-              >
-                Kiểm tra quyền truy cập bệnh án
-              </button>
             )}
           </div>
         </div>

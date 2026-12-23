@@ -126,7 +126,7 @@ export const AUDIT_ACTION_OPTIONS: ReadonlyArray<{
   label: string;
 }> = (Object.keys(AUDIT_ACTION_META) as AuditActionType[]).map((value) => ({
   value,
-  label: `${AUDIT_ACTION_META[value].label} (${value})`,
+  label: AUDIT_ACTION_META[value].label,
 }));
 
 export function getAuditActionMeta(actionType: string): AuditActionMeta {

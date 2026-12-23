@@ -267,8 +267,7 @@ export default function MedicationSafetyReport({
   return (
     <div>
       <ReportHeading
-        title="Báo cáo An toàn dùng thuốc"
-        description="Theo dõi tuân thủ kiểm tra an toàn kê đơn, ghi đè cảnh báo lâm sàng và các cặp tương tác thuốc trên đơn đã khóa."
+        title="An toàn dùng thuốc"
         onExport={(format) =>
           void exportWith(
             {
@@ -465,20 +464,17 @@ export default function MedicationSafetyReport({
           </div>
 
           <BarList
-            title="Phân bổ cảnh báo theo mức độ"
+            title="Cảnh báo theo mức độ"
             subtitle={
               report.unverifiedInteractions > 0
                 ? `Còn ${formatIntegerVi(report.unverifiedInteractions)} cảnh báo tương tác chưa xác minh được trong kỳ`
-                : "Tổng hợp từ các thẻ cảnh báo an toàn thuốc"
+                : undefined
             }
             rows={severityRows}
           />
 
           <div className="grid gap-6 xl:grid-cols-2">
-            <ReportPanel
-              title="Top cặp tương tác thuốc"
-              subtitle="Xếp hạng theo số lượt phát hiện giảm dần"
-            >
+            <ReportPanel title="Cặp tương tác thường gặp">
               <table className="w-full min-w-[460px]">
                 <thead>
                   <tr className="bg-subsurface">
@@ -532,10 +528,7 @@ export default function MedicationSafetyReport({
               />
             </ReportPanel>
 
-            <ReportPanel
-              title="Tuân thủ an toàn kê đơn theo bác sĩ"
-              subtitle="Tỷ lệ đơn đã khóa được kiểm tra an toàn"
-            >
+            <ReportPanel title="Tuân thủ theo bác sĩ">
               <table className="w-full min-w-[600px]">
                 <thead>
                   <tr className="bg-subsurface">
@@ -604,11 +597,11 @@ export default function MedicationSafetyReport({
           </div>
 
           <ReportPanel
-            title="Danh sách ca ghi đè cảnh báo"
+            title="Ca ghi đè cảnh báo"
             subtitle={
               report.overrideCount > overrides.length
                 ? `Hiển thị ${formatIntegerVi(overrides.length)}/${formatIntegerVi(report.overrideCount)} ca mới nhất (giới hạn ${MEDICATION_SAFETY_MAX_CASE_LIST} bản ghi)`
-                : "Các đơn thuốc được bác sĩ xác nhận ghi đè cảnh báo"
+                : undefined
             }
           >
             <table className="w-full min-w-[760px]">
@@ -676,11 +669,11 @@ export default function MedicationSafetyReport({
           </ReportPanel>
 
           <ReportPanel
-            title="Đơn thuốc thiếu kiểm tra an toàn"
+            title="Đơn thiếu kiểm tra an toàn"
             subtitle={
               report.missingCheckCount > missingChecks.length
                 ? `Hiển thị ${formatIntegerVi(missingChecks.length)}/${formatIntegerVi(report.missingCheckCount)} đơn mới nhất (giới hạn ${MEDICATION_SAFETY_MAX_CASE_LIST} bản ghi)`
-                : "Các đơn thuốc đã khóa nhưng chưa ghi nhận kết quả kiểm tra an toàn"
+                : undefined
             }
           >
             <table className="w-full min-w-[640px]">

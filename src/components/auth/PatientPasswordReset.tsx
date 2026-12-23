@@ -10,7 +10,6 @@ export default function PatientPasswordReset({
   return (
     <Modal
       titleId="reset-title"
-      descriptionId="reset-description"
       onClose={onClose}
       widthClass="max-w-lg"
     >
@@ -21,14 +20,8 @@ export default function PatientPasswordReset({
           </div>
           <div>
             <h2 id="reset-title" className="heading-section text-text-primary">
-              Hỗ trợ đặt lại mật khẩu bệnh nhân
+              Đặt lại mật khẩu
             </h2>
-            <p
-              id="reset-description"
-              className="caption-meta mt-1 text-text-muted"
-            >
-              Quy trình cấp lại mật khẩu an toàn tại bệnh viện.
-            </p>
           </div>
         </div>
       </div>

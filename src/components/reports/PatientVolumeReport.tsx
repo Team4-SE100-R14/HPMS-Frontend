@@ -218,8 +218,7 @@ export default function PatientVolumeReport({
   return (
     <div>
       <ReportHeading
-        title="Báo cáo Tiếp nhận & Lượng bệnh nhân"
-        description="Theo dõi cơ cấu người bệnh, kết luận điều trị và xu hướng tiếp nhận theo kỳ báo cáo."
+        title="Lượng bệnh nhân"
         onExport={(format) =>
           void exportWith(
             {
@@ -328,23 +327,23 @@ export default function PatientVolumeReport({
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <ReportKpi
-              label="Tổng số bệnh nhân (duy nhất)"
+              label="Bệnh nhân"
               value={formatIntegerVi(report.uniquePatients)}
               tone="green"
-              note="Mỗi bệnh nhân chỉ được tính một lần trong kỳ báo cáo."
+              note="Không tính trùng trong kỳ"
             />
             <ReportKpi
-              label="Lượt khám ngoại trú"
+              label="Khám ngoại trú"
               value={formatIntegerVi(report.outpatientVisits)}
               tone="blue"
             />
             <ReportKpi
-              label="Lượt nhập viện nội trú"
+              label="Nhập viện"
               value={formatIntegerVi(report.inpatientAdmissions)}
               tone="amber"
             />
             <ReportKpi
-              label="Khám xong, cho về kê đơn"
+              label="Cho về kê đơn"
               value={formatIntegerVi(outcomeMap.get("OUTPATIENT_COMPLETED") ?? 0)}
               tone="green"
               note={`Nhập viện: ${formatIntegerVi(outcomeMap.get("INPATIENT_ADMISSION") ?? 0)} · Chuyển viện: ${formatIntegerVi(outcomeMap.get("TRANSFER_OUT") ?? 0)}`}
@@ -353,27 +352,18 @@ export default function PatientVolumeReport({
 
           <div className="grid gap-6 xl:grid-cols-2">
             <BarList
-              title="Phân bổ theo nhóm tuổi"
-              subtitle="Số lượng người bệnh duy nhất theo độ tuổi"
+              title="Nhóm tuổi"
               rows={ageRows}
             />
             <OutcomeChart segments={outcomeSegments} total={totalOutcomes} />
           </div>
 
           <BarList
-            title="Phân bổ theo giới tính"
-            subtitle="Số lượng người bệnh duy nhất theo giới tính"
+            title="Giới tính"
             rows={genderRows}
           />
 
-          <ReportPanel
-            title="Diễn tiến tiếp nhận theo kỳ"
-            subtitle={
-              report.mode === "MONTH"
-                ? "Tổng hợp theo từng tháng trong khoảng lọc"
-                : "Tổng hợp theo từng năm trong khoảng lọc"
-            }
-          >
+          <ReportPanel title="Tiếp nhận theo kỳ">
             <table className="w-full min-w-[540px]">
               <thead>
                 <tr className="bg-subsurface">

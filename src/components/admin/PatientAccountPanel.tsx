@@ -155,8 +155,8 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
       )}
 
       <ReportPanel
-        title="Tra cứu & Quản trị tài khoản bệnh nhân"
-        subtitle="Nhập chính xác mã bệnh nhân để kiểm tra trạng thái đăng nhập cổng bệnh nhân và thực hiện khóa, mở khóa hoặc cấp lại mật khẩu / MFA."
+        title="Tài khoản bệnh nhân"
+        subtitle="Tra cứu theo mã bệnh nhân."
       >
         <div className="space-y-5 p-5">
           <form
@@ -208,11 +208,10 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
             <div className="rounded-xl border border-dashed border-border-strong bg-subsurface/40 px-6 py-10 text-center">
               <UserCheck className="mx-auto h-8 w-8 text-text-muted" />
               <p className="mt-3 text-sm font-medium text-text-primary">
-                Chưa có dữ liệu bệnh nhân được chọn
+                Chưa chọn bệnh nhân
               </p>
               <p className="mt-1 text-xs text-text-muted">
-                Vui lòng nhập mã bệnh nhân ở ô phía trên để tra cứu trạng thái
-                tài khoản.
+                Nhập mã bệnh nhân ở trên để tra cứu.
               </p>
             </div>
           )}
@@ -237,10 +236,6 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
                       {statusMeta.label}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-text-muted">
-                    Thông tin quản trị tài khoản cổng bệnh nhân (không hiển thị
-                    dữ liệu CCCD/liên hệ nhạy cảm).
-                  </p>
                 </div>
 
                 <Button
@@ -266,7 +261,7 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-lg border border-border-subtle bg-surface p-3.5">
                   <p className="text-[11px] font-medium text-text-muted">
-                    Xác thực 2 lớp (MFA)
+                    Xác thực 2 bước (MFA)
                   </p>
                   <p className="mt-1 text-sm font-semibold text-text-primary">
                     {patient.mfaEnrolled ? "Đã thiết lập" : "Chưa thiết lập"}

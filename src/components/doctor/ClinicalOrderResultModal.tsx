@@ -132,7 +132,7 @@ export default function ClinicalOrderResultModal({
             id="cls-result-title"
             className="mt-2 font-display text-xl font-semibold text-text-primary"
           >
-            Chi tiết Kết quả Cận lâm sàng
+            Kết quả cận lâm sàng
           </h2>
           <p id="cls-result-desc" className="mt-1 text-sm text-text-muted">
             {patientName} (<span className="font-mono">{patientId}</span>) ·{" "}
@@ -210,7 +210,7 @@ export default function ClinicalOrderResultModal({
               <div className="space-y-3 p-4">
                 {detail.quantitativeResult && (
                   <div>
-                    <div className="text-xs font-bold uppercase tracking-wide text-text-muted">
+                    <div className="text-xs font-semibold text-text-muted">
                       Kết quả định lượng
                     </div>
                     <pre className="mt-1 whitespace-pre-wrap rounded-lg border border-border-subtle bg-canvas p-3 font-mono text-xs leading-relaxed text-text-primary">
@@ -220,7 +220,7 @@ export default function ClinicalOrderResultModal({
                 )}
 
                 <div>
-                  <div className="text-xs font-bold uppercase tracking-wide text-text-muted">
+                  <div className="text-xs font-semibold text-text-muted">
                     {detail.serviceType === "IMAGING"
                       ? "Mô tả hình ảnh & Kết luận"
                       : "Nhận định của KTV"}

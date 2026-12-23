@@ -9,9 +9,9 @@ import MedicationSafetyReport from "./MedicationSafetyReport"
 import PatientVolumeReport from "./PatientVolumeReport"
 
 const REPORT_ITEMS = [
-  { id: "rpt01", label: "Tiếp nhận & Lượng bệnh nhân" },
-  { id: "rpt02", label: "Giường bệnh & Công suất" },
-  { id: "rpt03", label: "Mô hình bệnh tật ICD-10" },
+  { id: "rpt01", label: "Lượng bệnh nhân" },
+  { id: "rpt02", label: "Công suất giường" },
+  { id: "rpt03", label: "Bệnh tật ICD-10" },
   { id: "rpt06", label: "An toàn dùng thuốc" },
   { id: "rpt07", label: "Báo cáo AI" },
 ] as const
@@ -74,9 +74,6 @@ export default function ReportsPage({
               </span>
             </button>
           ))}
-          <div className="ml-auto hidden shrink-0 self-center text-xs text-text-muted lg:block">
-            Nhật ký kiểm toán nằm trong nhóm Nhân sự &amp; Bảo mật
-          </div>
         </div>
       )}
 

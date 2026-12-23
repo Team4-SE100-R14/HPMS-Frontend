@@ -157,14 +157,7 @@ export default function AccountSecurityPage() {
         </nav>
         <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="label-ui mb-2 uppercase tracking-[0.16em] text-brand-deep">
-              Tài khoản của tôi
-            </p>
             <h1 className="display-kpi text-text-primary">Bảo mật tài khoản</h1>
-            <p className="body-clinical mt-3 max-w-xl text-text-muted">
-              Quản lý xác thực đa yếu tố, mã khôi phục dự phòng và đổi mật khẩu
-              cho tài khoản của bạn.
-            </p>
           </div>
           <Link
             to={backTarget}
@@ -223,7 +216,7 @@ export default function AccountSecurityPage() {
                     strokeWidth={1.8}
                     className="h-5 w-5 text-brand-deep"
                   />
-                  Xác thực đa yếu tố (MFA)
+                  Xác thực 2 bước (MFA)
                 </h2>
                 <span className="label-ui inline-flex items-center gap-1.5 rounded-full border border-normal/20 bg-normal-bg px-3 py-1.5 text-normal-deep">
                   <Check strokeWidth={1.8} className="h-3.5 w-3.5" />
@@ -237,7 +230,7 @@ export default function AccountSecurityPage() {
                   </span>
                   <div>
                     <h3 className="heading-card text-text-primary">
-                      Mã khôi phục dự phòng
+                      Mã khôi phục
                     </h3>
                     <p className="body-clinical mt-2 text-text-muted">
                       Dùng mã khôi phục khi bạn mất thiết bị hoặc không thể truy
@@ -261,7 +254,7 @@ export default function AccountSecurityPage() {
                     ) : (
                       <>
                         <p className="body-clinical font-semibold text-text-primary">
-                          Mã khôi phục được bảo vệ bằng hàm băm một chiều
+                          Mã khôi phục chỉ hiển thị một lần
                         </p>
                         <p className="caption-meta mt-1.5 text-text-muted">
                           Hệ thống chỉ hiển thị mã một lần khi thiết lập MFA
@@ -397,11 +390,8 @@ export default function AccountSecurityPage() {
                 <Shield strokeWidth={1.8} className="h-5 w-5" />
               </span>
               <h2 className="heading-section text-brand-dark">
-                Thêm một lớp bảo vệ
+                Lưu ý bảo mật
               </h2>
-              <p className="body-clinical mt-3 text-text-secondary">
-                MFA giúp bảo vệ tài khoản ngay cả khi mật khẩu của bạn bị lộ.
-              </p>
               <ul className="body-clinical mt-5 space-y-4 text-text-secondary">
                 {[
                   "Không chia sẻ mã xác thực với người khác.",
@@ -424,10 +414,6 @@ export default function AccountSecurityPage() {
             </p>
           </aside>
         </div>
-
-        <p className="caption-meta mt-8 text-center text-text-muted">
-          HPMS · Bảo vệ tài khoản và thông tin sức khỏe của bạn
-        </p>
       </main>
 
       {confirmOpen && (

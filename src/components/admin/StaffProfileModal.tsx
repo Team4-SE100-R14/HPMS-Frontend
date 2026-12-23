@@ -196,7 +196,7 @@ export function StaffProfileModal({
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold text-brand-deep">
             <ShieldPlus className="h-4 w-4" />
-            Hồ sơ nhân viên &amp; Phân công khoa/phòng
+            Hồ sơ nhân viên
           </div>
           <h2
             id={titleId}
@@ -335,9 +335,9 @@ export function StaffProfileModal({
                 onChange={(e) => setGender(e.target.value as Gender)}
                 className={`${FILTER_CONTROL} text-xs`}
               >
-                <option value="MALE">Nam (MALE)</option>
-                <option value="FEMALE">Nữ (FEMALE)</option>
-                <option value="OTHER">Khác (OTHER)</option>
+                <option value="MALE">Nam</option>
+                <option value="FEMALE">Nữ</option>
+                <option value="OTHER">Khác</option>
               </select>
             </div>
 
@@ -486,7 +486,7 @@ export function StaffProfileModal({
           <div className="rounded-xl border border-border-subtle bg-subsurface/60 p-4">
             <div className="flex items-center gap-2 text-xs font-semibold text-text-primary">
               <ShieldCheck className="h-4 w-4 text-brand-deep" />
-              Quyền mặc định theo vai trò hệ thống (chỉ đọc):
+              Quyền mặc định theo vai trò
             </div>
             <ul className="mt-2 space-y-1.5 text-xs text-text-secondary">
               {roleMeta.responsibilities.map((item) => (

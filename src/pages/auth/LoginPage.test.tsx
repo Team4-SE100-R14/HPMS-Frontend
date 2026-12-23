@@ -41,7 +41,8 @@ describe("Patient Login & Recovery UI", () => {
       </AuthContext.Provider>,
     );
 
-    expect(html).toContain("Đăng nhập Cổng Bệnh nhân");
+    expect(html).toContain("Cổng bệnh nhân");
+    expect(html).toContain("Đăng nhập");
     expect(html).toContain("Đăng ký tài khoản");
     expect(html).toContain("Quên mật khẩu?");
     expect(html).not.toContain("Nguyễn Văn An");

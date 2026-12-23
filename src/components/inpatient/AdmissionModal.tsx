@@ -169,8 +169,7 @@ export default function AdmissionModal({
   return (
     <DialogShell
       id="admission"
-      title="Chỉ định nhập viện nội trú"
-      eyebrow="Nội trú"
+      title="Chỉ định nhập viện"
       onClose={onClose}
       dismissible={!submitting}
       wide
@@ -197,7 +196,7 @@ export default function AdmissionModal({
 
         <div className="grid gap-4 rounded-xl border border-cyan-100 bg-cyan-50/60 p-4 sm:grid-cols-4">
           <div className="sm:col-span-2">
-            <div className="text-xs font-medium text-slate-500">Người bệnh</div>
+            <div className="text-xs font-medium text-slate-500">Bệnh nhân</div>
             <div className="mt-1 font-bold text-slate-900">{patient.name}</div>
             <div className="mt-0.5 font-mono text-xs font-semibold text-cyan-700">
               {patient.code}
@@ -345,7 +344,7 @@ export default function AdmissionModal({
           <p>
             Mã bệnh án nội trú sẽ được hệ thống tự động tạo theo định dạng{" "}
             <strong>BA-YY-xxxx</strong>, khóa phiếu khám ngoại trú và chuyển
-            người bệnh vào hàng chờ xếp giường của khoa được chọn.
+            bệnh nhân vào hàng chờ xếp giường của khoa được chọn.
           </p>
         </div>
       </form>

@@ -49,10 +49,10 @@ describe("ReceptionistDashboardPage", () => {
       </AuthContext.Provider>,
     );
 
-    expect(html).toContain("Tiếp Nhận &amp; Điều Phối Khám");
-    expect(html).toContain("Danh Sách Chờ Khám");
+    expect(html).toContain("Tiếp nhận khám");
+    expect(html).toContain("Hàng đợi khám");
     expect(html).toContain("receptionist_emma");
-    expect(html).toContain("Chưa có bệnh nhân nào được chọn");
+    expect(html).toContain("Chưa chọn bệnh nhân");
 
     for (const forbidden of FORBIDDEN_PROTOTYPE_STRINGS) {
       expect(html).not.toContain(forbidden);

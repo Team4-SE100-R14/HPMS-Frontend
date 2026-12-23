@@ -49,7 +49,8 @@ describe("IdentityManagement", () => {
       />,
     );
 
-    expect(html).toContain("Tra cứu &amp; Quản trị tài khoản bệnh nhân");
+    expect(html).toContain("Tài khoản bệnh nhân");
+    expect(html).toContain("Tra cứu theo mã bệnh nhân.");
     expect(html).toContain("Mã bệnh nhân");
     expect(html).toContain("Tra cứu");
   });

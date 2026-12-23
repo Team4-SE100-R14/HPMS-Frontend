@@ -107,10 +107,10 @@ export default function IntakeTriagePanel({
               </span>
               <span>
                 <strong className="block font-heading text-sm text-sptt-red">
-                  CẤP CỨU (EMERGENCY)
+                  Cấp cứu
                 </strong>
                 <span className="mt-1 block text-xs leading-relaxed text-text-secondary">
-                  Ưu tiên 1. Tự động điều phối vào Khoa Cấp cứu.
+                  Ưu tiên 1 · Khoa Cấp cứu
                 </span>
               </span>
             </span>
@@ -140,10 +140,10 @@ export default function IntakeTriagePanel({
               </span>
               <span>
                 <strong className="block font-heading text-sm text-brand-deep">
-                  KHÔNG CẤP CỨU (NON-EMERGENCY)
+                  Khám thường
                 </strong>
                 <span className="mt-1 block text-xs leading-relaxed text-text-secondary">
-                  Ưu tiên 2. Tự động điều phối vào Phòng khám Ngoại trú.
+                  Ưu tiên 2 · Phòng khám Ngoại trú
                 </span>
               </span>
             </span>
@@ -157,15 +157,13 @@ export default function IntakeTriagePanel({
       </fieldset>
 
       <div>
-        <Label>Khoa/Phòng chỉ định (hệ thống tự động gán)</Label>
+        <Label>Khoa tiếp nhận</Label>
         <div
           className="rounded-xl border border-border-subtle bg-canvas p-4"
           aria-live="polite"
         >
           {!value.acuity ? (
-            <p className="text-sm font-medium text-text-muted">
-              — Chưa chọn phân loại —
-            </p>
+            <p className="text-sm font-medium text-text-muted">Chưa chọn</p>
           ) : emergency ? (
             <div>
               <div className="flex flex-wrap gap-2">
