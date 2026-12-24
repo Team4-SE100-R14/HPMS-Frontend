@@ -3,6 +3,25 @@ export {
   buildStaffUpdatePayload,
   type StaffProfileEditValues,
 } from "./adminAccountService";
+export {
+  BED_ID_MAX_LENGTH,
+  BED_ID_MIN_LENGTH,
+  BED_ROOM_MAX_LENGTH,
+  buildDepartmentUpdatePayload,
+  DEPARTMENT_CODE_MAX_LENGTH,
+  DEPARTMENT_CODE_MIN_LENGTH,
+  DEPARTMENT_CODE_PATTERN,
+  DEPARTMENT_NAME_MAX_LENGTH,
+  departmentService,
+  getBedCreationBlockReason,
+  getDeleteBlockers,
+  isHasBedsToggleLocked,
+  normalizeDepartment,
+  normalizeDepartmentCode,
+  validateBedForm,
+  validateDepartmentForm,
+  type DepartmentFormValues,
+} from "./departmentService";
 export { buildApiUrl, getApiBaseUrl } from "./apiConfig";
 export {
   ApiError,

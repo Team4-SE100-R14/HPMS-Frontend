@@ -2,6 +2,7 @@ import { useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import AdminOverviewPanel from "@/components/admin/AdminOverviewPanel"
 import AuditLogPage from "@/components/admin/AuditLogPage"
+import DepartmentManagement from "@/components/admin/DepartmentManagement"
 import IdentityManagement from "@/components/admin/IdentityManagement"
 import TopNav from "@/components/layout/TopNav"
 import ReportsPage, { type ReportId } from "@/components/reports/ReportsPage"
@@ -11,7 +12,7 @@ import { PATHS } from "@/router/paths"
 import { getLoginPathForRole } from "@/utils/session"
 
 type AdminGroupId = "overview" | "governance" | "analytics"
-type AdminTabId = "overview" | "accounts" | "audit" | ReportId
+type AdminTabId = "overview" | "accounts" | "departments" | "audit" | ReportId
 
 interface NavGroupConfig {
   id: AdminGroupId
@@ -33,6 +34,7 @@ const ADMIN_GROUPS: readonly NavGroupConfig[] = [
     icon: ShieldCheck,
     items: [
       { id: "accounts", label: "Tài khoản" },
+      { id: "departments", label: "Khoa / Phòng" },
       { id: "audit", label: "Nhật ký kiểm toán" },
     ],
   },
@@ -168,6 +170,7 @@ export default function AdminDashboardPage() {
           <AdminOverviewPanel onNavigateTab={(next) => setTab(next)} />
         )}
         {tab === "accounts" && <IdentityManagement currentUser={user} />}
+        {tab === "departments" && <DepartmentManagement />}
         {tab === "audit" && <AuditLogPage />}
         {isReportTab(tab) && (
           <ReportsPage

@@ -6,6 +6,7 @@ import FieldLabel from "@/components/ui/FieldLabel";
 import { Check, ShieldCheck, X } from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import TextInput from "@/components/ui/TextInput";
+import { useDepartments } from "@/hooks/useDepartments";
 import { adminAccountService } from "@/services/adminAccountService";
 import { ApiError, getDetailedErrorMessage } from "@/services/apiError";
 import type {
@@ -20,7 +21,6 @@ import {
   isValidPhoneNumber,
   STAFF_ROLE_META,
 } from "@/utils/adminAccounts";
-import { HOSPITAL_DEPARTMENTS } from "@/utils/departments";
 
 export interface CreateStaffModalProps {
   onClose: () => void;
@@ -32,6 +32,7 @@ export function CreateStaffModal({
   onCreated,
 }: CreateStaffModalProps) {
   const titleId = useId();
+  const { departments: departmentOptions } = useDepartments();
   const [role, setRole] = useState<CreatableStaffRole>("DOCTOR");
   const [fullName, setFullName] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
@@ -333,7 +334,7 @@ export function CreateStaffModal({
               Khoa / Phòng được phân công (chọn ít nhất 1)
             </FieldLabel>
             <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
-              {HOSPITAL_DEPARTMENTS.map((dept) => {
+              {departmentOptions.map((dept) => {
                 const checked = departmentCodes.includes(dept.code);
                 return (
                   <label

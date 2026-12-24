@@ -38,6 +38,7 @@ import { Notice } from "@/components/ui/Notice";
 import Pagination from "@/components/ui/Pagination";
 import TextInput from "@/components/ui/TextInput";
 import Tooltip from "@/components/ui/Tooltip";
+import { useDepartments } from "@/hooks/useDepartments";
 import { adminAccountService } from "@/services/adminAccountService";
 import { getErrorMessage, isAbortError } from "@/services/apiError";
 import { authService } from "@/services/authService";
@@ -55,7 +56,7 @@ import {
   formatAdminDateTime,
   STAFF_ROLE_META,
 } from "@/utils/adminAccounts";
-import { getDepartmentName, HOSPITAL_DEPARTMENTS } from "@/utils/departments";
+import { getDepartmentName } from "@/utils/departments";
 
 export type IdentityTab = "staff" | "patient";
 
@@ -127,6 +128,9 @@ export default function IdentityManagement({
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [reloadTick, setReloadTick] = useState(0);
+  const { departments: departmentOptions } = useDepartments({
+    activeOnly: false,
+  });
 
   // Action dialogs & notifications
   const [notice, setNotice] = useState<string | null>(null);
@@ -446,9 +450,9 @@ export default function IdentityManagement({
                     className={`${FILTER_CONTROL} text-xs`}
                   >
                     <option value="">Tất cả khoa / phòng</option>
-                    {HOSPITAL_DEPARTMENTS.map((dept) => (
+                    {departmentOptions.map((dept) => (
                       <option key={dept.code} value={dept.code}>
-                        {dept.name}
+                        {dept.isActive ? dept.name : `${dept.name} (ngừng hoạt động)`}
                       </option>
                     ))}
                   </select>
