@@ -226,3 +226,10 @@ export interface MfaVerifyPayload {
   isRecoveryCode?: boolean;
 }
 
+export interface WorkstationLockStatusResponse {
+  locked: boolean;
+  failedAttempts: number;
+  maxAttempts: number;
+  inactivityTimeoutSeconds: number;
+}
+

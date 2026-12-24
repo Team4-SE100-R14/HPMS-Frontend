@@ -88,26 +88,31 @@ describe("Doctor EXAM workspace components", () => {
       healthRecordId: "HS-26-0010",
       allergies: [
         {
+          allergyId: "DU-26-0001",
           activeIngredient: "Penicillin",
           severity: "ANAPHYLAXIS",
           manifestation: "Sốc phản vệ, khó thở",
           recordedDate: "2025-04-10",
         },
       ],
-      chronicConditions: [
-        {
-          icd10Code: "I10",
-          diseaseName: "Tăng huyết áp vô căn",
-          firstDiagnosedDate: "2024-01-12",
-          lastDiagnosedDate: "2026-10-05",
-        },
-      ],
       medicalHistory: [
         {
+          historyId: "TS-26-0001",
+          icd10Code: "I10",
+          conditionName: "Tăng huyết áp vô căn",
+          diagnosisDate: "2024-01-12",
+          description: "Theo dõi định kỳ",
+          status: "ONGOING",
+          chronicDisease: true,
+        },
+        {
+          historyId: "TS-26-0002",
+          icd10Code: null,
           conditionName: "Viêm dạ dày mạn",
           diagnosisDate: "2023-06-15",
           description: "Điều trị duy trì PPI",
           status: "ONGOING",
+          chronicDisease: false,
         },
       ],
     }

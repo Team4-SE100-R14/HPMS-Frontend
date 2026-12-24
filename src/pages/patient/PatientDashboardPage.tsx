@@ -853,7 +853,13 @@ export default function PatientDashboardPage({
                           <span className="caption-meta text-text-muted">
                             Ngày khám: {formatPortalDate(item.examDate)}
                           </span>
-                          <span className="caption-meta rounded-full bg-normal-bg px-2.5 py-0.5 font-medium text-normal">
+                          <span
+                            className={`caption-meta rounded-full px-2.5 py-0.5 font-medium ${
+                              item.status === "AUTO_LOCKED"
+                                ? "bg-warning-bg text-warning"
+                                : "bg-normal-bg text-normal"
+                            }`}
+                          >
                             {formatPortalStatus(item.status)}
                           </span>
                         </div>
@@ -1102,7 +1108,13 @@ export default function PatientDashboardPage({
                           <span className="caption-meta rounded-full bg-brand-surface px-2.5 py-0.5 font-medium text-brand-deep">
                             {formatParaclinicalServiceType(item.serviceType)}
                           </span>
-                          <span className="caption-meta rounded-full bg-normal-bg px-2.5 py-0.5 font-medium text-normal">
+                          <span
+                            className={`caption-meta rounded-full px-2.5 py-0.5 font-medium ${
+                              item.status === "AUTO_LOCKED"
+                                ? "bg-warning-bg text-warning"
+                                : "bg-normal-bg text-normal"
+                            }`}
+                          >
                             {formatPortalStatus(item.status)}
                           </span>
                         </div>

@@ -17,6 +17,7 @@ import {
   isAbortError,
   isEmergencyQueueItem,
   removeQueueItem,
+  subscribeWorkstationUnlockReconnect,
   upsertQueueItem,
 } from "@/services"
 import type { SseConnectionState } from "@/services/sseClient"
@@ -58,6 +59,7 @@ export default function PatientQueue({
   const [actionError, setActionError] = useState<string | null>(null)
   const [callingId, setCallingId] = useState<string | null>(null)
   const [streamState, setStreamState] = useState<SseConnectionState>("closed")
+  const [sseReconnectTick, setSseReconnectTick] = useState(0)
 
   const effectiveNonce = reloadNonce + refreshTrigger
   const loading = settledNonce !== effectiveNonce
@@ -100,6 +102,13 @@ export default function PatientQueue({
   }, [effectiveNonce, loadQueueAndMine])
 
   useEffect(() => {
+    return subscribeWorkstationUnlockReconnect(() => {
+      setSseReconnectTick((t) => t + 1)
+      setReloadNonce((n) => n + 1)
+    })
+  }, [])
+
+  useEffect(() => {
     const subscription = encounterService.subscribeQueueEvents({
       onStateChange: setStreamState,
       onQueued: (item) => {
@@ -108,9 +117,15 @@ export default function PatientQueue({
       onCalled: (called) => {
         setWaitingItems((prev) => removeQueueItem(prev, called.encounterId))
       },
+      onAutoLocked: (locked) => {
+        setWaitingItems((prev) => removeQueueItem(prev, locked.encounterId))
+        setMyEncounters((prev) =>
+          prev.filter((enc) => enc.encounterId !== locked.encounterId),
+        )
+      },
     })
     return () => subscription.close()
-  }, [])
+  }, [sseReconnectTick])
 
   const filteredPatients = useMemo(() => {
     return waitingItems.filter((item) => {
@@ -253,6 +268,11 @@ export default function PatientQueue({
                       <span className="rounded-full bg-info-bg px-2.5 py-0.5 text-xs font-semibold text-info">
                         {ENCOUNTER_STATUS_LABELS[enc.status] ?? enc.status}
                       </span>
+                      {enc.issuedTransferId && (
+                        <span className="rounded-full bg-warning-bg px-2.5 py-0.5 font-mono text-xs font-semibold text-warning">
+                          Chuyển viện: {enc.issuedTransferId}
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-text-muted">
                       Lý do khám: {enc.chiefComplaint}

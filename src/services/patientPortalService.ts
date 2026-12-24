@@ -63,6 +63,7 @@ const SERVICE_TYPE_LABELS: Readonly<Record<string, string>> = {
 
 const STATUS_LABELS: Readonly<Record<string, string>> = {
   COMPLETED: "Đã hoàn tất",
+  AUTO_LOCKED: "Kết thúc do quá 24 giờ",
   DISCHARGED: "Đã xuất viện",
   ACTIVE: "Đang sử dụng",
 };

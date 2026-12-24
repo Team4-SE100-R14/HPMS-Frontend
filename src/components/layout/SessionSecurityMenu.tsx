@@ -3,6 +3,10 @@ import { useNavigate } from "react-router-dom";
 import { ShieldCheck } from "@/components/ui/Icon";
 import { useAuth } from "@/hooks/useAuth";
 import { PATHS } from "@/router/paths";
+import {
+  notifyWorkstationLocked,
+  workstationLockService,
+} from "@/services/workstationLockService";
 import { isInternalRole } from "@/utils/session";
 
 export interface SessionMenuUser {
@@ -120,6 +124,21 @@ export function SessionSecurityMenu({
             <p className="caption-meta mt-1 text-text-muted">{subtitle}</p>
           </div>
           <div className="p-1">
+            {staffUser && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  void workstationLockService
+                    .lock()
+                    .then((nextStatus) => notifyWorkstationLocked(nextStatus))
+                    .catch(() => {});
+                }}
+                className="body-clinical w-full cursor-pointer rounded-lg px-3 py-2.5 text-left text-text-secondary transition-colors hover:bg-subsurface"
+              >
+                Khóa máy trạm tạm thời
+              </button>
+            )}
             <button
               type="button"
               onClick={handleOpenAccountSecurity}

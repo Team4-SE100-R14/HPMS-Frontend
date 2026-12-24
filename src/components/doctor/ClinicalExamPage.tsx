@@ -13,10 +13,10 @@ import {
   getDetailedErrorMessage,
   isAbortError,
   paraclinicalService,
+  transferService,
 } from "@/services"
 import type {
   AddendumResponse,
-  EncounterDisposition,
   ExaminationDiagnosis,
   ExaminationHealthRecordResponse,
   ExaminationResponse,
@@ -35,18 +35,18 @@ import ClinicalOrderResultModal from "./ClinicalOrderResultModal"
 import DoctorEncounterHeader from "./DoctorEncounterHeader"
 import HistoricalEncounterDrawer from "./HistoricalEncounterDrawer"
 import MedicalRecordAddendumModal from "./MedicalRecordAddendumModal"
+import OutpatientTransferModal from "./OutpatientTransferModal"
 import PatientHealthRecordPanel, {
   type RecentSignedEncounterSummary,
 } from "./PatientHealthRecordPanel"
 
-type SignOffDisposition = Exclude<EncounterDisposition, "INPATIENT_ADMISSION">
+type SignOffDisposition = "OUTPATIENT_COMPLETED"
 
 const DISPOSITION_OPTIONS: ReadonlyArray<{
   value: SignOffDisposition
   label: string
 }> = [
   { value: "OUTPATIENT_COMPLETED", label: "Khám xong, cho về kê đơn" },
-  { value: "TRANSFER_OUT", label: "Chuyển viện" },
 ]
 
 const STATUS_LABELS: Readonly<Record<string, string>> = {
@@ -54,6 +54,7 @@ const STATUS_LABELS: Readonly<Record<string, string>> = {
   IN_PROGRESS: "Đang khám",
   AWAITING_LAB: "Chờ kết quả CLS",
   COMPLETED: "Đã hoàn tất & khóa",
+  AUTO_LOCKED: "Kết thúc do quá 24 giờ",
 }
 
 const ORDER_STATUS_BADGE: Readonly<
@@ -215,6 +216,8 @@ export default function ClinicalExamPage({
   const [lookupError, setLookupError] = useState<string | null>(null)
 
   const [admissionOpen, setAdmissionOpen] = useState(false)
+  const [transferOpen, setTransferOpen] = useState(false)
+  const [issuedTransferId, setIssuedTransferId] = useState<string | null>(null)
   const [admittedRecord, setAdmittedRecord] = useState<{
     encounterId: string
     inpatientId: string
@@ -264,9 +267,19 @@ export default function ClinicalExamPage({
           if (isAbortError(err)) throw err
           return [] as AddendumResponse[]
         }),
+      transferService
+        .listByEncounter(encounterId, { signal: controller.signal })
+        .catch((err) => {
+          if (isAbortError(err)) throw err
+          return []
+        }),
     ])
-      .then(([exam, hrResult, orderList, addendaList]) => {
+      .then(([exam, hrResult, orderList, addendaList, transferList]) => {
         if (!active) return
+        setIssuedTransferId(
+          transferList.find((item) => item.status === "ISSUED")?.transferId ??
+            null,
+        )
         setExamState({
           settledKey: loadKey,
           examination: exam,
@@ -767,6 +780,19 @@ export default function ClinicalExamPage({
                   healthRecord={healthRecord}
                   loading={loading}
                   error={healthRecordError}
+                  editable={editable}
+                  onHealthRecordUpdated={() => {
+                    void encounterService
+                      .getExaminationHealthRecord(encounterId)
+                      .then((record) =>
+                        setExamState((prev) => ({
+                          ...prev,
+                          healthRecord: record,
+                          healthRecordError: null,
+                        })),
+                      )
+                      .catch(() => {})
+                  }}
                   recentSignedEncounters={recentSignedEncounters}
                   lookupLoading={lookupLoading}
                   lookupError={lookupError}
@@ -1082,12 +1108,18 @@ export default function ClinicalExamPage({
               {canAdmitInpatient(user.role) && patientSummary && (
                 <Button
                   variant="secondary"
-                  disabled={!editable || Boolean(admittedRecordId)}
+                  disabled={
+                    !editable ||
+                    Boolean(admittedRecordId) ||
+                    Boolean(issuedTransferId)
+                  }
                   onClick={() => setAdmissionOpen(true)}
                   title={
                     admittedRecordId
                       ? `Đang có bệnh án nội trú ${admittedRecordId}`
-                      : undefined
+                      : issuedTransferId
+                        ? `Đang có phiếu chuyển viện ${issuedTransferId}`
+                        : undefined
                   }
                 >
                   {admittedRecordId
@@ -1095,6 +1127,20 @@ export default function ClinicalExamPage({
                     : "Chỉ định nhập viện"}
                 </Button>
               )}
+              {patientSummary &&
+                examination &&
+                (examination.status === "IN_PROGRESS" ||
+                  examination.status === "AWAITING_LAB" ||
+                  Boolean(issuedTransferId)) && (
+                  <Button
+                    variant="secondary"
+                    onClick={() => setTransferOpen(true)}
+                  >
+                    {issuedTransferId
+                      ? `Phiếu chuyển viện: ${issuedTransferId}`
+                      : "Chuyển viện"}
+                  </Button>
+                )}
               <Button
                 variant="ghost"
                 className="border border-border-subtle"
@@ -1259,6 +1305,41 @@ export default function ClinicalExamPage({
             setNotice(
               `Đã tạo bệnh án nội trú ${record.inpatientId}. ${patientSummary.fullName} đã vào hàng chờ xếp giường (${record.treatmentDepartmentCode}).`,
             )
+          }}
+        />
+      )}
+
+      {transferOpen && examination && (
+        <OutpatientTransferModal
+          encounterId={examination.encounterId}
+          onClose={() => setTransferOpen(false)}
+          onChanged={(summary) => {
+            if (summary.status === "ISSUED") {
+              setIssuedTransferId(summary.transferId)
+              setNotice(
+                `Đã ký phiếu chuyển viện ${summary.transferId}. Phiếu khám vẫn mở cho đến khi xác nhận rời viện.`,
+              )
+            } else if (summary.status === "CANCELLED") {
+              setIssuedTransferId(null)
+              setNotice(
+                `Đã hủy phiếu chuyển viện ${summary.transferId}. Bạn có thể tiếp tục khám.`,
+              )
+            } else if (summary.status === "DEPARTED") {
+              setIssuedTransferId(null)
+              setExamState((prev) => ({
+                ...prev,
+                examination: prev.examination
+                  ? {
+                      ...prev.examination,
+                      status: "COMPLETED",
+                      editable: false,
+                    }
+                  : null,
+              }))
+              setNotice(
+                `Bệnh nhân đã rời viện theo phiếu ${summary.transferId}. Phiếu khám đã hoàn tất và khóa.`,
+              )
+            }
           }}
         />
       )}

@@ -83,7 +83,7 @@ describe("patientPortalService", () => {
           healthInsuranceNumber: "DN4791234567890",
           registrationDate: "2026-01-10",
           allergies: [],
-          chronicConditions: [],
+          medicalHistory: [],
         },
       }),
     );
@@ -364,7 +364,7 @@ describe("patientPortalService", () => {
         healthInsuranceNumber: null,
         registrationDate: "2026-01-01",
         allergies: [],
-        chronicConditions: [],
+        medicalHistory: [],
       }),
     ).toEqual(["CITIZEN_ID", "EMERGENCY_CONTACT_PHONE"]);
 

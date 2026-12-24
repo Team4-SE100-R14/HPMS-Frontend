@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { Toast } from "@/components/ui/Toast";
+import WorkstationLockOverlay from "@/components/security/WorkstationLockOverlay";
 import { getErrorMessage } from "@/services/apiError";
 import {
   confirmServerLogout,
@@ -133,6 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return (
     <AuthContext.Provider value={value}>
       {children}
+      <WorkstationLockOverlay />
       {logoutError && (
         <Toast
           tone="error"
