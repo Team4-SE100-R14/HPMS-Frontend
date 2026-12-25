@@ -212,11 +212,17 @@ export interface PatientPortalAllergy {
   recordedDate: ISODateString | null;
 }
 
-export interface PatientPortalChronicCondition {
-  icd10Code: string;
-  diseaseName: string;
-  firstDiagnosedDate: ISODateString | null;
-  lastDiagnosedDate: ISODateString | null;
+export type PatientPortalMedicalHistoryStatus =
+  | "ONGOING"
+  | "PAST"
+  | "TREATED";
+
+export interface PatientPortalMedicalHistoryItem {
+  icd10Code: string | null;
+  conditionName: string;
+  diagnosisDate: ISODateString | null;
+  status: PatientPortalMedicalHistoryStatus | string;
+  chronicDisease: boolean;
 }
 
 export interface PatientPortalEmergencyContact {
@@ -237,7 +243,7 @@ export interface PatientProfileResponse {
   healthInsuranceNumber: string | null;
   registrationDate: ISODateString | null;
   allergies: PatientPortalAllergy[];
-  chronicConditions: PatientPortalChronicCondition[];
+  medicalHistory: PatientPortalMedicalHistoryItem[];
 }
 
 export interface OwnUnmaskRequest {

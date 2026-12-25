@@ -573,7 +573,6 @@ describe("encounterService HTTP and SSE contracts", () => {
             patientId: "BN-26-0010",
             healthRecordId: "HS-26-0010",
             allergies: [],
-            chronicConditions: [],
             medicalHistory: [],
           },
         }),

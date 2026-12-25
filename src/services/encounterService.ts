@@ -6,16 +6,24 @@ import type {
   AddendumSubmitResult,
   CalledEncounterResponse,
   CreateEncounterRequest,
+  DeactivateAllergyRequest,
+  DeactivatedAllergyResponse,
+  EncounterAutoLockedEvent,
   EncounterCalledEvent,
   EncounterQueuedResponse,
   ExaminationHealthRecordResponse,
+  ExaminationMedicalHistoryItem,
   ExaminationResponse,
   Icd10SuggestionResponse,
   MyEncounterResponse,
   QueueItemResponse,
+  RecordAllergyRequest,
+  RecordedAllergyResponse,
+  RecordMedicalHistoryRequest,
   SaveExaminationRequest,
   SignedEncounterResponse,
   SignOffRequest,
+  UpdateMedicalHistoryRequest,
 } from "@/types/consultation";
 import { getDepartmentName } from "@/utils/departments";
 import type { ApiError } from "./apiError";
@@ -30,6 +38,7 @@ const ENCOUNTERS_BASE = "/v1/encounters";
 
 export const ENCOUNTER_QUEUED_EVENT = "ENCOUNTER_QUEUED";
 export const ENCOUNTER_CALL_EVENT = "ENCOUNTER_CALL";
+export const ENCOUNTER_AUTO_LOCKED_EVENT = "ENCOUNTER_AUTO_LOCKED";
 export const DEPARTMENT_EMERGENCY_CODE = "DEP_EMERGENCY";
 export const DEPARTMENT_OUTPATIENT_CODE = "DEP_OUTPATIENT";
 
@@ -47,6 +56,7 @@ export interface WaitingQueuePageResult {
 export interface SubscribeQueueEventsOptions {
   onQueued?: (item: QueueItemResponse) => void;
   onCalled?: (event: EncounterCalledEvent) => void;
+  onAutoLocked?: (event: EncounterAutoLockedEvent) => void;
   onStateChange?: (state: SseConnectionState) => void;
   onError?: (error: ApiError) => void;
   shared?: boolean;
@@ -327,6 +337,33 @@ function parseCalledEvent(rawData: string): EncounterCalledEvent | null {
   }
 }
 
+function parseAutoLockedEvent(
+  rawData: string,
+): EncounterAutoLockedEvent | null {
+  try {
+    const parsed: unknown = JSON.parse(rawData);
+    if (!isRecord(parsed)) return null;
+    if (
+      typeof parsed.encounterId !== "string" ||
+      typeof parsed.previousStatus !== "string" ||
+      typeof parsed.lockedAt !== "string"
+    ) {
+      return null;
+    }
+    return {
+      encounterId: parsed.encounterId,
+      departmentCode:
+        typeof parsed.departmentCode === "string" ? parsed.departmentCode : null,
+      queueNumber:
+        typeof parsed.queueNumber === "number" ? parsed.queueNumber : null,
+      previousStatus: parsed.previousStatus,
+      lockedAt: parsed.lockedAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
 interface SharedQueueSubscriber {
   options: SubscribeQueueEventsOptions;
 }
@@ -390,6 +427,15 @@ function attachSharedQueueSubscriber(
           if (called) {
             for (const sub of Array.from(sharedQueueHub.subscribers)) {
               sub.options.onCalled?.(called);
+            }
+          }
+          return;
+        }
+        if (event.event === ENCOUNTER_AUTO_LOCKED_EVENT) {
+          const locked = parseAutoLockedEvent(event.data);
+          if (locked) {
+            for (const sub of Array.from(sharedQueueHub.subscribers)) {
+              sub.options.onAutoLocked?.(locked);
             }
           }
         }
@@ -522,6 +568,48 @@ export const encounterService = {
     );
   },
 
+  recordAllergy(
+    encounterId: string,
+    payload: RecordAllergyRequest,
+  ): Promise<RecordedAllergyResponse> {
+    return httpClient.post<RecordedAllergyResponse>(
+      `${ENCOUNTERS_BASE}/${encodeURIComponent(encounterId.trim())}/health-record/allergies`,
+      payload,
+    );
+  },
+
+  deactivateAllergy(
+    encounterId: string,
+    allergyId: string,
+    payload: DeactivateAllergyRequest,
+  ): Promise<DeactivatedAllergyResponse> {
+    return httpClient.post<DeactivatedAllergyResponse>(
+      `${ENCOUNTERS_BASE}/${encodeURIComponent(encounterId.trim())}/health-record/allergies/${encodeURIComponent(allergyId.trim())}/deactivate`,
+      payload,
+    );
+  },
+
+  recordMedicalHistory(
+    encounterId: string,
+    payload: RecordMedicalHistoryRequest,
+  ): Promise<ExaminationMedicalHistoryItem> {
+    return httpClient.post<ExaminationMedicalHistoryItem>(
+      `${ENCOUNTERS_BASE}/${encodeURIComponent(encounterId.trim())}/health-record/medical-histories`,
+      payload,
+    );
+  },
+
+  updateMedicalHistory(
+    encounterId: string,
+    historyId: string,
+    payload: UpdateMedicalHistoryRequest,
+  ): Promise<ExaminationMedicalHistoryItem> {
+    return httpClient.patch<ExaminationMedicalHistoryItem>(
+      `${ENCOUNTERS_BASE}/${encodeURIComponent(encounterId.trim())}/health-record/medical-histories/${encodeURIComponent(historyId.trim())}`,
+      payload,
+    );
+  },
+
   /**
    * Search standardized ICD-10 diagnosis catalog (`GET /v1/icd10/search`).
    */
@@ -626,6 +714,13 @@ export const encounterService = {
           const called = parseCalledEvent(event.data);
           if (called) {
             options.onCalled?.(called);
+          }
+          return;
+        }
+        if (event.event === ENCOUNTER_AUTO_LOCKED_EVENT) {
+          const locked = parseAutoLockedEvent(event.data);
+          if (locked) {
+            options.onAutoLocked?.(locked);
           }
         }
       },

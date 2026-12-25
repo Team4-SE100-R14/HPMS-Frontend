@@ -122,12 +122,13 @@ describe("PatientProfileCard", () => {
         recordedDate: "2026-03-01",
       },
     ],
-    chronicConditions: [
+    medicalHistory: [
       {
         icd10Code: "I10",
-        diseaseName: "Tăng huyết áp vô căn",
-        firstDiagnosedDate: "2025-06-15",
-        lastDiagnosedDate: "2026-11-20",
+        conditionName: "Tăng huyết áp vô căn",
+        diagnosisDate: "2025-06-15",
+        status: "ONGOING",
+        chronicDisease: true,
       },
     ],
   };
@@ -192,7 +193,7 @@ describe("PatientProfileCard", () => {
         profile={{
           ...realProfile,
           allergies: [],
-          chronicConditions: [],
+          medicalHistory: [],
         }}
         fallbackName="Phạm Thị Hồng"
         fallbackId="BN-26-0999"
@@ -211,7 +212,7 @@ describe("PatientProfileCard", () => {
     expect(html).toContain("Thử lại");
     expect(html).toContain("Không thể giải mã số điện thoại");
     expect(html).toContain("Chưa ghi nhận tiền sử dị ứng thuốc.");
-    expect(html).toContain("Chưa ghi nhận bệnh lý mạn tính.");
+    expect(html).toContain("Chưa ghi nhận tiền sử bệnh lý.");
   });
 });
 

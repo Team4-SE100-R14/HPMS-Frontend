@@ -24,6 +24,15 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
     "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.",
   AUTH_012: "Mật khẩu hiện tại không đúng.",
   AUTH_013: "Mật khẩu mới phải khác mật khẩu hiện tại.",
+  AUTH_014:
+    "Máy trạm đang bị khóa. Vui lòng nhập mật khẩu để tiếp tục làm việc.",
+  AUTH_015: "Máy trạm hiện không ở trạng thái bị khóa.",
+  AUTH_016: "Mật khẩu mở khóa không đúng.",
+  AUTH_017:
+    "Bạn đã nhập sai mật khẩu mở khóa 5 lần liên tiếp. Phiên đăng nhập đã bị hủy, vui lòng đăng nhập lại kèm xác thực 2 bước.",
+  AUTH_018: "Chỉ tài khoản nhân viên mới được sử dụng tính năng khóa máy trạm.",
+  AUTH_019:
+    "Không thể kiểm tra trạng thái khóa máy trạm. Vui lòng thử lại sau.",
 
   // AccountErrorCode
   ACC_001: "Không tìm thấy nhân viên.",
@@ -52,7 +61,8 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   SYS_004: "Phương thức HTTP không được hỗ trợ.",
   SYS_005: "Thao tác với cơ sở dữ liệu thất bại.",
   SYS_006: "Tham số không hợp lệ.",
-  SYS_007: "Dữ liệu xung đột hoặc đã tồn tại.",
+  SYS_007:
+    "Dữ liệu xung đột, đã tồn tại hoặc vừa được yêu cầu khác cập nhật. Vui lòng thử lại.",
   SYS_008: "Cần đăng nhập hoặc phiên làm việc đã hết hạn.",
   SYS_009: "Bạn không có quyền thực hiện thao tác này.",
   SYS_010: "Bạn gửi quá nhiều yêu cầu. Vui lòng thử lại sau.",
@@ -132,6 +142,34 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
     "Bạn đang khám một bệnh nhân khác. Vui lòng hoàn tất lượt khám đó trước khi gọi bệnh nhân mới.",
   ENC_009:
     "Tài khoản chưa có hồ sơ nhân viên y tế nên chưa thể khám bệnh. Vui lòng liên hệ Quản trị viên.",
+  ENC_010:
+    "Dị ứng với hoạt chất này đã được ghi nhận ở mức độ tương đương hoặc nặng hơn.",
+  ENC_011:
+    "Bệnh này đã có trong tiền sử của bệnh nhân (trùng mã ICD-10 hoặc tên bệnh, cùng đang mắc hoặc cùng ngày chẩn đoán).",
+  ENC_012:
+    "Hồ sơ sức khỏe của bệnh nhân đang bị khóa nên không thể ghi hoặc sửa tiền sử.",
+  ENC_013:
+    "Không tìm thấy mục này trong hồ sơ của bệnh nhân, hoặc mục đã ngưng áp dụng.",
+
+  // TransferErrorCode (Outpatient hospital transfer)
+  TRF_001: "Không tìm thấy phiếu chuyển viện.",
+  TRF_002: "Đã có phiếu chuyển viện đang hiệu lực cho lượt khám này.",
+  TRF_003:
+    "Phiếu chuyển viện đã hủy hoặc bệnh nhân đã rời viện nên không thể thực hiện thao tác này.",
+  TRF_004:
+    "Chỉ lập phiếu chuyển viện được cho lượt khám đang khám hoặc đang chờ kết quả cận lâm sàng.",
+  TRF_005:
+    "Khóa chống gửi trùng này đã được dùng cho một phiếu chuyển viện có nội dung khác.",
+  TRF_006:
+    "Không thể ký hoàn tất với kết quả chuyển viện. Vui lòng lập phiếu chuyển viện và xác nhận rời viện.",
+  TRF_007:
+    "Bệnh nhân còn phiếu chuyển viện đang hiệu lực. Vui lòng xác nhận rời viện hoặc hủy phiếu trước.",
+  TRF_008:
+    "Chuyển viện cấp cứu phải có kết quả kiểm tra cuối và xác nhận phương tiện đủ thiết bị, thuốc cấp cứu.",
+  TRF_009:
+    "Phiếu khám phải có triệu chứng lâm sàng và chẩn đoán ICD-10 trước khi lập phiếu chuyển viện.",
+  TRF_010:
+    "Phải xác nhận đã thông báo mức hưởng bảo hiểm y tế khi người bệnh tự yêu cầu chuyển viện.",
 
   // ClinicalErrorCode (UC-EXAM-01..04)
   CLI_001: "Không tìm thấy lượt khám.",
@@ -275,7 +313,7 @@ const HTTP_STATUS_MESSAGES: Readonly<Record<number, string>> = {
   404: "Không tìm thấy tài nguyên yêu cầu.",
   408: "Yêu cầu quá thời gian chờ. Vui lòng thử lại.",
   409: "Dữ liệu xung đột hoặc đã tồn tại.",
-  423: "Tài khoản đang bị tạm khóa. Vui lòng thử lại sau hoặc liên hệ Quản trị viên.",
+  423: "Máy trạm đang bị khóa hoặc tài nguyên tạm khóa. Vui lòng mở khóa hoặc thử lại sau.",
   429: "Bạn gửi quá nhiều yêu cầu. Vui lòng thử lại sau ít phút.",
   500: "Hệ thống đang gặp sự cố. Vui lòng thử lại sau.",
   502: "Không thể kết nối đến máy chủ dịch vụ. Vui lòng thử lại sau.",

@@ -16,7 +16,8 @@ export type EncounterStatus =
   | "WAITING"
   | "IN_PROGRESS"
   | "AWAITING_LAB"
-  | "COMPLETED";
+  | "COMPLETED"
+  | "AUTO_LOCKED";
 
 /**
  * Triage acuity categorization.
@@ -195,6 +196,14 @@ export interface MyEncounterPatient {
   gender: string;
 }
 
+export interface EncounterAutoLockedEvent {
+  encounterId: string;
+  departmentCode: string | null;
+  queueNumber: number | null;
+  previousStatus: string;
+  lockedAt: ISODateTimeString;
+}
+
 export interface MyEncounterResponse {
   encounterId: string;
   status: EncounterStatus | string;
@@ -203,6 +212,7 @@ export interface MyEncounterResponse {
   queueNumber: number | null;
   departmentCode: string | null;
   startedAt: ISODateTimeString | null;
+  issuedTransferId: string | null;
 }
 
 export interface ExaminationDiagnosis {
@@ -239,26 +249,23 @@ export type ExaminationAllergySeverity =
   | "ANAPHYLAXIS";
 
 export interface ExaminationAllergy {
+  allergyId: string;
   activeIngredient: string;
   severity: ExaminationAllergySeverity | string;
   manifestation: string | null;
   recordedDate: string | null;
 }
 
-export interface ExaminationChronicCondition {
-  icd10Code: string;
-  diseaseName: string;
-  firstDiagnosedDate: string | null;
-  lastDiagnosedDate: string | null;
-}
-
 export type ExaminationMedicalHistoryStatus = "ONGOING" | "PAST" | "TREATED";
 
 export interface ExaminationMedicalHistoryItem {
+  historyId: string;
+  icd10Code: string | null;
   conditionName: string;
   diagnosisDate: string | null;
   description: string | null;
   status: ExaminationMedicalHistoryStatus | string;
+  chronicDisease: boolean;
 }
 
 export interface ExaminationHealthRecordResponse {
@@ -266,8 +273,46 @@ export interface ExaminationHealthRecordResponse {
   patientId: string;
   healthRecordId: string;
   allergies: ExaminationAllergy[];
-  chronicConditions: ExaminationChronicCondition[];
   medicalHistory: ExaminationMedicalHistoryItem[];
+}
+
+export interface RecordAllergyRequest {
+  activeIngredient: string;
+  severity: ExaminationAllergySeverity;
+  clinicalManifestation?: string | null;
+  recordedDate?: string | null;
+}
+
+export interface RecordedAllergyResponse {
+  allergyId: string;
+  activeIngredient: string;
+  severity: ExaminationAllergySeverity | string;
+  manifestation: string | null;
+  recordedDate: string | null;
+  matchesFormulary: boolean;
+}
+
+export interface DeactivateAllergyRequest {
+  reason: string;
+}
+
+export interface DeactivatedAllergyResponse {
+  allergyId: string;
+  activeIngredient: string;
+  deactivatedAt: ISODateTimeString;
+}
+
+export interface RecordMedicalHistoryRequest {
+  icd10Code?: string | null;
+  conditionName?: string | null;
+  diagnosisDate: string;
+  description?: string | null;
+  status: ExaminationMedicalHistoryStatus;
+}
+
+export interface UpdateMedicalHistoryRequest {
+  status?: ExaminationMedicalHistoryStatus;
+  description?: string;
 }
 
 export interface Icd10SuggestionResponse {

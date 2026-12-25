@@ -122,8 +122,12 @@ export const authService = {
     );
   },
 
-  logout(request: LogoutRequest = {}): Promise<void> {
+  logout(
+    request: LogoutRequest = {},
+    options?: { omitAuth?: boolean },
+  ): Promise<void> {
     return httpClient.post<void>(`${AUTH_BASE}/logout`, request, {
+      skipAuth: options?.omitAuth,
       skipRefresh: true,
     });
   },

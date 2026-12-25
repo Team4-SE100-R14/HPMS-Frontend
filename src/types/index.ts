@@ -15,4 +15,5 @@ export * from "./paraclinical";
 export * from "./inpatient";
 export * from "./analytics";
 export * from "./department";
+export * from "./transfer";
 

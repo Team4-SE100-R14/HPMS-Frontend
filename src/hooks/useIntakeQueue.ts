@@ -12,6 +12,7 @@ import {
 } from "@/services/encounterService";
 import type { SseConnectionState } from "@/services/sseClient";
 import { getAccessToken } from "@/services/tokenStore";
+import { subscribeWorkstationUnlockReconnect } from "@/services/workstationLockEvents";
 import type {
   EncounterCalledEvent,
   QueueItemResponse,
@@ -310,6 +311,38 @@ export default function useIntakeQueue(
           };
         });
       },
+      onAutoLocked: (lockedEvent) => {
+        if (!isMountedRef.current) return;
+        if (
+          department &&
+          lockedEvent.departmentCode &&
+          lockedEvent.departmentCode !== department
+        ) {
+          return;
+        }
+        setQueueState((current) => {
+          const hadItem = current.items.some(
+            (row) => row.encounterId === lockedEvent.encounterId,
+          );
+          const nextItems = removeQueueItem(
+            current.items,
+            lockedEvent.encounterId,
+          );
+          const nextTotal = hadItem
+            ? Math.max(0, current.totalElements - 1)
+            : current.totalElements;
+          return {
+            ...current,
+            items: nextItems,
+            totalElements: nextTotal,
+          };
+        });
+      },
+    });
+
+    const unsubscribeUnlock = subscribeWorkstationUnlockReconnect(() => {
+      if (!isMountedRef.current) return;
+      void loadQueue(true);
     });
 
     // Keep relative wait times current without polling the backend.
@@ -320,6 +353,7 @@ export default function useIntakeQueue(
     return () => {
       globalThis.clearTimeout(initialFetchTimer);
       subscription.close();
+      unsubscribeUnlock();
       globalThis.clearInterval(tickTimer);
     };
   }, [canConnect, department, loadQueue]);

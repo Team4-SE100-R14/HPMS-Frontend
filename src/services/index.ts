@@ -106,6 +106,7 @@ export { createIdempotencyKey } from "./idempotency";
 export {
   DEPARTMENT_EMERGENCY_CODE,
   DEPARTMENT_OUTPATIENT_CODE,
+  ENCOUNTER_AUTO_LOCKED_EVENT,
   ENCOUNTER_CALL_EVENT,
   ENCOUNTER_QUEUED_EVENT,
   encounterService,
@@ -121,6 +122,32 @@ export {
   type WaitingQueuePageResult,
   type WaitingQueueQueryParams,
 } from "./encounterService";
+export {
+  ESCORT_TITLE_OPTIONS,
+  getEscortTitleLabel,
+  getTransferReasonLabel,
+  getTransferValidityLabel,
+  getTransportLabel,
+  TRANSFER_CANCEL_REASON_MAX_LENGTH,
+  TRANSFER_CANCEL_REASON_MIN_LENGTH,
+  TRANSFER_REASON_OPTIONS,
+  TRANSFER_STATUS_META,
+  TRANSFER_TEXT_MAX_LENGTH,
+  TRANSFER_TEXT_MIN_LENGTH,
+  TRANSFER_VALIDITY_OPTIONS,
+  transferService,
+  TRANSPORT_OPTIONS,
+  validateSignTransferRequest,
+} from "./transferService";
+export {
+  notifyWorkstationLocked,
+  notifyWorkstationUnlocked,
+  notifyWorkstationUnlockReconnect,
+  shouldOmitAuthForWorkstationCall,
+  subscribeWorkstationLock,
+  subscribeWorkstationUnlockReconnect,
+  workstationLockService,
+} from "./workstationLockService";
 export {
   buildQuantitativeMetricsResult,
   formatParaclinicalStatusLabel,

@@ -7,6 +7,7 @@ import {
   notifySessionExpired,
   runSingleFlightRefresh,
 } from "./tokenStore";
+import { notifyWorkstationLocked } from "./workstationLockEvents";
 
 export type QueryParamPrimitive = string | number | boolean;
 
@@ -253,7 +254,15 @@ async function executeRaw<R>(
 
     if (!response.ok) {
       const parsed = await parseResponseBody(response, signal);
-      throw parseBaseResponseError(response.status, parsed);
+      const apiError = parseBaseResponseError(response.status, parsed);
+      if (
+        apiError.status === 423 &&
+        apiError.errorCode === "AUTH_014" &&
+        !path.includes("/v1/auth/workstation/")
+      ) {
+        notifyWorkstationLocked();
+      }
+      throw apiError;
     }
 
     return await readSuccess(response, signal);

@@ -347,35 +347,50 @@ export default function PatientProfileCard({
                       strokeWidth={1.75}
                       className="h-4 w-4 text-brand-deep"
                     />
-                    Bệnh mạn tính
+                    Tiền sử bệnh
                   </h2>
                   <span className="caption-meta rounded-full bg-subsurface px-2.5 py-0.5 font-semibold text-text-secondary">
-                    {profile.chronicConditions.length}
+                    {profile.medicalHistory.length}
                   </span>
                 </div>
-                {profile.chronicConditions.length === 0 ? (
+                {profile.medicalHistory.length === 0 ? (
                   <p className="body-clinical mt-3 text-text-muted">
-                    Chưa ghi nhận bệnh lý mạn tính.
+                    Chưa ghi nhận tiền sử bệnh lý.
                   </p>
                 ) : (
                   <ul className="mt-3 space-y-2.5">
-                    {profile.chronicConditions.map((condition) => (
+                    {profile.medicalHistory.map((item, index) => (
                       <li
-                        key={condition.icd10Code}
+                        key={`${item.icd10Code ?? item.conditionName}-${item.diagnosisDate ?? index}`}
                         className="rounded-lg border border-border-subtle bg-subsurface/40 p-3"
                       >
-                        <div className="flex flex-wrap items-baseline gap-2">
-                          <span className="mono-data rounded bg-brand-surface px-2 py-0.5 text-xs font-bold text-brand-deep">
-                            {condition.icd10Code}
-                          </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {item.icd10Code && (
+                            <span className="mono-data rounded bg-brand-surface px-2 py-0.5 text-xs font-bold text-brand-deep">
+                              {item.icd10Code}
+                            </span>
+                          )}
                           <span className="font-semibold text-text-primary">
-                            {condition.diseaseName}
+                            {item.conditionName}
+                          </span>
+                          {item.chronicDisease && (
+                            <span className="caption-meta rounded-full bg-warning-bg px-2 py-0.5 font-semibold text-warning">
+                              Mạn tính
+                            </span>
+                          )}
+                          <span className="caption-meta rounded-full bg-subsurface px-2 py-0.5 font-semibold text-text-secondary">
+                            {item.status === "ONGOING"
+                              ? "Đang mắc"
+                              : item.status === "TREATED"
+                                ? "Đã điều trị"
+                                : item.status === "PAST"
+                                  ? "Tiền sử"
+                                  : item.status}
                           </span>
                         </div>
                         <p className="caption-meta mt-1.5 text-text-muted">
-                          Chẩn đoán đầu:{" "}
-                          {formatPortalDate(condition.firstDiagnosedDate)} · Gần
-                          nhất: {formatPortalDate(condition.lastDiagnosedDate)}
+                          Ngày chẩn đoán:{" "}
+                          {formatPortalDate(item.diagnosisDate)}
                         </p>
                       </li>
                     ))}

@@ -7,12 +7,20 @@ import {
   Clock,
   Eye,
   FileText,
+  Plus,
   Search,
   ShieldCheck,
 } from "@/components/ui/Icon"
 import { Notice } from "@/components/ui/Notice"
-import { TextInput } from "@/components/ui/TextInput"
-import type { ExaminationHealthRecordResponse } from "@/types/consultation"
+import { TextArea, TextInput } from "@/components/ui/TextInput"
+import { getDetailedErrorMessage } from "@/services/apiError"
+import { encounterService } from "@/services/encounterService"
+import type {
+  ExaminationAllergySeverity,
+  ExaminationHealthRecordResponse,
+  ExaminationMedicalHistoryItem,
+  ExaminationMedicalHistoryStatus,
+} from "@/types/consultation"
 
 type HealthTab = "history" | "encounters"
 
@@ -51,10 +59,31 @@ const HISTORY_STATUS_META: Readonly<
   TREATED: { label: "Đã điều trị", badgeClass: "bg-normal-bg text-normal" },
 }
 
+const SEVERITY_OPTIONS: ReadonlyArray<{
+  value: ExaminationAllergySeverity
+  label: string
+}> = [
+  { value: "MILD", label: "Nhẹ" },
+  { value: "MODERATE", label: "Trung bình" },
+  { value: "SEVERE", label: "Nặng" },
+  { value: "ANAPHYLAXIS", label: "Sốc phản vệ" },
+]
+
+const HISTORY_STATUS_OPTIONS: ReadonlyArray<{
+  value: ExaminationMedicalHistoryStatus
+  label: string
+}> = [
+  { value: "ONGOING", label: "Đang mắc" },
+  { value: "PAST", label: "Tiền sử" },
+  { value: "TREATED", label: "Đã điều trị" },
+]
+
 export default function PatientHealthRecordPanel({
   healthRecord,
   loading,
   error,
+  editable = false,
+  onHealthRecordUpdated,
   recentSignedEncounters = [],
   lookupLoading = false,
   lookupError = null,
@@ -63,6 +92,8 @@ export default function PatientHealthRecordPanel({
   healthRecord: ExaminationHealthRecordResponse | null
   loading: boolean
   error: string | null
+  editable?: boolean
+  onHealthRecordUpdated?: () => void
   recentSignedEncounters?: readonly RecentSignedEncounterSummary[]
   lookupLoading?: boolean
   lookupError?: string | null
@@ -70,6 +101,38 @@ export default function PatientHealthRecordPanel({
 }) {
   const [activeTab, setActiveTab] = useState<HealthTab>("history")
   const [encounterIdQuery, setEncounterIdQuery] = useState("")
+  const [panelError, setPanelError] = useState("")
+  const [panelNotice, setPanelNotice] = useState("")
+  const [submitting, setSubmitting] = useState(false)
+
+  // Add allergy form
+  const [showAllergyForm, setShowAllergyForm] = useState(false)
+  const [allergyIngredient, setAllergyIngredient] = useState("")
+  const [allergySeverity, setAllergySeverity] =
+    useState<ExaminationAllergySeverity>("MODERATE")
+  const [allergyManifestation, setAllergyManifestation] = useState("")
+
+  // Deactivate allergy state
+  const [deactivatingId, setDeactivatingId] = useState<string | null>(null)
+  const [deactivateReason, setDeactivateReason] = useState("")
+
+  // Add medical history form
+  const [showHistoryForm, setShowHistoryForm] = useState(false)
+  const [historyIcd10, setHistoryIcd10] = useState("")
+  const [historyCondition, setHistoryCondition] = useState("")
+  const [historyDate, setHistoryDate] = useState(() =>
+    new Date().toISOString().slice(0, 10),
+  )
+  const [historyStatus, setHistoryStatus] =
+    useState<ExaminationMedicalHistoryStatus>("ONGOING")
+  const [historyDescription, setHistoryDescription] = useState("")
+
+  // Edit medical history state
+  const [editingHistory, setEditingHistory] =
+    useState<ExaminationMedicalHistoryItem | null>(null)
+  const [editStatus, setEditStatus] =
+    useState<ExaminationMedicalHistoryStatus>("ONGOING")
+  const [editDescription, setEditDescription] = useState("")
 
   if (loading) {
     return (
@@ -93,10 +156,10 @@ export default function PatientHealthRecordPanel({
     )
   }
 
-  const allergies = healthRecord.allergies
-  const chronicConditions = healthRecord.chronicConditions
-  const medicalHistory = healthRecord.medicalHistory
-  const historyTotal = chronicConditions.length + medicalHistory.length
+  const allergies = healthRecord.allergies ?? []
+  const medicalHistory = healthRecord.medicalHistory ?? []
+  const chronicCount = medicalHistory.filter((item) => item.chronicDisease).length
+  const historyTotal = medicalHistory.length
 
   const handleLookupSubmit = (event: FormEvent) => {
     event.preventDefault()
@@ -105,116 +168,336 @@ export default function PatientHealthRecordPanel({
     onLookupEncounter(clean)
   }
 
+  const handleRecordAllergy = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!allergyIngredient.trim() || submitting) return
+    setSubmitting(true)
+    setPanelError("")
+    setPanelNotice("")
+    try {
+      const recorded = await encounterService.recordAllergy(
+        healthRecord.encounterId,
+        {
+          activeIngredient: allergyIngredient.trim(),
+          severity: allergySeverity,
+          clinicalManifestation: allergyManifestation.trim() || null,
+        },
+      )
+      setAllergyIngredient("")
+      setAllergyManifestation("")
+      setShowAllergyForm(false)
+      setPanelNotice(
+        recorded.matchesFormulary
+          ? `Đã ghi nhận dị ứng hoạt chất ${recorded.activeIngredient}. Đơn thuốc nháp (nếu có) cần kiểm tra an toàn lại.`
+          : `Đã ghi nhận dị ứng ${recorded.activeIngredient}. Lưu ý: hoạt chất này chưa khớp danh mục thuốc kê đơn hiện hành.`,
+      )
+      onHealthRecordUpdated?.()
+    } catch (err) {
+      setPanelError(getDetailedErrorMessage(err))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleDeactivateAllergy = async (allergyId: string) => {
+    if (!deactivateReason.trim() || submitting) return
+    setSubmitting(true)
+    setPanelError("")
+    setPanelNotice("")
+    try {
+      const res = await encounterService.deactivateAllergy(
+        healthRecord.encounterId,
+        allergyId,
+        { reason: deactivateReason.trim() },
+      )
+      setDeactivatingId(null)
+      setDeactivateReason("")
+      setPanelNotice(
+        `Đã ngưng áp dụng dị ứng ${res.activeIngredient}. Đơn thuốc nháp (nếu có) cần kiểm tra an toàn lại.`,
+      )
+      onHealthRecordUpdated?.()
+    } catch (err) {
+      setPanelError(getDetailedErrorMessage(err))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleRecordHistory = async (event: FormEvent) => {
+    event.preventDefault()
+    const icd = historyIcd10.trim()
+    const cond = historyCondition.trim()
+    if ((!icd && !cond) || !historyDate || submitting) {
+      setPanelError("Cần nhập mã ICD-10 hoặc tên bệnh và ngày chẩn đoán.")
+      return
+    }
+    setSubmitting(true)
+    setPanelError("")
+    setPanelNotice("")
+    try {
+      const saved = await encounterService.recordMedicalHistory(
+        healthRecord.encounterId,
+        {
+          icd10Code: icd || null,
+          conditionName: icd ? null : cond,
+          diagnosisDate: historyDate,
+          status: historyStatus,
+          description: historyDescription.trim() || null,
+        },
+      )
+      setHistoryIcd10("")
+      setHistoryCondition("")
+      setHistoryDescription("")
+      setShowHistoryForm(false)
+      setPanelNotice(`Đã ghi nhận tiền sử bệnh: ${saved.conditionName}.`)
+      onHealthRecordUpdated?.()
+    } catch (err) {
+      setPanelError(getDetailedErrorMessage(err))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleUpdateHistory = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!editingHistory || submitting) return
+    setSubmitting(true)
+    setPanelError("")
+    setPanelNotice("")
+    try {
+      await encounterService.updateMedicalHistory(
+        healthRecord.encounterId,
+        editingHistory.historyId,
+        {
+          status: editStatus,
+          description: editDescription.trim(),
+        },
+      )
+      setEditingHistory(null)
+      setPanelNotice(`Đã cập nhật tiền sử bệnh: ${editingHistory.conditionName}.`)
+      onHealthRecordUpdated?.()
+    } catch (err) {
+      setPanelError(getDetailedErrorMessage(err))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   return (
     <div className="space-y-5">
+      {panelError && <Notice tone="error">{panelError}</Notice>}
+      {panelNotice && <Notice tone="success">{panelNotice}</Notice>}
+
       {allergies.length > 0 ? (
         <div
           role="alert"
           className="rounded-xl border border-critical-border bg-critical-bg p-4 text-critical"
         >
-          <div className="flex items-start gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-critical text-surface">
-              <AlertTriangle
-                aria-hidden="true"
-                strokeWidth={1.75}
-                className="h-5 w-5"
-              />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-bold">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-critical text-surface">
+                <AlertTriangle
+                  aria-hidden="true"
+                  strokeWidth={1.75}
+                  className="h-5 w-5"
+                />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-bold">
                   Cảnh báo dị ứng thuốc ({allergies.length})
-                </span>
-                <span className="text-xs font-medium opacity-90">
-                  Tự động cảnh báo khi kê đơn
-                </span>
-              </div>
-              <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
-                {allergies.map((item, idx) => {
-                  const meta = SEVERITY_META[item.severity] ?? {
-                    label: item.severity,
-                    badgeClass: "bg-subsurface text-text-secondary",
-                  }
-                  return (
-                    <div
-                      key={`${item.activeIngredient}-${idx}`}
-                      className="rounded-lg border border-critical-border/60 bg-surface/90 p-3 text-text-primary"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-bold text-critical">
-                          {item.activeIngredient}
-                        </span>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {allergies.map((allergy, idx) => {
+                    const meta = SEVERITY_META[allergy.severity] ?? {
+                      label: allergy.severity,
+                      badgeClass: "bg-critical/10 text-critical",
+                    }
+                    return (
+                      <span
+                        key={allergy.allergyId ?? `${allergy.activeIngredient}-${idx}`}
+                        className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-critical-border bg-surface px-2.5 py-1 text-xs font-medium text-text-primary"
+                      >
+                        <strong className="text-critical">
+                          {allergy.activeIngredient}
+                        </strong>
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${meta.badgeClass}`}
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${meta.badgeClass}`}
                         >
                           {meta.label}
                         </span>
-                      </div>
-                      {item.manifestation && (
-                        <div className="mt-1 text-xs text-text-secondary">
-                          {item.manifestation}
-                        </div>
-                      )}
-                      {item.recordedDate && (
-                        <div className="mt-1 font-mono text-[11px] text-text-muted">
-                          Ghi nhận: {item.recordedDate}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
+                        {allergy.manifestation && (
+                          <span className="text-text-muted">
+                            — {allergy.manifestation}
+                          </span>
+                        )}
+                        {editable && allergy.allergyId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeactivatingId(allergy.allergyId)
+                              setDeactivateReason("")
+                            }}
+                            className="ml-1 cursor-pointer rounded px-1.5 py-0.5 text-[10px] font-semibold text-text-muted hover:bg-subsurface hover:text-critical"
+                          >
+                            Ngưng áp dụng
+                          </button>
+                        )}
+                      </span>
+                    )
+                  })}
+                </div>
               </div>
             </div>
+            {editable && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setShowAllergyForm((prev) => !prev)}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Ghi dị ứng
+              </Button>
+            )}
           </div>
+
+          {deactivatingId && (
+            <div className="mt-3 flex flex-wrap items-end gap-2 rounded-lg border border-critical-border bg-surface p-3 text-text-primary">
+              <div className="min-w-52 flex-1">
+                <label className="mb-1 block text-xs font-semibold">
+                  Lý do ngưng áp dụng dị ứng (bắt buộc)
+                </label>
+                <TextInput
+                  value={deactivateReason}
+                  onChange={(e) => setDeactivateReason(e.target.value)}
+                  maxLength={500}
+                  placeholder="Ví dụ: Ghi nhầm hoạt chất từ lời khai trước"
+                  className="py-1.5 text-xs"
+                />
+              </div>
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={submitting || !deactivateReason.trim()}
+                onClick={() => void handleDeactivateAllergy(deactivatingId)}
+              >
+                Xác nhận ngưng
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={submitting}
+                onClick={() => setDeactivatingId(null)}
+              >
+                Hủy
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
-        <div className="flex items-center gap-3 rounded-xl border border-normal/20 bg-normal-bg p-4 text-normal">
-          <Check aria-hidden="true" strokeWidth={1.75} className="h-5 w-5 shrink-0" />
-          <span className="text-sm font-semibold">
-            Chưa ghi nhận tiền sử dị ứng thuốc hoặc thực phẩm.
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-normal/25 bg-normal-bg px-4 py-3 text-sm text-normal">
+          <div className="flex items-center gap-2.5">
+            <Check aria-hidden="true" strokeWidth={2} className="h-4 w-4" />
+            <span>Chưa ghi nhận tiền sử dị ứng thuốc trong hồ sơ sức khỏe.</span>
+          </div>
+          {editable && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setShowAllergyForm((prev) => !prev)}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Ghi dị ứng
+            </Button>
+          )}
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1 border-b border-border-subtle">
+      {editable && showAllergyForm && (
+        <form
+          onSubmit={(e) => void handleRecordAllergy(e)}
+          className="grid gap-3 rounded-xl border border-border-subtle bg-subsurface/50 p-4 sm:grid-cols-2"
+        >
+          <TextInput
+            label="Hoạt chất dị ứng"
+            required
+            maxLength={255}
+            value={allergyIngredient}
+            onChange={(e) => setAllergyIngredient(e.target.value)}
+            placeholder="Ví dụ: Penicillin"
+            className="py-2 text-xs"
+          />
+          <div>
+            <label className="mb-2 block text-sm font-medium text-text-secondary">
+              Mức độ <span className="text-critical">*</span>
+            </label>
+            <select
+              value={allergySeverity}
+              onChange={(e) =>
+                setAllergySeverity(e.target.value as ExaminationAllergySeverity)
+              }
+              className="w-full rounded-lg border border-border-subtle bg-canvas px-3 py-2 text-xs text-text-primary"
+            >
+              {SEVERITY_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="sm:col-span-2">
+            <TextInput
+              label="Biểu hiện lâm sàng"
+              maxLength={2000}
+              value={allergyManifestation}
+              onChange={(e) => setAllergyManifestation(e.target.value)}
+              placeholder="Ví dụ: Nổi mề đay, khó thở..."
+              className="py-2 text-xs"
+            />
+          </div>
+          <div className="flex justify-end gap-2 sm:col-span-2">
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={submitting}
+              onClick={() => setShowAllergyForm(false)}
+            >
+              Hủy
+            </Button>
+            <Button
+              size="sm"
+              type="submit"
+              disabled={submitting || !allergyIngredient.trim()}
+            >
+              {submitting ? "Đang lưu..." : "Lưu dị ứng"}
+            </Button>
+          </div>
+        </form>
+      )}
+
+      <div className="flex flex-wrap gap-2 border-b border-border-subtle">
         <button
           type="button"
           onClick={() => setActiveTab("history")}
-          className={`inline-flex items-center gap-2 rounded-t-lg px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+          className={`cursor-pointer border-b-2 px-3 py-2 text-sm font-semibold transition-colors ${
             activeTab === "history"
-              ? "border-b-2 border-brand-primary bg-brand-surface text-brand-deep"
-              : "text-text-muted hover:bg-subsurface hover:text-text-primary"
+              ? "border-brand-primary text-brand-deep"
+              : "border-transparent text-text-muted hover:text-text-primary"
           }`}
         >
-          <span>Bệnh mạn tính &amp; Tiền sử</span>
-          <span
-            className={`rounded-full px-2 py-0.5 font-mono text-xs ${
-              activeTab === "history"
-                ? "bg-brand-primary text-surface"
-                : "bg-subsurface text-text-secondary"
-            }`}
-          >
-            {historyTotal}
-          </span>
+          Tiền sử bệnh ({historyTotal})
         </button>
         <button
           type="button"
           onClick={() => setActiveTab("encounters")}
-          className={`inline-flex items-center gap-2 rounded-t-lg px-3.5 py-2.5 text-sm font-semibold transition-colors ${
+          className={`cursor-pointer border-b-2 px-3 py-2 text-sm font-semibold transition-colors ${
             activeTab === "encounters"
-              ? "border-b-2 border-brand-primary bg-brand-surface text-brand-deep"
-              : "text-text-muted hover:bg-subsurface hover:text-text-primary"
+              ? "border-brand-primary text-brand-deep"
+              : "border-transparent text-text-muted hover:text-text-primary"
           }`}
         >
-          <span>Tra cứu phiếu khám &amp; Phụ lục</span>
+          Phiếu khám đã ký &amp; Phụ lục
           {recentSignedEncounters.length > 0 && (
-            <span
-              className={`rounded-full px-2 py-0.5 font-mono text-xs ${
-                activeTab === "encounters"
-                  ? "bg-brand-primary text-surface"
-                  : "bg-subsurface text-text-secondary"
-              }`}
-            >
+            <span className="ml-1.5 rounded-full bg-brand-surface px-1.5 py-0.5 text-[11px] font-bold text-brand-deep">
               {recentSignedEncounters.length}
             </span>
           )}
@@ -223,54 +506,109 @@ export default function PatientHealthRecordPanel({
 
       {activeTab === "history" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between text-xs font-semibold text-text-muted">
-            <span>Bệnh mạn tính ({chronicConditions.length})</span>
-            <span className="inline-flex items-center gap-1 font-normal normal-case">
-              <ShieldCheck
-                aria-hidden="true"
-                strokeWidth={1.75}
-                className="h-3.5 w-3.5 text-brand-deep"
-              />
-              Hồ sơ {healthRecord.healthRecordId}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-text-muted">
+            <span>
+              Tiền sử bệnh ({medicalHistory.length}
+              {chronicCount > 0 ? ` · ${chronicCount} bệnh mạn tính` : ""})
             </span>
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center gap-1 font-normal normal-case">
+                <ShieldCheck
+                  aria-hidden="true"
+                  strokeWidth={1.75}
+                  className="h-3.5 w-3.5 text-brand-deep"
+                />
+                Hồ sơ {healthRecord.healthRecordId}
+              </span>
+              {editable && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setShowHistoryForm((prev) => !prev)}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Ghi tiền sử bệnh
+                </Button>
+              )}
+            </div>
           </div>
 
-          {chronicConditions.length > 0 ? (
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              {chronicConditions.map((cond) => (
-                <div
-                  key={cond.icd10Code}
-                  className="rounded-xl border border-border-subtle bg-surface p-3.5"
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="rounded bg-brand-surface px-2 py-0.5 font-mono text-xs font-bold text-brand-deep">
-                      {cond.icd10Code}
-                    </span>
-                    <span className="text-sm font-semibold text-text-primary">
-                      {cond.diseaseName}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 font-mono text-xs text-text-muted">
-                    Chẩn đoán đầu: {cond.firstDiagnosedDate ?? "—"} · Gần nhất:{" "}
-                    {cond.lastDiagnosedDate ?? "—"}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-xl border border-dashed border-border-subtle p-4 text-center text-sm text-text-muted">
-              <Activity
-                aria-hidden="true"
-                strokeWidth={1.5}
-                className="mx-auto mb-1.5 h-5 w-5 opacity-60"
+          {editable && showHistoryForm && (
+            <form
+              onSubmit={(e) => void handleRecordHistory(e)}
+              className="grid gap-3 rounded-xl border border-border-subtle bg-subsurface/50 p-4 sm:grid-cols-2"
+            >
+              <TextInput
+                label="Mã ICD-10 (tùy chọn)"
+                maxLength={20}
+                value={historyIcd10}
+                onChange={(e) => setHistoryIcd10(e.target.value.toUpperCase())}
+                placeholder="Ví dụ: I10"
+                className="py-2 font-mono text-xs"
               />
-              Chưa ghi nhận bệnh mạn tính từ các lượt khám đã hoàn tất.
-            </div>
+              <TextInput
+                label="Tên bệnh (khi không nhập ICD-10)"
+                maxLength={255}
+                value={historyCondition}
+                onChange={(e) => setHistoryCondition(e.target.value)}
+                disabled={Boolean(historyIcd10.trim())}
+                placeholder="Ví dụ: Phẫu thuật ruột thừa"
+                className="py-2 text-xs"
+              />
+              <TextInput
+                label="Ngày chẩn đoán"
+                type="date"
+                required
+                value={historyDate}
+                onChange={(e) => setHistoryDate(e.target.value)}
+                className="py-2 text-xs"
+              />
+              <div>
+                <label className="mb-2 block text-sm font-medium text-text-secondary">
+                  Tình trạng <span className="text-critical">*</span>
+                </label>
+                <select
+                  value={historyStatus}
+                  onChange={(e) =>
+                    setHistoryStatus(
+                      e.target.value as ExaminationMedicalHistoryStatus,
+                    )
+                  }
+                  className="w-full rounded-lg border border-border-subtle bg-canvas px-3 py-2 text-xs text-text-primary"
+                >
+                  {HISTORY_STATUS_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <TextArea
+                  rows={2}
+                  maxLength={2000}
+                  value={historyDescription}
+                  onChange={(e) => setHistoryDescription(e.target.value)}
+                  placeholder="Ghi chú diễn biến / mô tả (tùy chọn)"
+                  className="text-xs"
+                />
+              </div>
+              <div className="flex justify-end gap-2 sm:col-span-2">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={submitting}
+                  onClick={() => setShowHistoryForm(false)}
+                >
+                  Hủy
+                </Button>
+                <Button size="sm" type="submit" disabled={submitting}>
+                  {submitting ? "Đang lưu..." : "Lưu tiền sử"}
+                </Button>
+              </div>
+            </form>
           )}
 
-          <div className="text-xs font-semibold text-text-muted">
-            Tiền sử bệnh ({medicalHistory.length})
-          </div>
           {medicalHistory.length > 0 ? (
             <ul className="divide-y divide-border-subtle rounded-xl border border-border-subtle bg-surface">
               {medicalHistory.map((item, idx) => {
@@ -278,38 +616,122 @@ export default function PatientHealthRecordPanel({
                   label: item.status,
                   badgeClass: "bg-subsurface text-text-secondary",
                 }
+                const isEditing =
+                  editingHistory?.historyId === item.historyId &&
+                  Boolean(item.historyId)
                 return (
                   <li
-                    key={`${item.conditionName}-${idx}`}
-                    className="flex flex-wrap items-start justify-between gap-3 p-4"
+                    key={item.historyId ?? `${item.conditionName}-${idx}`}
+                    className="space-y-3 p-4"
                   >
-                    <div className="flex min-w-0 flex-1 gap-4">
-                      <span className="w-24 shrink-0 font-mono text-xs font-semibold text-text-muted">
-                        {item.diagnosisDate ?? "—"}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-text-primary">
-                          {item.conditionName}
-                        </div>
-                        {item.description && (
-                          <div className="mt-1 text-xs leading-relaxed text-text-muted">
-                            {item.description}
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex min-w-0 flex-1 gap-4">
+                        <span className="w-24 shrink-0 font-mono text-xs font-semibold text-text-muted">
+                          {item.diagnosisDate ?? "—"}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {item.icd10Code && (
+                              <span className="rounded bg-brand-surface px-2 py-0.5 font-mono text-xs font-bold text-brand-deep">
+                                {item.icd10Code}
+                              </span>
+                            )}
+                            <span className="text-sm font-semibold text-text-primary">
+                              {item.conditionName}
+                            </span>
+                            {item.chronicDisease && (
+                              <span className="rounded-full bg-warning-bg px-2 py-0.5 text-[10px] font-bold text-warning">
+                                Mạn tính
+                              </span>
+                            )}
                           </div>
+                          {item.description && (
+                            <div className="mt-1 text-xs leading-relaxed text-text-muted">
+                              {item.description}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusMeta.badgeClass}`}
+                        >
+                          {statusMeta.label}
+                        </span>
+                        {editable && item.historyId && !isEditing && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              setEditingHistory(item)
+                              setEditStatus(
+                                (item.status as ExaminationMedicalHistoryStatus) ||
+                                  "ONGOING",
+                              )
+                              setEditDescription(item.description ?? "")
+                            }}
+                          >
+                            Cập nhật
+                          </Button>
                         )}
                       </div>
                     </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusMeta.badgeClass}`}
-                    >
-                      {statusMeta.label}
-                    </span>
+
+                    {isEditing && (
+                      <form
+                        onSubmit={(e) => void handleUpdateHistory(e)}
+                        className="grid gap-2 rounded-lg border border-border-subtle bg-subsurface/50 p-3 sm:grid-cols-[180px_1fr_auto] sm:items-end"
+                      >
+                        <select
+                          value={editStatus}
+                          onChange={(e) =>
+                            setEditStatus(
+                              e.target.value as ExaminationMedicalHistoryStatus,
+                            )
+                          }
+                          aria-label="Cập nhật tình trạng bệnh"
+                          className="rounded-lg border border-border-subtle bg-canvas px-2.5 py-2 text-xs text-text-primary"
+                        >
+                          {HISTORY_STATUS_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                        <TextInput
+                          value={editDescription}
+                          onChange={(e) => setEditDescription(e.target.value)}
+                          maxLength={2000}
+                          placeholder="Cập nhật mô tả..."
+                          className="py-2 text-xs"
+                        />
+                        <div className="flex gap-1.5">
+                          <Button size="sm" type="submit" disabled={submitting}>
+                            Lưu
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={submitting}
+                            onClick={() => setEditingHistory(null)}
+                          >
+                            Hủy
+                          </Button>
+                        </div>
+                      </form>
+                    )}
                   </li>
                 )
               })}
             </ul>
           ) : (
             <div className="rounded-xl border border-dashed border-border-subtle p-5 text-center text-sm text-text-muted">
-              Chưa ghi nhận tiền sử bệnh lý trước đó.
+              <Activity
+                aria-hidden="true"
+                strokeWidth={1.5}
+                className="mx-auto mb-1.5 h-5 w-5 opacity-60"
+              />
+              Chưa ghi nhận tiền sử bệnh lý trong hồ sơ sức khỏe.
             </div>
           )}
         </div>
