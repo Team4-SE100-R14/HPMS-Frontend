@@ -84,18 +84,25 @@ export function RowActionMenu({
       }
     };
 
-    const onViewportChange = () => setOpen(false);
+    const onScroll = (event: Event) => {
+      const target = event.target as Node | null;
+      if (target && menuRef.current?.contains(target)) {
+        return;
+      }
+      setOpen(false);
+    };
+    const onResize = () => setOpen(false);
 
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
-    window.addEventListener("scroll", onViewportChange, true);
-    window.addEventListener("resize", onViewportChange);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onResize);
 
     return () => {
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
-      window.removeEventListener("scroll", onViewportChange, true);
-      window.removeEventListener("resize", onViewportChange);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onResize);
     };
   }, [open]);
 
@@ -106,6 +113,7 @@ export function RowActionMenu({
             ref={menuRef}
             role="menu"
             aria-label={ariaLabel}
+            onClick={(event) => event.stopPropagation()}
             style={
               coords
                 ? { top: `${coords.top}px`, left: `${coords.left}px` }
@@ -161,7 +169,10 @@ export function RowActionMenu({
         aria-label={ariaLabel}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={(event) => {
+          event.stopPropagation();
+          setOpen((prev) => !prev);
+        }}
         className="interactive-tactile flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-surface text-text-secondary shadow-clinical-xs transition-colors hover:border-brand-primary hover:bg-brand-surface hover:text-brand-deep disabled:cursor-not-allowed disabled:opacity-45"
       >
         <MoreVertical aria-hidden="true" className="h-4 w-4" />

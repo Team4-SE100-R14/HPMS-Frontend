@@ -57,7 +57,7 @@ describe("PrescriptionWorkspace & SafetyPanel", () => {
 
   it("reports RxCheck failure / circuit breaker explicitly as unverified instead of simulating safe result", () => {
     const unverifiedCheck: SafetyCheckResponse = {
-      checkId: "KTAT-26-0099",
+      checkId: "KQAT-26-0099",
       prescriptionId: "DT-26-0105",
       evaluationDateTime: "2026-12-16T10:30:00Z",
       systemDecision: "ALLOW",
@@ -105,7 +105,7 @@ describe("PrescriptionWorkspace & SafetyPanel", () => {
 
   it("renders blocking allergy/DDI conflicts and stale banner cleanly", () => {
     const blockCheck: SafetyCheckResponse = {
-      checkId: "KTAT-26-0100",
+      checkId: "KQAT-26-0100",
       prescriptionId: "DT-26-0105",
       evaluationDateTime: "2026-12-16T10:35:00Z",
       systemDecision: "BLOCK",
@@ -201,7 +201,7 @@ describe("PrescriptionWorkspace & SafetyPanel", () => {
         }}
         diagnosisText="J06.9 - Nhiễm trùng hô hấp trên cấp"
         safetyCheck={{
-          checkId: "KTAT-26-0105",
+          checkId: "KQAT-26-0105",
           prescriptionId: "DT-26-0105",
           evaluationDateTime: "2026-12-16T09:16:00Z",
           systemDecision: "ALLOW",
@@ -230,7 +230,7 @@ describe("PrescriptionWorkspace & SafetyPanel", () => {
     expect(html).toContain("10 viên");
     expect(html).toContain("Thời gian: 5 ngày");
     expect(html).toContain("Uống nhiều nước, tái khám sau 5 ngày.");
-    expect(html).toContain("KTAT-26-0105");
+    expect(html).toContain("KQAT-26-0105");
     expect(html).toContain("Cho phép");
     expect(html).toContain("Đạt");
     expect(html).not.toContain("Quyết định: ALLOW");
@@ -283,7 +283,7 @@ describe("PrescriptionWorkspace & SafetyPanel", () => {
         }}
         safetyStale
         safetyCheck={{
-          checkId: "KTAT-26-0106",
+          checkId: "KQAT-26-0106",
           prescriptionId: "DT-26-0106",
           evaluationDateTime: "2026-12-16T09:16:00Z",
           systemDecision: "ALLOW",
@@ -303,7 +303,7 @@ describe("PrescriptionWorkspace & SafetyPanel", () => {
     );
 
     expect(html).toContain("kết quả trước đó đã lỗi thời");
-    expect(html).toContain("KTAT-26-0106");
+    expect(html).toContain("KQAT-26-0106");
     expect(html).not.toContain("Quyết định:");
     expect(html).not.toContain("ALLOW");
     expect(html).not.toContain("PASSED");
@@ -311,7 +311,7 @@ describe("PrescriptionWorkspace & SafetyPanel", () => {
 
   it("renders legacy CONFLICT snapshot fallback warnings instead of green safe banners", () => {
     const legacyConflictCheck: SafetyCheckResponse = {
-      checkId: "KTAT-26-0107",
+      checkId: "KQAT-26-0107",
       prescriptionId: "DT-26-0107",
       evaluationDateTime: "2026-12-16T10:40:00Z",
       systemDecision: "BLOCK",
@@ -363,7 +363,7 @@ describe("PrescriptionWorkspace & SafetyPanel", () => {
 
   it("renders reopen justification button on SafetyPanel when WARNING requires justification", () => {
     const warningCheck: SafetyCheckResponse = {
-      checkId: "KTAT-26-0108",
+      checkId: "KQAT-26-0108",
       prescriptionId: "DT-26-0108",
       evaluationDateTime: "2026-12-16T10:45:00Z",
       systemDecision: "WARNING",

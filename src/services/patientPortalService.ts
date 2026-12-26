@@ -1,6 +1,7 @@
 import type { PaginationMeta } from "@/types/common";
 import type { AttachmentDownloadResponse } from "@/types/paraclinical";
 import type {
+  AvatarUploadInitResponse,
   OwnUnmaskResponse,
   PatientEncounterDetailResponse,
   PatientEncounterSummaryResponse,
@@ -10,6 +11,7 @@ import type {
   PatientParaclinicalResultSummaryResponse,
   PatientProfileResponse,
   PiiAttribute,
+  UpdateOwnProfileRequest,
 } from "@/types/patient";
 import { httpClient } from "./httpClient";
 import { formatPatientGender } from "./patientIntakeService";
@@ -375,6 +377,68 @@ export const patientPortalService = {
       `${PATIENT_PORTAL_BASE}/paraclinical-results/${encodeURIComponent(detailId)}/attachments/${encodeURIComponent(attachmentId)}/download-url`,
       { signal: options?.signal },
     );
+  },
+
+  updateProfile(
+    payload: UpdateOwnProfileRequest,
+  ): Promise<PatientProfileResponse> {
+    const body: UpdateOwnProfileRequest = {};
+    if (payload.phoneNumber !== undefined) {
+      const cleaned = payload.phoneNumber.replace(/\s+/g, "");
+      if (cleaned) body.phoneNumber = cleaned;
+    }
+    if (payload.address !== undefined) {
+      body.address = payload.address.trim();
+    }
+    if (payload.emergencyContactName !== undefined) {
+      const cleaned = payload.emergencyContactName.trim();
+      if (cleaned) body.emergencyContactName = cleaned;
+    }
+    if (payload.emergencyContactPhone !== undefined) {
+      const cleaned = payload.emergencyContactPhone.replace(/\s+/g, "");
+      if (cleaned) body.emergencyContactPhone = cleaned;
+    }
+    return httpClient.patch<PatientProfileResponse>(
+      `${PATIENT_PORTAL_BASE}/profile`,
+      body,
+    );
+  },
+
+  initAvatarUpload(
+    contentType: string,
+    sizeBytes: number,
+  ): Promise<AvatarUploadInitResponse> {
+    return httpClient.post<AvatarUploadInitResponse>(
+      `${PATIENT_PORTAL_BASE}/profile/avatar/upload-url`,
+      { contentType, sizeBytes },
+    );
+  },
+
+  confirmAvatarUpload(objectKey: string): Promise<PatientProfileResponse> {
+    return httpClient.post<PatientProfileResponse>(
+      `${PATIENT_PORTAL_BASE}/profile/avatar/confirm`,
+      { objectKey },
+    );
+  },
+
+  async uploadAvatar(file: File): Promise<PatientProfileResponse> {
+    const allowed = new Set(["image/jpeg", "image/png", "image/webp"]);
+    if (!allowed.has(file.type)) {
+      throw new Error("Ảnh đại diện chỉ hỗ trợ định dạng JPEG, PNG hoặc WebP.");
+    }
+    if (file.size < 1 || file.size > 5 * 1024 * 1024) {
+      throw new Error("Kích thước ảnh đại diện tối đa 5 MB.");
+    }
+    const init = await this.initAvatarUpload(file.type, file.size);
+    const putResponse = await fetch(init.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": init.contentType },
+      body: file,
+    });
+    if (!putResponse.ok) {
+      throw new Error("Không thể tải ảnh đại diện lên kho lưu trữ. Vui lòng thử lại.");
+    }
+    return this.confirmAvatarUpload(init.objectKey);
   },
 };
 

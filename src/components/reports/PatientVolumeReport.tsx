@@ -52,12 +52,14 @@ const GENDER_COLORS: Readonly<Record<ReportGender, string>> = {
 }
 
 function shiftMonthIso(ym: string, deltaMonths: number): string {
+  if (!/^\d{4}-\d{2}$/.test(ym)) return ym
   const [y, m] = ym.split("-").map(Number)
   const d = new Date(Date.UTC(y, m - 1 + deltaMonths, 1))
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`
 }
 
 function endOfMonthIso(ym: string, todayIso: string): string {
+  if (!/^\d{4}-\d{2}$/.test(ym)) return ""
   const [y, m] = ym.split("-").map(Number)
   const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate()
   const candidate = `${ym}-${String(lastDay).padStart(2, "0")}`
@@ -79,6 +81,9 @@ function resolvePeriodBounds(
       from: start,
       to: rawEnd > todayIso ? todayIso : rawEnd,
     }
+  }
+  if (!/^\d{4}-\d{2}$/.test(fromMonth) || !/^\d{4}-\d{2}$/.test(toMonth)) {
+    return { from: "", to: "" }
   }
   return {
     from: `${fromMonth}-01`,

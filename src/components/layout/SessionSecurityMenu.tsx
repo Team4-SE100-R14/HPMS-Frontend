@@ -47,15 +47,18 @@ export function SessionSecurityMenu({
   controls,
   onLogout,
   badgeLabel,
+  avatarUrl,
 }: {
   user?: SessionMenuUser | null;
   controls?: SessionSecurityControls | null;
   onLogout?: () => void;
   badgeLabel?: string;
+  avatarUrl?: string | null;
 }) {
   const navigate = useNavigate();
   const { user: authUser } = useAuth();
   const [open, setOpen] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
 
@@ -112,9 +115,18 @@ export function SessionSecurityMenu({
         onClick={() => setOpen((value) => !value)}
         className="interactive-tactile flex cursor-pointer items-center gap-2 rounded-xl border border-transparent px-2 py-1 text-left transition-colors hover:border-border-subtle hover:bg-subsurface"
       >
-        <div className="heading-card flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-surface text-brand-deep">
-          {getInitials(displayName)}
-        </div>
+        {avatarUrl && avatarUrl !== failedAvatarUrl ? (
+          <img
+            src={avatarUrl}
+            alt={displayName}
+            onError={() => setFailedAvatarUrl(avatarUrl)}
+            className="h-8 w-8 shrink-0 rounded-full object-cover"
+          />
+        ) : (
+          <div className="heading-card flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-surface text-brand-deep">
+            {getInitials(displayName)}
+          </div>
+        )}
         <div className="hidden min-w-0 md:block">
           <div className="label-ui max-w-36 truncate leading-tight text-text-primary">
             {displayName}
