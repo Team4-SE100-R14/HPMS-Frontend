@@ -9,6 +9,7 @@ import {
   Upload,
   X,
 } from "@/components/ui/Icon";
+import { Notice } from "@/components/ui/Notice";
 import { TextArea } from "@/components/ui/TextArea";
 import { TextInput } from "@/components/ui/TextInput";
 import {
@@ -588,6 +589,17 @@ export function ParaclinicalResultView({
             title="Tệp đính kèm"
             description="Hỗ trợ PDF, JPEG, PNG, DICOM (.dcm)."
           >
+            {(detail.requiresMediaAttachment ||
+              worklistItem.requiresMediaAttachment) &&
+              detail.attachments.length === 0 && (
+                <div className="mb-4">
+                  <Notice tone="info">
+                    Dịch vụ này được cấu hình khuyến nghị đính kèm hình ảnh /
+                    tệp kết quả (PDF, JPEG, PNG, DICOM). Vui lòng tải tệp lên
+                    nếu có trước khi hoàn tất.
+                  </Notice>
+                </div>
+              )}
             <label
               className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border-strong bg-canvas px-6 py-8 text-center transition-colors ${
                 !canEdit || isUploading

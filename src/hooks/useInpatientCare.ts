@@ -116,6 +116,8 @@ export function applyVitalsVoidedToBeds(
 
 export interface UseInpatientCareOptions {
   enabled: boolean;
+  /** Changing this key (e.g. refreshed `khoaPhongIds`) reloads filters, beds, queue and closes stale detail. */
+  scopeKey?: string;
   department?: string;
   room?: string;
   status?: BedFilterStatus | "";
@@ -151,6 +153,7 @@ export function buildDetailFromQueueItem(
 
 export function useInpatientCare({
   enabled,
+  scopeKey = "",
   department = "",
   room = "",
   status = "",
@@ -203,6 +206,7 @@ export function useInpatientCare({
   const detailSeqRef = useRef(0);
   const notesSeqRef = useRef(0);
   const flashTimerRef = useRef<number | null>(null);
+  const prevScopeKeyRef = useRef(scopeKey);
 
   useEffect(() => {
     filterRef.current = { department, room, status };
@@ -420,6 +424,23 @@ export function useInpatientCare({
 
   useEffect(() => {
     if (!enabled) return;
+    if (prevScopeKeyRef.current !== scopeKey) {
+      prevScopeKeyRef.current = scopeKey;
+      detailSeqRef.current += 1;
+      notesSeqRef.current += 1;
+      setSelectedTarget(null);
+      setBedDetail(null);
+      setBedDetailError(null);
+      setBedDetailLoading(false);
+      setBedOccupantChange(null);
+      setProgressNotes([]);
+      setNotesMeta(null);
+      setNotesError(null);
+      setNotesLoading(false);
+      setBeds([]);
+      setQueueItems([]);
+      setQueueMeta(null);
+    }
     const controller = new AbortController();
     void Promise.resolve().then(() => {
       if (!controller.signal.aborted) {
@@ -427,7 +448,7 @@ export function useInpatientCare({
       }
     });
     return () => controller.abort();
-  }, [enabled, loadFilters]);
+  }, [enabled, scopeKey, loadFilters]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -438,7 +459,7 @@ export function useInpatientCare({
       }
     });
     return () => controller.abort();
-  }, [enabled, department, room, status, loadBeds]);
+  }, [enabled, scopeKey, department, room, status, loadBeds]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -452,7 +473,7 @@ export function useInpatientCare({
       }
     });
     return () => controller.abort();
-  }, [enabled, queueDepartment, queuePage, queueSize, loadQueue]);
+  }, [enabled, scopeKey, queueDepartment, queuePage, queueSize, loadQueue]);
 
   useEffect(() => {
     if (!enabled || selectedTarget?.kind !== "bed") return;

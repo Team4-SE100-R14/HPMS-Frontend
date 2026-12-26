@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "./apiError";
 import { confirmServerLogout, performTokenRefresh } from "./authSession";
 import {
+  clearSession,
   getAccessToken,
+  getSessionUser,
   registerRefreshHandler,
   resetTokenStoreForTests,
   setSession,
@@ -124,7 +126,7 @@ describe("authSession confirmServerLogout", () => {
     expect(getAccessToken()).toBeNull();
   });
 
-  it("throws ApiError and preserves session when retried logout fails with 500", async () => {
+  it("throws ApiError and still clears local session when retried logout fails with 500 (PO-02)", async () => {
     const expiredToken = makeAccessJwt("PAT-1", -60);
     const refreshedToken = makeAccessJwt("PAT-1", 900);
     setSession(expiredToken);
@@ -162,10 +164,10 @@ describe("authSession confirmServerLogout", () => {
       status: 500,
       errorCode: "SYS_001",
     });
-    expect(getAccessToken()).toBe(refreshedToken);
+    expect(getAccessToken()).toBeNull();
   });
 
-  it("throws ApiError and preserves session when refresh fails transiently after 401", async () => {
+  it("throws ApiError and still clears local session when refresh fails transiently after 401 (PO-02)", async () => {
     const expiredToken = makeAccessJwt("PAT-1", -60);
     setSession(expiredToken);
 
@@ -186,7 +188,7 @@ describe("authSession confirmServerLogout", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(confirmServerLogout()).rejects.toBeInstanceOf(ApiError);
-    expect(getAccessToken()).toBe(expiredToken);
+    expect(getAccessToken()).toBeNull();
   });
 
   it("clears session when refresh fails terminally with 401 AUTH_011", async () => {
@@ -218,7 +220,7 @@ describe("authSession confirmServerLogout", () => {
     expect(getAccessToken()).toBeNull();
   });
 
-  it("throws ApiError and preserves session when initial logout fails with 500", async () => {
+  it("throws ApiError and still clears local session when initial logout fails with 500 (PO-02)", async () => {
     const token = makeAccessJwt("PAT-1");
     setSession(token);
 
@@ -235,7 +237,46 @@ describe("authSession confirmServerLogout", () => {
       errorCode: "SYS_001",
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(getAccessToken()).toBe(token);
+    expect(getAccessToken()).toBeNull();
+  });
+
+  it("discards delayed refresh responses after logout and resets displayHint on account switch (PO-03)", async () => {
+    const tokenA = makeAccessJwt("PAT-A");
+    const tokenB = makeAccessJwt("PAT-B");
+    setSession(tokenA, "User A");
+    expect(getSessionUser()?.name).toBe("User A");
+
+    let resolveFetch!: (value: Response) => void;
+    const pendingFetch = new Promise<Response>((resolve) => {
+      resolveFetch = resolve;
+    });
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(pendingFetch));
+
+    const refreshPromise = performTokenRefresh();
+    // User logs out while refresh is in flight
+    clearSession();
+    resolveFetch(
+      jsonResponse({
+        status: 200,
+        success: true,
+        data: {
+          accessToken: tokenA,
+          tokenType: "Bearer",
+          expiresInSeconds: 900,
+          role: "PATIENT",
+          mustChangePassword: false,
+        },
+      }),
+    );
+
+    await expect(refreshPromise).resolves.toBeNull();
+    expect(getAccessToken()).toBeNull();
+
+    // Switching accounts without a new displayHint must clear User A's hint
+    setSession(tokenA, "User A");
+    setSession(tokenB);
+    expect(getSessionUser()?.id).toBe("PAT-B");
+    expect(getSessionUser()?.name).not.toBe("User A");
   });
 });
 

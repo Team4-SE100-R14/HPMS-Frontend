@@ -141,6 +141,7 @@ export interface WorklistItemResponse {
   technicianId?: string | null;
   technicianName?: string | null;
   startedTime?: ISODateTimeString | null;
+  requiresMediaAttachment?: boolean;
 }
 
 export interface MediaAttachmentResponse {
@@ -158,6 +159,7 @@ export interface ParaclinicalDetailResponse {
   serviceName: string;
   serviceType: BackendParaclinicalServiceType;
   status: BackendParaclinicalStatus;
+  requiresMediaAttachment?: boolean;
   quantitativeResult?: string | null;
   qualitativeConclusion?: string | null;
   startedTime?: ISODateTimeString | null;

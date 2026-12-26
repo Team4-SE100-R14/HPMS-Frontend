@@ -104,7 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       const detail = getErrorMessage(error);
       setLogoutError(
-        `Không thể xác nhận đăng xuất với máy chủ. Phiên của bạn vẫn có thể còn hiệu lực — vui lòng thử lại. (${detail})`,
+        `Đã xóa phiên trên trình duyệt, nhưng không thể xác nhận thu hồi với máy chủ. (${detail})`,
       );
       throw error;
     }

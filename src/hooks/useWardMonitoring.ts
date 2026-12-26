@@ -27,10 +27,53 @@ import type {
 export interface UseWardMonitoringOptions {
   enabled: boolean;
   soundEnabled: boolean;
+  /** Changing this key (e.g. sorted `khoaPhongIds` from refreshed JWT) resets ward data and reconnects SSE. */
+  scopeKey?: string;
   onToast?: (message: string, variant?: "success" | "info" | "error") => void;
   onBedUpdated?: (event: BedUpdatedEvent) => void;
   onVitalsVoided?: (event: VitalsVoidedEvent) => void;
   onResync?: () => void;
+}
+
+export interface AlertReconcileState {
+  fetchStartSeq: number;
+  sseAlerts: ReadonlyMap<
+    string,
+    { alert: MedicalAlertResponse; seq: number }
+  >;
+  acknowledgedIds: ReadonlyMap<string, number>;
+}
+
+/**
+ * Reconcile a REST unacknowledged-alert snapshot with live SSE arrivals and local/SSE acknowledgements
+ * that occurred after the REST request started, preventing stale GETs from erasing new alerts or
+ * resurrecting acknowledged ones (IF-02).
+ */
+export function reconcileFetchedAlerts(
+  fetched: readonly MedicalAlertResponse[],
+  state: AlertReconcileState,
+): MedicalAlertResponse[] {
+  const byId = new Map<string, MedicalAlertResponse>();
+  for (const item of fetched) {
+    const ackSeq = state.acknowledgedIds.get(item.alertId);
+    if (ackSeq !== undefined && ackSeq > state.fetchStartSeq) {
+      continue;
+    }
+    byId.set(item.alertId, item);
+  }
+  for (const [alertId, entry] of state.sseAlerts.entries()) {
+    if (entry.seq <= state.fetchStartSeq) {
+      continue;
+    }
+    const ackSeq = state.acknowledgedIds.get(alertId);
+    if (ackSeq !== undefined && ackSeq >= entry.seq) {
+      continue;
+    }
+    if (!byId.has(alertId)) {
+      byId.set(alertId, entry.alert);
+    }
+  }
+  return sortAlerts(Array.from(byId.values()));
 }
 
 export interface SuppressedAlertNotice {
@@ -106,6 +149,7 @@ export function resolveSelectedInpatient(
 export function useWardMonitoring({
   enabled,
   soundEnabled,
+  scopeKey = "",
   onToast,
   onBedUpdated,
   onVitalsVoided,
@@ -168,6 +212,13 @@ export function useWardMonitoring({
   const bellTimerRef = useRef<number | null>(null);
   const patientRequestControllerRef = useRef<AbortController | null>(null);
   const skipNextPatientEffectKeyRef = useRef<string | null>(null);
+  const alertsMutationSeqRef = useRef(0);
+  const alertsFetchSeqRef = useRef(0);
+  const sseAlertsByIdRef = useRef<
+    Map<string, { alert: MedicalAlertResponse; seq: number }>
+  >(new Map());
+  const acknowledgedAlertSeqRef = useRef<Map<string, number>>(new Map());
+  const prevScopeKeyRef = useRef(scopeKey);
 
   useEffect(() => {
     inpatientsRef.current = inpatients;
@@ -332,22 +383,34 @@ export function useWardMonitoring({
   );
 
   const loadUnacknowledgedAlerts = useCallback(
-    async (signal?: AbortSignal, silent = false) => {
+    async (signal?: AbortSignal, silent = false): Promise<boolean> => {
+      const fetchReqId = ++alertsFetchSeqRef.current;
+      const fetchStartSeq = alertsMutationSeqRef.current;
       if (!silent) {
         setAlertsLoading(true);
       }
       setAlertsError(null);
       try {
         const list = await monitoringService.listUnacknowledgedAlerts(signal);
-        if (signal?.aborted) return;
-        setAlerts(sortAlerts(list));
+        if (signal?.aborted || fetchReqId !== alertsFetchSeqRef.current) {
+          return true;
+        }
+        setAlerts(
+          reconcileFetchedAlerts(list, {
+            fetchStartSeq,
+            sseAlerts: sseAlertsByIdRef.current,
+            acknowledgedIds: acknowledgedAlertSeqRef.current,
+          }),
+        );
         setAlertsLoading(false);
+        return true;
       } catch (err) {
-        if (signal?.aborted || isAbortError(err)) return;
+        if (signal?.aborted || isAbortError(err)) return true;
         setAlertsError(
           getErrorMessage(err, "Không thể tải danh sách cảnh báo chưa xác nhận."),
         );
         setAlertsLoading(false);
+        return false;
       }
     },
     [],
@@ -397,11 +460,13 @@ export function useWardMonitoring({
   );
 
   const loadInpatients = useCallback(
-    async (signal?: AbortSignal, silent = false) => {
+    async (signal?: AbortSignal, silent = false): Promise<boolean> => {
       if (inpatientsRefreshInFlightRef.current && silent) {
-        return inpatientsRefreshInFlightRef.current;
+        await inpatientsRefreshInFlightRef.current;
+        return true;
       }
 
+      let ok = true;
       const task = (async () => {
         if (!silent) {
           setInpatientsLoading(true);
@@ -413,6 +478,7 @@ export function useWardMonitoring({
           applyInpatientsList(list);
         } catch (err) {
           if (signal?.aborted || isAbortError(err)) return;
+          ok = false;
           setInpatientsError(
             getErrorMessage(
               err,
@@ -427,15 +493,19 @@ export function useWardMonitoring({
         inpatientsRefreshInFlightRef.current = task.finally(() => {
           inpatientsRefreshInFlightRef.current = null;
         });
-        return inpatientsRefreshInFlightRef.current;
+        await inpatientsRefreshInFlightRef.current;
+        return ok;
       }
-      return task;
+      await task;
+      return ok;
     },
     [applyInpatientsList],
   );
 
   const loadInpatientsAndAlerts = useCallback(
     async (signal?: AbortSignal) => {
+      const fetchReqId = ++alertsFetchSeqRef.current;
+      const fetchStartSeq = alertsMutationSeqRef.current;
       setInpatientsLoading(true);
       setInpatientsError(null);
       setAlertsLoading(true);
@@ -460,8 +530,17 @@ export function useWardMonitoring({
         setInpatientsLoading(false);
       }
 
+      if (fetchReqId !== alertsFetchSeqRef.current) {
+        return;
+      }
       if (alertsRes.status === "fulfilled") {
-        setAlerts(sortAlerts(alertsRes.value));
+        setAlerts(
+          reconcileFetchedAlerts(alertsRes.value, {
+            fetchStartSeq,
+            sseAlerts: sseAlertsByIdRef.current,
+            acknowledgedIds: acknowledgedAlertSeqRef.current,
+          }),
+        );
         setAlertsLoading(false);
       } else if (!isAbortError(alertsRes.reason)) {
         setAlertsError(
@@ -478,6 +557,23 @@ export function useWardMonitoring({
 
   useEffect(() => {
     if (!enabled) return;
+    if (prevScopeKeyRef.current !== scopeKey) {
+      prevScopeKeyRef.current = scopeKey;
+      sseAlertsByIdRef.current.clear();
+      acknowledgedAlertSeqRef.current.clear();
+      alertsMutationSeqRef.current += 1;
+      selectedInpatientIdRef.current = null;
+      contextRef.current = null;
+      inpatientsRef.current = [];
+      setInpatients([]);
+      setAlerts([]);
+      setSnapshotsByInpatient({});
+      setSelectedInpatientId(null);
+      setContext(null);
+      setHistoryItems([]);
+      setHistoryMeta(null);
+      setChartRecords([]);
+    }
     const controller = new AbortController();
     void Promise.resolve().then(() => {
       if (!controller.signal.aborted) {
@@ -488,7 +584,7 @@ export function useWardMonitoring({
     return () => {
       controller.abort();
     };
-  }, [enabled, loadInpatientsAndAlerts]);
+  }, [enabled, scopeKey, loadInpatientsAndAlerts]);
 
   useEffect(() => {
     if (!enabled || !selectedInpatientId) return;
@@ -521,6 +617,11 @@ export function useWardMonitoring({
       switch (event.type) {
         case "CLINICAL_ALERT": {
           const incoming = clinicalAlertEventToMedicalAlert(event.payload);
+          const seq = ++alertsMutationSeqRef.current;
+          sseAlertsByIdRef.current.set(incoming.alertId, {
+            alert: incoming,
+            seq,
+          });
           setAlerts((prev) => {
             const withoutSame = prev.filter(
               (item) => item.alertId !== incoming.alertId,
@@ -544,6 +645,9 @@ export function useWardMonitoring({
         }
 
         case "ALERT_ACKNOWLEDGED": {
+          const seq = ++alertsMutationSeqRef.current;
+          acknowledgedAlertSeqRef.current.set(event.payload.alertId, seq);
+          sseAlertsByIdRef.current.delete(event.payload.alertId);
           setAlerts((prev) =>
             prev.filter((item) => item.alertId !== event.payload.alertId),
           );
@@ -612,13 +716,23 @@ export function useWardMonitoring({
             loadInpatients(undefined, true),
             loadUnacknowledgedAlerts(undefined, true),
             activeId ? loadPatientData(activeId, { silent: true }) : Promise.resolve(),
-          ]).finally(() => {
-            setResyncing(false);
-            onToastRef.current?.(
-              "Đã đồng bộ lại cảnh báo sau gián đoạn kết nối.",
-              "info",
-            );
-          });
+          ])
+            .then(([inpatientsOk, alertsOk]) => {
+              if (inpatientsOk && alertsOk) {
+                onToastRef.current?.(
+                  "Đã đồng bộ lại cảnh báo sau gián đoạn kết nối.",
+                  "info",
+                );
+              } else {
+                onToastRef.current?.(
+                  "Không thể đồng bộ lại đầy đủ cảnh báo sau gián đoạn kết nối. Vui lòng thử tải lại.",
+                  "error",
+                );
+              }
+            })
+            .finally(() => {
+              setResyncing(false);
+            });
           break;
         }
       }
@@ -672,7 +786,7 @@ export function useWardMonitoring({
       subscription.close();
       subscriptionRef.current = null;
     };
-  }, [enabled, handleStreamEvent, loadInpatients, loadPatientData, loadUnacknowledgedAlerts]);
+  }, [enabled, scopeKey, handleStreamEvent, loadInpatients, loadPatientData, loadUnacknowledgedAlerts]);
 
   const selectInpatient = useCallback(
     (inpatientId: string) => {
@@ -802,6 +916,9 @@ export function useWardMonitoring({
       setAcknowledgingId(alertId);
       try {
         const acked = await monitoringService.acknowledgeAlert(alertId);
+        const seq = ++alertsMutationSeqRef.current;
+        acknowledgedAlertSeqRef.current.set(alertId, seq);
+        sseAlertsByIdRef.current.delete(alertId);
         setAlerts((prev) => prev.filter((item) => item.alertId !== alertId));
         return acked;
       } finally {

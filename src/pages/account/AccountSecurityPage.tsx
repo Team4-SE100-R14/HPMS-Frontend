@@ -49,11 +49,12 @@ export default function AccountSecurityPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [changingPassword, setChangingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState("");
+  const [loggingOutAll, setLoggingOutAll] = useState(false);
 
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
-  const { user: sessionUser, claims } = useAuth();
+  const { user: sessionUser, claims, logout } = useAuth();
 
   const locationState = location.state as {
     from?: string;
@@ -381,6 +382,40 @@ export default function AccountSecurityPage() {
                   </Button>
                 </div>
               </form>
+            </section>
+
+            <section className="rounded-xl border border-border-subtle bg-surface p-6 shadow-clinical-xs">
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div>
+                  <h2 className="heading-section text-text-primary">
+                    Phiên đăng nhập trên mọi thiết bị
+                  </h2>
+                  <p className="body-clinical mt-1 text-text-secondary">
+                    Thu hồi toàn bộ phiên đang mở trên các máy tính và trình
+                    duyệt khác của tài khoản này.
+                  </p>
+                </div>
+                <Button
+                  variant="danger"
+                  disabled={loggingOutAll || !activeContext.hasActiveSession}
+                  onClick={async () => {
+                    if (loggingOutAll) return;
+                    setLoggingOutAll(true);
+                    try {
+                      await logout({ allDevices: true });
+                    } catch {
+                      // Local session is already cleared by confirmServerLogout.
+                    } finally {
+                      setLoggingOutAll(false);
+                      navigate(loginPath, { replace: true });
+                    }
+                  }}
+                >
+                  {loggingOutAll
+                    ? "Đang đăng xuất…"
+                    : "Đăng xuất tất cả thiết bị"}
+                </Button>
+              </div>
             </section>
           </div>
 
