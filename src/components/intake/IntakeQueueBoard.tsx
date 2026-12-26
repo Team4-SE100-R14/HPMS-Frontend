@@ -107,9 +107,16 @@ function QuickIntakeModal({
   };
 
   return (
-    <Modal titleId="quick-intake-title" onClose={onClose}>
-      <form onSubmit={(event) => void submit(event)}>
-        <div className="border-b border-border-subtle p-5">
+    <Modal
+      titleId="quick-intake-title"
+      onClose={onClose}
+      panelClass="animate-modal-in overscroll-contain flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-clinical-xl"
+    >
+      <form
+        onSubmit={(event) => void submit(event)}
+        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+      >
+        <div className="shrink-0 border-b border-border-subtle p-5">
           <h2
             id="quick-intake-title"
             className="font-display text-lg font-semibold text-text-primary"
@@ -117,7 +124,7 @@ function QuickIntakeModal({
             Tiếp nhận nhanh
           </h2>
         </div>
-        <div className="space-y-4 p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
           {submitError && (
             <p
               role="alert"
@@ -167,7 +174,7 @@ function QuickIntakeModal({
             }
           />
         </div>
-        <div className="flex flex-col-reverse gap-2 border-t border-border-subtle bg-canvas p-4 sm:flex-row sm:justify-end">
+        <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border-subtle bg-canvas p-4 sm:flex-row sm:justify-end">
           <Button
             type="button"
             variant="ghost"

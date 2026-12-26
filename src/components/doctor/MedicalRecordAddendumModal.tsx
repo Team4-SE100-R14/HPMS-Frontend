@@ -96,9 +96,10 @@ export default function MedicalRecordAddendumModal({
     <Modal
       titleId="medical-record-addendum-title"
       descriptionId="medical-record-addendum-warning"
+      panelClass="animate-modal-in overscroll-contain flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-clinical-xl"
       onClose={onClose}
     >
-      <div className="flex items-start justify-between gap-4 border-b border-border-subtle px-6 py-5">
+      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border-subtle px-6 py-5">
         <div>
           <div
             id="medical-record-addendum-title"
@@ -121,7 +122,7 @@ export default function MedicalRecordAddendumModal({
         </Button>
       </div>
 
-      <div className="space-y-5 p-6">
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
         <div
           id="medical-record-addendum-warning"
           className="flex items-start gap-3 rounded-lg border border-warning/30 bg-warning-bg p-4 text-sm leading-relaxed text-warning"
@@ -213,7 +214,7 @@ export default function MedicalRecordAddendumModal({
         )}
       </div>
 
-      <div className="flex items-center justify-between border-t border-border-subtle bg-canvas px-6 py-4">
+      <div className="flex shrink-0 items-center justify-between border-t border-border-subtle bg-canvas px-6 py-4">
         <Button variant="ghost" onClick={onClose}>
           Hủy
         </Button>

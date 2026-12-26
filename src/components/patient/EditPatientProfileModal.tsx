@@ -107,9 +107,9 @@ export function EditPatientProfileModal({
         if (!saving) onClose();
       }}
       dismissible={!saving}
-      widthClass="max-w-lg"
+      panelClass="animate-modal-in overscroll-contain flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-clinical-xl"
     >
-      <div className="flex items-center justify-between border-b border-border-subtle px-6 py-4">
+      <div className="flex shrink-0 items-center justify-between border-b border-border-subtle px-6 py-4">
         <h2 id={titleId} className="font-heading text-lg font-bold text-text-primary">
           Chỉnh sửa thông tin liên hệ
         </h2>
@@ -125,7 +125,11 @@ export function EditPatientProfileModal({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4 p-6">
+      <form
+        onSubmit={handleSubmit}
+        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+      >
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-6">
         <Notice tone="info">
           Các thông tin định danh y tế (Họ tên, Ngày sinh, Giới tính, CCCD, Số thẻ
           BHYT) được xác minh tại quầy Tiếp đón và không thể tự chỉnh sửa.
@@ -188,7 +192,9 @@ export function EditPatientProfileModal({
           />
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-border-subtle pt-4">
+        </div>
+
+        <div className="flex shrink-0 justify-end gap-2 border-t border-border-subtle bg-canvas px-6 py-4">
           <Button
             type="button"
             variant="ghost"

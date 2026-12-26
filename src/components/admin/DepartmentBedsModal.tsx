@@ -172,8 +172,13 @@ export function DepartmentBedsModal({
   };
 
   return (
-    <Modal titleId={titleId} onClose={onClose} dismissible={!busy} widthClass="max-w-3xl">
-      <div className="flex items-start justify-between border-b border-border-subtle bg-surface px-6 py-4">
+    <Modal
+      titleId={titleId}
+      onClose={onClose}
+      dismissible={!busy}
+      panelClass="animate-modal-in overscroll-contain flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-clinical-xl"
+    >
+      <div className="flex shrink-0 items-start justify-between border-b border-border-subtle bg-surface px-6 py-4">
         <div>
           <h2
             id={titleId}
@@ -196,7 +201,7 @@ export function DepartmentBedsModal({
         </button>
       </div>
 
-      <div className="space-y-5 p-6">
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
         {blockReason ? (
           <SecurityAlert tone="warning">{blockReason}</SecurityAlert>
         ) : (
@@ -457,7 +462,7 @@ export function DepartmentBedsModal({
         </div>
       </div>
 
-      <div className="flex justify-end border-t border-border-subtle bg-canvas px-6 py-4">
+      <div className="flex shrink-0 justify-end border-t border-border-subtle bg-canvas px-6 py-4">
         <Button variant="ghost" className="border border-border-subtle" onClick={onClose} disabled={busy}>
           Đóng
         </Button>

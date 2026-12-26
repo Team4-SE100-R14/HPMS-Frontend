@@ -99,10 +99,10 @@ export default function ClinicalOrderResultModal({
     <Modal
       titleId="cls-result-title"
       descriptionId="cls-result-desc"
-      widthClass="max-w-4xl"
+      panelClass="animate-modal-in overscroll-contain flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-clinical-xl"
       onClose={onClose}
     >
-      <div className="flex items-start justify-between gap-4 border-b border-border-subtle px-6 py-5">
+      <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border-subtle px-6 py-5">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded bg-brand-surface px-2.5 py-0.5 font-mono text-xs font-bold text-brand-deep">
@@ -149,7 +149,7 @@ export default function ClinicalOrderResultModal({
         </Button>
       </div>
 
-      <div className="space-y-5 p-6">
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
         <div className="grid gap-3 rounded-xl border border-border-subtle bg-canvas p-4 text-sm sm:grid-cols-3">
           <div>
             <div className="text-xs text-text-muted">Bác sĩ chỉ định</div>
@@ -280,7 +280,7 @@ export default function ClinicalOrderResultModal({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle bg-canvas px-6 py-4">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border-subtle bg-canvas px-6 py-4">
         <div className="text-xs text-text-muted">
           {order.acknowledgedAt
             ? `Đã xác nhận xem lúc ${formatAuditTimestamp(order.acknowledgedAt)}.`
