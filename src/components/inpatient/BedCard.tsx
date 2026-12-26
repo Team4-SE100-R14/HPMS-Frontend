@@ -260,16 +260,16 @@ export default function BedCard({
             </div>
           )}
 
-          <div className="mb-3 pr-8">
+          <div className="mb-3 flex flex-col items-start gap-1 pr-8">
             <button
               type="button"
               onClick={onViewRecord}
-              className="cursor-pointer text-left font-heading text-base font-bold text-text-primary hover:text-brand-deep"
+              className="block cursor-pointer text-left font-heading text-base font-bold text-text-primary hover:text-brand-deep"
             >
               {card.patientName || "Bệnh nhân nội trú"}
             </button>
             <Tooltip content="Mã bệnh nhân & Mã bệnh án nội trú">
-              <div className="mt-1 cursor-help font-mono text-xs font-semibold text-brand-deep">
+              <div className="cursor-help font-mono text-xs font-semibold text-brand-deep">
                 {card.patientCode ?? "—"} · {card.inpatientId}
               </div>
             </Tooltip>
