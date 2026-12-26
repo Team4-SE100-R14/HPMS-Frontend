@@ -222,6 +222,11 @@ export interface BedDetailResponse {
   bedOccupiedSince: ISODateTimeString | null;
   measuredAt: ISODateTimeString | null;
   readings: BedVitalReadingDto[];
+  citizenIdMasked?: string | null;
+  phoneNumberMasked?: string | null;
+  healthInsuranceNumber?: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactPhoneMasked?: string | null;
 }
 
 export interface BedFilterDepartmentResponse {

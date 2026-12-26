@@ -686,6 +686,12 @@ export default function PrescriptionWorkspace({
       age: examination.patient.age,
       gender: formatPatientGender(examination.patient.gender),
       allergy: allergiesText,
+      citizenIdMasked: examination.patient.citizenIdMasked,
+      phoneNumberMasked: examination.patient.phoneNumberMasked,
+      healthInsuranceNumber: examination.patient.healthInsuranceNumber,
+      emergencyContactName: examination.patient.emergencyContactName,
+      emergencyContactPhoneMasked:
+        examination.patient.emergencyContactPhoneMasked,
     };
   }, [examination, healthRecord]);
 
@@ -1269,6 +1275,10 @@ export default function PrescriptionWorkspace({
           user={user}
           onLogout={onLogout}
           patient={headerPatient}
+          canUnmaskPii={
+            examination?.status === "IN_PROGRESS" ||
+            examination?.status === "AWAITING_LAB"
+          }
           status={
             activeStatus === "LOCKED"
               ? "Đơn thuốc đã khóa"

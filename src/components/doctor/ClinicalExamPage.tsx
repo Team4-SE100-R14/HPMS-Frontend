@@ -681,8 +681,18 @@ export default function ClinicalExamPage({
                 age: patientSummary.age,
                 gender: formatPatientGender(patientSummary.gender),
                 allergy: primaryAllergy,
+                citizenIdMasked: patientSummary.citizenIdMasked,
+                phoneNumberMasked: patientSummary.phoneNumberMasked,
+                healthInsuranceNumber: patientSummary.healthInsuranceNumber,
+                emergencyContactName: patientSummary.emergencyContactName,
+                emergencyContactPhoneMasked:
+                  patientSummary.emergencyContactPhoneMasked,
               }
             : undefined
+        }
+        canUnmaskPii={
+          examination?.status === "IN_PROGRESS" ||
+          examination?.status === "AWAITING_LAB"
         }
         status={
           examination

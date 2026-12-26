@@ -3,6 +3,7 @@ import Button from "@/components/ui/Button"
 import FieldLabel from "@/components/ui/FieldLabel"
 import { ChevronLeft, ChevronRight } from "@/components/ui/Icon"
 import NamedIcon from "@/components/ui/NamedIcon"
+import { PatientIdentityStrip } from "@/components/ui/MaskedPiiBadge"
 import type { BedOccupantChange } from "@/hooks/useInpatientCare"
 import {
   createIdempotencyKey,
@@ -283,6 +284,19 @@ export default function InpatientRecordPage({
                     </span>
                   )}
                 </div>
+                {detail.patientCode && (
+                  <PatientIdentityStrip
+                    patientId={detail.patientCode}
+                    citizenIdMasked={detail.citizenIdMasked}
+                    phoneNumberMasked={detail.phoneNumberMasked}
+                    healthInsuranceNumber={detail.healthInsuranceNumber}
+                    emergencyContactName={detail.emergencyContactName}
+                    emergencyContactPhoneMasked={
+                      detail.emergencyContactPhoneMasked
+                    }
+                    canUnmask={role === "physician" && underTreatment}
+                  />
+                )}
               </div>
 
               <div className="flex flex-wrap gap-3">
