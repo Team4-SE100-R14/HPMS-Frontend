@@ -5,9 +5,11 @@ import {
   AUDIT_ACTION_META,
   AUDIT_ENTITY_OPTIONS,
   extractStructuredDiff,
+  flattenAuditRecord,
   formatAuditActor,
   formatAuditError,
   formatAuditTimestamp,
+  formatHumanAuditValue,
   getDefaultAuditDateRange,
   getHospitalTodayIso,
   shiftIsoDate,
@@ -174,6 +176,45 @@ describe("auditLog utils", () => {
     expect(AUDIT_ENTITY_OPTIONS.some((item) => item.value === "auth.login")).toBe(
       false,
     );
+  });
+
+  it("translates backend error codes and dependencies in audit changeDiff", () => {
+    expect(formatHumanAuditValue("DEP_004")).toContain("Không thể xóa khoa/phòng");
+
+    const fromCodeOnly = flattenAuditRecord({
+      reason: "DEP_004",
+      dependencies: "1 nhân viên",
+    });
+    expect(fromCodeOnly).toEqual([
+      {
+        key: "reason",
+        label: "Lý do",
+        value: expect.stringContaining("Không thể xóa khoa/phòng"),
+      },
+      {
+        key: "dependencies",
+        label: "Dữ liệu đang phụ thuộc",
+        value: "1 nhân viên",
+      },
+    ]);
+
+    const withReasonMessage = flattenAuditRecord({
+      reason: "DEP_004",
+      reasonMessage: "Không thể xóa khoa/phòng vì vẫn còn dữ liệu liên quan: 1 nhân viên.",
+      dependencies: "1 nhân viên",
+    });
+    expect(withReasonMessage).toEqual([
+      {
+        key: "reason",
+        label: "Lý do",
+        value: "Không thể xóa khoa/phòng vì vẫn còn dữ liệu liên quan: 1 nhân viên.",
+      },
+      {
+        key: "dependencies",
+        label: "Dữ liệu đang phụ thuộc",
+        value: "1 nhân viên",
+      },
+    ]);
   });
 });
 

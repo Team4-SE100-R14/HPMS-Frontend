@@ -62,6 +62,23 @@ export interface CreateBedRequest {
   departmentCode: string;
 }
 
+export interface BulkBedImportRowError {
+  rowNumber: number;
+  bedId: string;
+  roomNumber: string;
+  message: string;
+}
+
+export interface BulkBedImportResponse {
+  departmentCode: string;
+  departmentName: string;
+  totalRows: number;
+  createdCount: number;
+  failedCount: number;
+  createdBeds: AdminBedResponse[];
+  errors: BulkBedImportRowError[];
+}
+
 /** A department as offered by dropdowns and checkbox lists. */
 export interface DepartmentOption {
   code: string;

@@ -304,6 +304,11 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
     "Khoa/phòng này chưa được bật tùy chọn quản lý giường bệnh nên không thể thêm giường.",
   DEP_008: "Không thể thêm giường bệnh vào khoa/phòng đã ngừng hoạt động.",
   DEP_009: "Mã giường bệnh đã tồn tại trong hệ thống.",
+  DEP_010: "Tệp nhập giường bệnh không được để trống.",
+  DEP_011:
+    "Tệp tải lên không hợp lệ. Vui lòng sử dụng tệp Excel (.xlsx) hoặc CSV theo đúng mẫu.",
+  DEP_012:
+    "Tệp nhập giường bệnh vượt quá giới hạn cho phép (tối đa 2 MB và 500 dòng dữ liệu).",
 };
 
 const HTTP_STATUS_MESSAGES: Readonly<Record<number, string>> = {

@@ -14,6 +14,8 @@ import Button from "@/components/ui/Button";
 import {
   Bed,
   Edit3,
+  Lock,
+  LockOpen,
   Plus,
   RefreshCw,
   Search,
@@ -44,6 +46,7 @@ type DialogState =
   | { kind: "create" }
   | { kind: "edit"; department: DepartmentResponse }
   | { kind: "beds"; department: DepartmentResponse }
+  | { kind: "toggleActive"; department: DepartmentResponse }
   | { kind: "delete"; department: DepartmentResponse };
 
 interface ListState {
@@ -124,6 +127,21 @@ export default function DepartmentManagement() {
       mode === "create"
         ? `Đã tạo khoa/phòng ${saved.departmentName}.`
         : `Đã cập nhật khoa/phòng ${saved.departmentName}.`,
+    );
+  };
+
+  const handleToggleActive = async (department: DepartmentResponse) => {
+    const nextActive = !department.isActive;
+    const updated = await departmentService.updateDepartment(
+      department.departmentCode,
+      { isActive: nextActive },
+    );
+    setDialog(null);
+    refresh();
+    toast.show(
+      nextActive
+        ? `Đã kích hoạt lại khoa/phòng ${updated.departmentName}.`
+        : `Đã chuyển khoa/phòng ${updated.departmentName} sang ngừng hoạt động.`,
     );
   };
 
@@ -346,6 +364,20 @@ export default function DepartmentManagement() {
                           onClick: () => setDialog({ kind: "edit", department }),
                         },
                         {
+                          id: "toggleActive",
+                          label: department.isActive
+                            ? "Ngừng hoạt động"
+                            : "Kích hoạt lại",
+                          icon: department.isActive ? (
+                            <Lock className="h-3.5 w-3.5" />
+                          ) : (
+                            <LockOpen className="h-3.5 w-3.5" />
+                          ),
+                          tone: department.isActive ? "danger" : undefined,
+                          onClick: () =>
+                            setDialog({ kind: "toggleActive", department }),
+                        },
+                        {
                           id: "delete",
                           label: "Xóa khoa/phòng",
                           icon: <Trash2 className="h-3.5 w-3.5" />,
@@ -385,6 +417,13 @@ export default function DepartmentManagement() {
           onBedAdded={refresh}
         />
       )}
+      {dialog?.kind === "toggleActive" && (
+        <ToggleDepartmentActiveDialog
+          department={dialog.department}
+          onClose={closeDialog}
+          onConfirm={() => handleToggleActive(dialog.department)}
+        />
+      )}
       {dialog?.kind === "delete" && (
         <DeleteDepartmentDialog
           department={dialog.department}
@@ -395,6 +434,41 @@ export default function DepartmentManagement() {
 
       {toast.node}
     </div>
+  );
+}
+
+function ToggleDepartmentActiveDialog({
+  department,
+  onClose,
+  onConfirm,
+}: {
+  department: DepartmentResponse;
+  onClose: () => void;
+  onConfirm: () => Promise<void>;
+}) {
+  const isDeactivating = department.isActive;
+  return (
+    <ConfirmAccountActionModal
+      title={
+        isDeactivating
+          ? `Ngừng hoạt động khoa/phòng ${department.departmentName}?`
+          : `Kích hoạt lại khoa/phòng ${department.departmentName}?`
+      }
+      description={
+        isDeactivating
+          ? "Khoa/phòng ngừng hoạt động sẽ không còn xuất hiện khi phân công nhân viên, tiếp nhận lượt khám mới hoặc thêm giường bệnh. Bạn có thể kích hoạt lại bất cứ lúc nào."
+          : "Khoa/phòng sẽ hoạt động trở lại và xuất hiện trong danh sách phân công nhân viên cũng như tiếp nhận bệnh nhân."
+      }
+      warning={
+        isDeactivating
+          ? "Hệ thống sẽ từ chối nếu khoa/phòng vẫn còn bệnh nhân nội trú đang điều trị, giường đang sử dụng hoặc lượt khám đang chờ xử lý."
+          : undefined
+      }
+      confirmLabel={isDeactivating ? "Ngừng hoạt động" : "Kích hoạt lại"}
+      confirmVariant={isDeactivating ? "danger" : "primary"}
+      onClose={onClose}
+      onConfirm={onConfirm}
+    />
   );
 }
 
