@@ -47,7 +47,7 @@ const DISPOSITION_OPTIONS: ReadonlyArray<{
   value: "OUTPATIENT_COMPLETED"
   label: string
 }> = [
-  { value: "OUTPATIENT_COMPLETED", label: "Khám xong, cho về kê đơn" },
+  { value: "OUTPATIENT_COMPLETED", label: "Điều trị ngoại trú (cho về)" },
 ]
 
 const STATUS_LABELS: Readonly<Record<string, string>> = {
@@ -1112,8 +1112,10 @@ export default function ClinicalExamPage({
                     )}
                   </select>
                   <div className="mt-2 text-xs text-text-muted">
-                    Nếu bệnh nhân cần điều trị nội trú, vui lòng dùng nút{" "}
-                    <strong>Chỉ định nhập viện</strong> ở thanh thao tác bên dưới.
+                    Nếu cần kê đơn thuốc điện tử, vui lòng bấm{" "}
+                    <strong>Kê đơn thuốc</strong> ở thanh thao tác bên dưới{" "}
+                    <strong>trước khi</strong> ký duyệt. Nếu bệnh nhân cần điều
+                    trị nội trú, dùng nút <strong>Chỉ định nhập viện</strong>.
                   </div>
                 </Field>
 
@@ -1242,6 +1244,18 @@ export default function ClinicalExamPage({
                       : "Chuyển viện"}
                   </Button>
                 )}
+              <Button
+                variant="secondary"
+                disabled={!editable && !locked}
+                onClick={onOpenPrescription}
+                title={
+                  !editable && !locked
+                    ? "Cần xác nhận đã xem kết quả CLS trước khi kê đơn thuốc"
+                    : "Mở màn hình kê đơn thuốc điện tử cho lượt khám này"
+                }
+              >
+                {locked ? "Xem đơn thuốc" : "Kê đơn thuốc"}
+              </Button>
               <Button
                 variant="ghost"
                 className="border border-border-subtle"
