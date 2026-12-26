@@ -43,7 +43,7 @@ const NAV_ITEMS = [
   },
   {
     id: "inpatient" as const,
-    label: "Nội trú & giường bệnh",
+    label: "Điều trị & giường bệnh",
     icon: Bed,
   },
   {
@@ -385,6 +385,9 @@ export default function PhysicianDashboardPage({
               refreshTrigger={prescriptionRefreshTrigger}
               onDirtyChange={setPrescriptionDirty}
               onRegisterSaveDraft={registerPrescriptionSaveDraft}
+              onSelectEncounter={(nextEncounterId) => {
+                setActiveEncounterId(nextEncounterId)
+              }}
               onOpenExam={() => {
                 requestNavigation({
                   workspace: "clinical",

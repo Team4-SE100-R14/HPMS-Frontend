@@ -188,6 +188,29 @@ export interface CurrentAccountResponse {
   role: BackendRole;
   departments: CurrentAccountDepartmentInfo[];
   mfaEnabled: boolean;
+  avatarUrl?: string | null;
+}
+
+export interface OwnAccountProfileResponse {
+  userId: string;
+  username: string;
+  role: BackendRole;
+  staffId: string | null;
+  fullName: string | null;
+  dateOfBirth: ISODateString | null;
+  gender: Gender | null;
+  citizenIdMasked: string | null;
+  phoneNumberMasked: string | null;
+  address: string | null;
+  departments: CurrentAccountDepartmentInfo[];
+  avatarUrl: string | null;
+  editableContact: boolean;
+  mfaEnabled: boolean;
+}
+
+export interface UpdateOwnStaffProfileRequest {
+  phoneNumber?: string;
+  address?: string;
 }
 
 export interface LogoutRequest {

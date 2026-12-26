@@ -66,7 +66,7 @@ export default function InpatientRecordPage({
   vitalSection,
   vitalSnapshot,
   vitalRecords = [],
-  backLabel = "← Quay lại Nội trú & giường bệnh",
+  backLabel = "← Quay lại Điều trị & giường bệnh",
   onBack,
   onAllocate,
   onTransfer,

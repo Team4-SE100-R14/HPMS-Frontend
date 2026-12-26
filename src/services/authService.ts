@@ -6,9 +6,12 @@ import type {
   LoginResponse,
   LogoutRequest,
   MfaSetupResponse,
+  OwnAccountProfileResponse,
   RecoveryCodesResponse,
   RegenerateRecoveryCodesRequest,
+  UpdateOwnStaffProfileRequest,
 } from "@/types/auth";
+import type { AvatarUploadInitResponse } from "@/types/patient";
 import { ApiError } from "./apiError";
 import { httpClient } from "./httpClient";
 import {
@@ -150,6 +153,65 @@ export const authService = {
     return httpClient.get<CurrentAccountResponse>(`${AUTH_BASE}/me`, {
       signal: options?.signal,
     });
+  },
+
+  getOwnProfile(options?: {
+    signal?: AbortSignal;
+  }): Promise<OwnAccountProfileResponse> {
+    return httpClient.get<OwnAccountProfileResponse>(`${AUTH_BASE}/me/profile`, {
+      signal: options?.signal,
+    });
+  },
+
+  updateOwnProfile(
+    payload: UpdateOwnStaffProfileRequest,
+  ): Promise<OwnAccountProfileResponse> {
+    return httpClient.patch<OwnAccountProfileResponse>(
+      `${AUTH_BASE}/me/profile`,
+      payload,
+    );
+  },
+
+  async uploadOwnAvatar(file: File): Promise<OwnAccountProfileResponse> {
+    const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+    const contentType = file.type.trim().toLowerCase();
+    if (!allowedTypes.has(contentType)) {
+      throw new ApiError({
+        status: 400,
+        errorCode: "SYS_006",
+        message: "Ảnh đại diện chỉ hỗ trợ định dạng JPEG, PNG hoặc WebP.",
+      });
+    }
+    if (file.size < 1 || file.size > 5 * 1024 * 1024) {
+      throw new ApiError({
+        status: 400,
+        errorCode: "SYS_006",
+        message: "Kích thước ảnh đại diện tối đa 5 MB.",
+      });
+    }
+
+    const init = await httpClient.post<AvatarUploadInitResponse>(
+      `${AUTH_BASE}/me/avatar/upload-url`,
+      { contentType, sizeBytes: file.size },
+    );
+
+    const uploadRes = await fetch(init.uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": init.contentType },
+      body: file,
+    });
+    if (!uploadRes.ok) {
+      throw new ApiError({
+        status: uploadRes.status,
+        errorCode: "SYS_005",
+        message: "Không thể tải ảnh đại diện lên máy chủ lưu trữ. Vui lòng thử lại.",
+      });
+    }
+
+    return httpClient.post<OwnAccountProfileResponse>(
+      `${AUTH_BASE}/me/avatar/confirm`,
+      { objectKey: init.objectKey },
+    );
   },
 
   async regenerateRecoveryCodes(

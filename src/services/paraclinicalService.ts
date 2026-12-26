@@ -98,6 +98,7 @@ export function buildQuantitativeMetricsResult(
 export interface WorklistQueryParams {
   type?: BackendParaclinicalServiceType;
   status?: BackendParaclinicalStatus;
+  mine?: boolean;
   page?: number;
   size?: number;
 }
@@ -208,6 +209,7 @@ export const paraclinicalService = {
         query: {
           type: params.type,
           status: params.status,
+          mine: params.mine ? "true" : undefined,
           page: params.page ?? 0,
           size: params.size ?? 20,
         },
@@ -225,6 +227,16 @@ export const paraclinicalService = {
     };
 
     return { items, meta };
+  },
+
+  getDetail(
+    detailId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<ParaclinicalDetailUpdateResponse> {
+    return httpClient.get<ParaclinicalDetailUpdateResponse>(
+      `${PARACLINICAL_BASE}/details/${encodeURIComponent(detailId)}`,
+      { signal: options?.signal },
+    );
   },
 
   acceptDetail(detailId: string): Promise<ParaclinicalDetailUpdateResponse> {

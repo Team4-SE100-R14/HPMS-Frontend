@@ -52,6 +52,7 @@ import {
 import type {
   ExaminationHealthRecordResponse,
   ExaminationResponse,
+  MyEncounterResponse,
 } from "@/types/consultation";
 import type {
   MedicationSuggestionResponse,
@@ -342,6 +343,7 @@ export interface PrescriptionWorkspaceProps {
   onLogout: () => void;
   encounterId?: string | null;
   refreshTrigger?: number;
+  onSelectEncounter?: (encounterId: string) => void;
   onOpenExam?: () => void;
   onBackToQueue?: () => void;
   embedded?: boolean;
@@ -354,6 +356,7 @@ export default function PrescriptionWorkspace({
   onLogout,
   encounterId: encounterIdProp = null,
   refreshTrigger = 0,
+  onSelectEncounter,
   onOpenExam,
   onBackToQueue,
   embedded = false,
@@ -363,6 +366,10 @@ export default function PrescriptionWorkspace({
   const [reloadNonce, setReloadNonce] = useState(0);
   const effectiveReloadNonce = reloadNonce + refreshTrigger;
 
+  const [selectedEncounterId, setSelectedEncounterId] = useState<string | null>(
+    null,
+  );
+  const [myEncounters, setMyEncounters] = useState<MyEncounterResponse[]>([]);
   const [autoEncounter, setAutoEncounter] = useState<{
     settledNonce: number;
     encounterId: string | null;
@@ -373,9 +380,10 @@ export default function PrescriptionWorkspace({
     error: "",
   });
 
-  const resolvedEncounterId = encounterIdProp || autoEncounter.encounterId;
+  const resolvedEncounterId =
+    selectedEncounterId || encounterIdProp || autoEncounter.encounterId;
   const encounterLookupDone =
-    Boolean(encounterIdProp) ||
+    Boolean(selectedEncounterId || encounterIdProp) ||
     autoEncounter.settledNonce === effectiveReloadNonce;
   const workspaceLoadKey = `${resolvedEncounterId ?? ""}:${effectiveReloadNonce}`;
 
@@ -480,12 +488,8 @@ export default function PrescriptionWorkspace({
       ? searchState.error
       : "";
 
-  // Look up the doctor's active open encounter when no encounterId prop is passed.
+  // Load the doctor's open encounters for the patient selector & fallback auto-selection.
   useEffect(() => {
-    if (encounterIdProp) {
-      return;
-    }
-
     const controller = new AbortController();
     let active = true;
 
@@ -493,6 +497,7 @@ export default function PrescriptionWorkspace({
       .getMyEncounters({ signal: controller.signal })
       .then((encounters) => {
         if (!active) return;
+        setMyEncounters(encounters);
         const activeEncounter =
           encounters.find((item) => item.status === "IN_PROGRESS") ??
           encounters[0] ??
@@ -505,6 +510,7 @@ export default function PrescriptionWorkspace({
       })
       .catch((error) => {
         if (!active || isAbortError(error)) return;
+        setMyEncounters([]);
         setAutoEncounter({
           settledNonce: effectiveReloadNonce,
           encounterId: null,
@@ -519,7 +525,13 @@ export default function PrescriptionWorkspace({
       active = false;
       controller.abort();
     };
-  }, [encounterIdProp, effectiveReloadNonce]);
+  }, [effectiveReloadNonce]);
+
+  const handleSwitchEncounter = (nextId: string) => {
+    if (!nextId || nextId === resolvedEncounterId) return;
+    setSelectedEncounterId(nextId);
+    onSelectEncounter?.(nextId);
+  };
 
   // Load workspace, patient examination, health record, and latest safety check for the encounter.
   useEffect(() => {
@@ -1332,7 +1344,7 @@ export default function PrescriptionWorkspace({
             </div>
           )}
 
-          <div className="mb-6 mt-4 flex flex-wrap items-start justify-between gap-4">
+          <div className="mb-6 mt-4 flex flex-wrap items-end justify-between gap-4">
             <div>
               <div className="text-xs font-medium text-brand-deep">
                 Lượt khám {resolvedEncounterId ?? "—"}
@@ -1341,17 +1353,52 @@ export default function PrescriptionWorkspace({
                 Kê đơn: {headerPatient.name}
               </h1>
             </div>
-            {(isViewingOriginal && originalEffective
-              ? originalEffective.lines.length > 0
-              : lines.length > 0) && (
-              <Button
-                variant="ghost"
-                className="border border-border-subtle bg-surface"
-                onClick={handlePrint}
-              >
-                In / Xuất đơn thuốc
-              </Button>
-            )}
+            <div className="flex flex-wrap items-end gap-3">
+              {myEncounters.length > 0 && (
+                <label className="block min-w-64">
+                  <span className="mb-1 block text-xs font-semibold text-text-secondary">
+                    Chọn bệnh nhân / lượt khám đang mở ({myEncounters.length})
+                  </span>
+                  <select
+                    aria-label="Chọn bệnh nhân đang khám để kê đơn"
+                    value={resolvedEncounterId ?? ""}
+                    onChange={(event) =>
+                      handleSwitchEncounter(event.target.value)
+                    }
+                    className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-text-primary focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-brand-primary/20"
+                  >
+                    {resolvedEncounterId &&
+                      !myEncounters.some(
+                        (item) => item.encounterId === resolvedEncounterId,
+                      ) && (
+                        <option value={resolvedEncounterId}>
+                          {headerPatient.name} ({resolvedEncounterId})
+                        </option>
+                      )}
+                    {myEncounters.map((enc) => (
+                      <option key={enc.encounterId} value={enc.encounterId}>
+                        {enc.patient.fullName} ({enc.patient.patientId}) ·{" "}
+                        {enc.encounterId}
+                        {enc.status === "AWAITING_LAB"
+                          ? " [Chờ CLS]"
+                          : " [Đang khám]"}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {(isViewingOriginal && originalEffective
+                ? originalEffective.lines.length > 0
+                : lines.length > 0) && (
+                <Button
+                  variant="ghost"
+                  className="border border-border-subtle bg-surface"
+                  onClick={handlePrint}
+                >
+                  In / Xuất đơn thuốc
+                </Button>
+              )}
+            </div>
           </div>
 
           {(loadingWorkspace || !encounterLookupDone) && (

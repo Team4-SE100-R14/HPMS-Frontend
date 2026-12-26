@@ -28,7 +28,7 @@ const NURSE_NAV_ITEMS: {
   label: string;
   icon: typeof Bed;
 }[] = [
-  { id: "inpatient", label: "Nội trú & giường bệnh", icon: Bed },
+  { id: "inpatient", label: "Điều trị & giường bệnh", icon: Bed },
   { id: "intake", label: "Hàng đợi tiếp nhận", icon: ClipboardList },
 ];
 

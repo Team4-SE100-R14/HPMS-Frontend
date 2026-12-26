@@ -16,6 +16,7 @@ import {
   Upload,
 } from "@/components/ui/Icon";
 import { getErrorMessage } from "@/services/apiError";
+import { setSessionProfileHint } from "@/services/tokenStore";
 import {
   formatPortalDate,
   formatPortalGender,
@@ -82,6 +83,7 @@ export default function PatientProfileCard({
     try {
       const updated = await patientPortalService.uploadAvatar(file);
       onProfileUpdated(updated);
+      setSessionProfileHint({ avatarUrl: updated.avatarUrl ?? null });
       toast.show("Đã cập nhật ảnh đại diện thành công.");
     } catch (err) {
       const msg = getErrorMessage(err);

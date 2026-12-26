@@ -48,6 +48,7 @@ export interface ActiveParaclinicalDetail {
 export interface ParaclinicalResultViewProps {
   active: ActiveParaclinicalDetail;
   onBack: () => void;
+  onCompleted?: () => void;
   onDetailChange: (next: ActiveParaclinicalDetail) => void;
 }
 
@@ -107,6 +108,7 @@ export function ParaclinicalStatusBadge({
 export function ParaclinicalResultView({
   active,
   onBack,
+  onCompleted,
   onDetailChange,
 }: ParaclinicalResultViewProps) {
   const { worklistItem, orderId, orderStatus, detail, readOnlySummaryOnly } =
@@ -365,6 +367,7 @@ export function ParaclinicalResultView({
           ? `Đã lưu kết quả ${updated.detail.serviceName}. Toàn bộ phiếu ${updated.orderId} đã hoàn tất.`
           : `Đã lưu kết quả ${updated.detail.serviceName}. Phiếu ${updated.orderId} đang ở trạng thái Đang thực hiện.`,
       );
+      onCompleted?.();
     } catch (err) {
       setError(getDetailedErrorMessage(err));
     } finally {
