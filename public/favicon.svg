@@ -1,5 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="HPMS">
-  <rect width="64" height="64" rx="16" fill="#075985"/>
-  <path d="M6 34h12l6-16 8 28 6-18 4 6h16" fill="none" stroke="#fff" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M32 56S10 43.4 10 25.6A11.6 11.6 0 0 1 32 20a11.6 11.6 0 0 1 22 5.6C54 43.4 32 56 32 56Z" fill="none" stroke="#fff" stroke-width="3" opacity=".75"/>
+  <defs>
+    <linearGradient id="hpms-bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0891b2"/>
+      <stop offset="55%" stop-color="#0e7490"/>
+      <stop offset="100%" stop-color="#164e63"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#hpms-bg)"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="14.5" fill="none" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.5"/>
+  <!-- Architectural H framing pillars -->
+  <rect x="12" y="16" width="6" height="32" rx="3" fill="#a5f3fc"/>
+  <rect x="46" y="16" width="6" height="32" rx="3" fill="#a5f3fc"/>
+  <!-- Crisp centered medical cross -->
+  <rect x="28" y="21" width="8" height="22" rx="3.5" fill="#ffffff"/>
+  <rect x="21" y="28" width="22" height="8" rx="3.5" fill="#ffffff"/>
 </svg>

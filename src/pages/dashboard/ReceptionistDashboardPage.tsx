@@ -1842,7 +1842,7 @@ export default function ReceptionistDashboardPage({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <Tooltip content="Trạng thái kết nối luồng sự kiện SSE (/encounters/queue/stream)">
+                <Tooltip content="Trạng thái cập nhật hàng đợi theo thời gian thực">
                   <span
                     className={`inline-flex cursor-help items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold shadow-clinical-xs ${sseIndicator.badgeClass}`}
                   >
