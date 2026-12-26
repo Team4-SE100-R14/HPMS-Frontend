@@ -198,8 +198,13 @@ export function StaffProfileModal({
   const statusMeta = ACCOUNT_STATUS_META[record.status];
 
   return (
-    <Modal titleId={titleId} onClose={onClose} dismissible={!busy}>
-      <div className="flex items-start justify-between border-b border-border-subtle bg-surface px-6 py-4">
+    <Modal
+      titleId={titleId}
+      onClose={onClose}
+      dismissible={!busy}
+      panelClass="animate-modal-in flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-clinical-xl"
+    >
+      <div className="flex shrink-0 items-start justify-between border-b border-border-subtle bg-surface px-6 py-4">
         <div>
           <div className="flex items-center gap-2 text-xs font-semibold text-brand-deep">
             <ShieldPlus className="h-4 w-4" />
@@ -244,8 +249,12 @@ export function StaffProfileModal({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate>
-        <div className="max-h-[70vh] space-y-5 overflow-y-auto p-6">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <div className="overscroll-contain flex-1 space-y-5 overflow-y-auto p-6">
           {detailError && (
             <SecurityAlert tone="warning">
               Không thể tải lại chi tiết mới nhất từ máy chủ ({detailError}).
@@ -270,8 +279,7 @@ export function StaffProfileModal({
             <div>
               <span className="text-text-muted">Bảo mật MFA:</span>{" "}
               <span className="font-semibold text-text-primary">
-                {record.mfaEnrolled ? "Đã thiết lập" : "Chưa thiết lập"} (
-                {record.recoveryCodesRemaining} mã khôi phục)
+                {record.mfaEnrolled ? "Đã thiết lập" : "Chưa thiết lập"}
               </span>
             </div>
             <div>

@@ -136,8 +136,13 @@ export function CreateStaffModal({
   };
 
   return (
-    <Modal titleId={titleId} onClose={onClose} dismissible={!busy}>
-      <div className="flex items-start justify-between border-b border-border-subtle bg-surface px-6 py-4">
+    <Modal
+      titleId={titleId}
+      onClose={onClose}
+      dismissible={!busy}
+      panelClass="animate-modal-in flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-clinical-xl"
+    >
+      <div className="flex shrink-0 items-start justify-between border-b border-border-subtle bg-surface px-6 py-4">
         <div>
           <h2
             id={titleId}
@@ -160,8 +165,12 @@ export function CreateStaffModal({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate>
-        <div className="grid max-h-[70vh] gap-4 overflow-y-auto p-6 sm:grid-cols-2">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <div className="overscroll-contain grid flex-1 gap-4 overflow-y-auto p-6 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <FieldLabel htmlFor="create-staff-role" required>
               Vai trò nghiệp vụ
@@ -339,7 +348,7 @@ export function CreateStaffModal({
                 return (
                   <label
                     key={dept.code}
-                    className={`flex cursor-pointer items-center gap-2.5 rounded-lg border p-2.5 text-xs transition-colors ${
+                    className={`flex cursor-pointer items-center gap-2.5 rounded-lg border p-2.5 text-xs ${
                       checked
                         ? "border-brand-primary/40 bg-brand-surface/40 font-semibold text-text-primary"
                         : "border-border-subtle bg-surface text-text-secondary hover:bg-subsurface"

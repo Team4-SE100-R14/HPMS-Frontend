@@ -115,7 +115,7 @@ export default function AdminDashboardPage() {
 
       <nav
         aria-label="Điều hướng quản trị"
-        className="sticky top-14 z-[var(--z-sticky)] border-b border-border-subtle bg-surface/95 shadow-clinical-xs backdrop-blur-md"
+        className="sticky top-14 z-[var(--z-sticky)] border-b border-border-subtle bg-surface shadow-clinical-xs"
       >
         <div className="mx-auto w-full max-w-7xl px-4 lg:px-6">
           <div className="flex flex-wrap items-center gap-1.5 py-2.5">

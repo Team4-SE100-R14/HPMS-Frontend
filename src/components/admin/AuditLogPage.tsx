@@ -944,29 +944,22 @@ export default function AuditLogPage() {
 
       <div className="admin-panel-elevate overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-clinical-xs">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1280px] text-sm">
+          <table className="w-full text-sm">
             <thead>
               <tr className="bg-subsurface">
-                {[
-                  "Mã nhật ký",
-                  "Thời gian ghi nhận",
-                  "Người thực hiện",
-                  "Hành động",
-                  "Phân hệ / Loại dữ liệu",
-                  "Mã bản ghi",
-                  "Kết quả",
-                  "Chi tiết",
-                ].map((heading) => (
-                  <th className={TH} key={heading}>
-                    {heading}
-                  </th>
-                ))}
+                <th className={TH}>Mã nhật ký</th>
+                <th className={TH}>Thời gian ghi nhận</th>
+                <th className={TH}>Người thực hiện</th>
+                <th className={TH}>Hành động</th>
+                <th className={TH}>Phân hệ / Loại dữ liệu</th>
+                <th className={TH}>Kết quả</th>
+                <th className={`${TH} text-right`}>Chi tiết</th>
               </tr>
             </thead>
             <tbody>
               {isLoading && items.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4">
+                  <td colSpan={7} className="px-4">
                     <LoadingState
                       compact
                       size="sm"
@@ -977,7 +970,7 @@ export default function AuditLogPage() {
               ) : isError ? (
                 <tr>
                   <td
-                    colSpan={8}
+                    colSpan={7}
                     className="px-4 py-12 text-center text-sm text-critical-text"
                   >
                     Không thể tải dữ liệu nhật ký kiểm toán. Vui lòng xem thông báo lỗi phía trên hoặc thử lại.
@@ -986,7 +979,7 @@ export default function AuditLogPage() {
               ) : items.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={8}
+                    colSpan={7}
                     className="px-4 py-12 text-center text-sm text-text-muted"
                   >
                     Không có sự kiện nhật ký nào khớp bộ lọc hiện tại.
@@ -1006,7 +999,8 @@ export default function AuditLogPage() {
                       key={entry.logId}
                     >
                       <td
-                        className={`${TD} font-mono text-xs font-semibold text-brand-deep`}
+                        className={`${TD} max-w-[170px] truncate font-mono text-xs font-semibold text-brand-deep`}
+                        title={entry.logId}
                       >
                         {entry.logId}
                       </td>
@@ -1019,7 +1013,7 @@ export default function AuditLogPage() {
                         <div className="font-medium text-text-primary">
                           {actor.primary}
                         </div>
-                        {actor.secondary && (
+                        {actor.secondary && actor.secondary !== actor.primary && (
                           <div className="font-mono text-xs text-text-muted">
                             {actor.secondary}
                           </div>
@@ -1036,11 +1030,6 @@ export default function AuditLogPage() {
                         <div className="text-xs font-medium text-text-primary">
                           {entityLabel}
                         </div>
-                      </td>
-                      <td
-                        className={`${TD} font-mono text-xs text-text-secondary`}
-                      >
-                        {entry.targetId ?? "—"}
                       </td>
                       <td className={TD}>
                         <span
@@ -1060,7 +1049,7 @@ export default function AuditLogPage() {
                           {entry.outcome === "SUCCESS" ? "Thành công" : "Thất bại"}
                         </span>
                       </td>
-                      <td className={TD}>
+                      <td className={`${TD} whitespace-nowrap text-right`}>
                         <Button
                           variant="secondary"
                           size="sm"

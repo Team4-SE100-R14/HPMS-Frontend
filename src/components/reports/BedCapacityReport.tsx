@@ -198,13 +198,10 @@ export default function BedCapacityReport({
     }
   }, [appliedDepartment, stayPage, stayPageSize, historyKey])
 
-  const applyFilter = () => {
+  const handleDepartmentChange = (nextDepartment: string) => {
+    setDepartment(nextDepartment)
     setStayPage(1)
-    if (department === appliedDepartment) {
-      setReloadNonce((n) => n + 1)
-    } else {
-      setAppliedDepartment(department)
-    }
+    setAppliedDepartment(nextDepartment)
   }
 
   const canExport =
@@ -235,7 +232,7 @@ export default function BedCapacityReport({
               <select
                 id="rpt02-department"
                 value={department}
-                onChange={(event) => setDepartment(event.target.value)}
+                onChange={(event) => handleDepartmentChange(event.target.value)}
                 className={FILTER_CONTROL}
               >
                 <option value={ALL_DEPARTMENTS_SCOPE}>
@@ -248,13 +245,6 @@ export default function BedCapacityReport({
                 ))}
               </select>
             </div>
-            <Button
-              variant="report"
-              disabled={summaryLoading}
-              onClick={applyFilter}
-            >
-              Tạo báo cáo
-            </Button>
           </div>
           <div className="flex items-center gap-2 rounded-lg bg-subsurface px-3 py-2 text-xs font-semibold text-text-secondary">
             <NamedIcon name="calendar" className="size-4 text-text-muted" />
