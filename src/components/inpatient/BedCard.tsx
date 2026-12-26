@@ -21,17 +21,28 @@ import {
   type RecordVitalSnapshot,
 } from "./inpatientVitals"
 
-function resolveCardContainerClass(card: BedCardResponse): string {
+function isCriticalCardStatus(status: string): boolean {
+  return status === "CRITICAL" || status === "RED"
+}
+
+function isWarningCardStatus(status: string): boolean {
+  return status === "WARNING" || status === "YELLOW"
+}
+
+function resolveCardContainerClass(
+  card: BedCardResponse,
+  severityTone: "red" | "yellow" | null,
+): string {
   if (card.bedStatus === "AVAILABLE") {
     return "border-bed-available-border bg-bed-available-bg/55"
   }
   if (isMaintenanceBedStatus(card.bedStatus)) {
     return "border-bed-maintenance-border bg-bed-maintenance-bg bed-maintenance-hatch"
   }
-  if (card.cardStatus === "RED") {
+  if (severityTone === "red") {
     return "border-2 !border-sptt-red-border bg-bed-occupied-bg/55 shadow-[var(--halo-red-alert)]"
   }
-  if (card.cardStatus === "YELLOW") {
+  if (severityTone === "yellow") {
     return "border-2 !border-sptt-yellow-border bg-bed-occupied-bg/55 shadow-[var(--halo-yellow-alert)]"
   }
   return "border-bed-occupied-border bg-bed-occupied-bg/55"
@@ -99,10 +110,15 @@ export default function BedCard({
   const snapshot =
     liveSnapshot ?? bedReadingsToSnapshot(card.measuredAt, card.readings)
 
-  const severityTone =
-    card.cardStatus === "RED"
+  const severityTone: "red" | "yellow" | null = liveSnapshot
+    ? liveSnapshot.status === "red"
       ? "red"
-      : card.cardStatus === "YELLOW"
+      : liveSnapshot.status === "yellow"
+        ? "yellow"
+        : null
+    : isCriticalCardStatus(card.cardStatus)
+      ? "red"
+      : isWarningCardStatus(card.cardStatus)
         ? "yellow"
         : snapshot?.status === "red"
           ? "red"
@@ -121,6 +137,7 @@ export default function BedCard({
     <article
       className={`relative flex min-h-56 flex-col rounded-xl border p-4 shadow-clinical-xs interactive-peek transition-[border-color,box-shadow,background-color] duration-150 hover:shadow-clinical-sm ${resolveCardContainerClass(
         card,
+        severityTone,
       )} ${flashClass}`}
     >
       <div className="mb-3 flex items-start justify-between gap-2">

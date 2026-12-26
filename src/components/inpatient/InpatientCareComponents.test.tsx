@@ -280,4 +280,78 @@ describe("INCARE components (#36)", () => {
     expect(admitHtml).toContain("Khoa Nội tổng hợp");
     expect(admitHtml).toContain("BS. Lê Hoàng Nam");
   });
+
+  it("locks DischargeModal and InpatientRecordPage when a bed occupant swap is detected (CL-01)", () => {
+    const occupantChange = {
+      bedId: "BED-302-A",
+      previousInpatientId: "BA-26-0101",
+      currentInpatientId: "BA-26-0202",
+      currentPatientName: "Nguyễn Văn B",
+      currentBedStatus: "OCCUPIED" as const,
+    };
+
+    const dischargeHtml = renderToStaticMarkup(
+      <DischargeModal
+        detail={SAMPLE_DETAIL}
+        occupantChange={occupantChange}
+        onClose={vi.fn()}
+        onConfirm={vi.fn()}
+      />,
+    );
+    expect(dischargeHtml).toContain("Giường bệnh đã thay đổi bệnh nhân");
+    expect(dischargeHtml).toContain("Nguyễn Văn B");
+    expect(dischargeHtml).toContain("BA-26-0101");
+
+    const recordHtml = renderToStaticMarkup(
+      <InpatientRecordPage
+        detail={SAMPLE_DETAIL}
+        occupantChange={occupantChange}
+        progressNotes={[]}
+        role="physician"
+        onBack={vi.fn()}
+        onTransfer={vi.fn()}
+        onDischarge={vi.fn()}
+        onAddNote={vi.fn(async () => true)}
+      />,
+    );
+    expect(recordHtml).toContain("đã thay đổi bệnh nhân");
+    expect(recordHtml).toContain("Nguyễn Văn B");
+    expect(recordHtml).toContain("Quay lại sơ đồ giường");
+  });
+
+  it("renders red/yellow border halos for backend CRITICAL and WARNING cardStatus values (IF-08)", () => {
+    const criticalHtml = renderToStaticMarkup(
+      <BedCard
+        card={{
+          ...SAMPLE_CARD,
+          cardStatus: "CRITICAL",
+          readings: [{ parameter: "SPO2", value: "86", level: "RED" }],
+        }}
+        role="nurse"
+        onPickEmpty={vi.fn()}
+        onViewRecord={vi.fn()}
+        onTransfer={vi.fn()}
+        onMarkReady={vi.fn()}
+      />,
+    );
+    expect(criticalHtml).toContain("!border-sptt-red-border");
+    expect(criticalHtml).toContain("bg-sptt-red-border");
+
+    const warningHtml = renderToStaticMarkup(
+      <BedCard
+        card={{
+          ...SAMPLE_CARD,
+          cardStatus: "WARNING",
+          readings: [{ parameter: "PULSE_RATE", value: "110", level: "YELLOW" }],
+        }}
+        role="nurse"
+        onPickEmpty={vi.fn()}
+        onViewRecord={vi.fn()}
+        onTransfer={vi.fn()}
+        onMarkReady={vi.fn()}
+      />,
+    );
+    expect(warningHtml).toContain("!border-sptt-yellow-border");
+    expect(warningHtml).toContain("bg-sptt-yellow-border");
+  });
 });

@@ -105,6 +105,7 @@ export default function TransferDialog({
             onClick={() =>
               valid &&
               onConfirm({
+                sourceBedId: currentBedId,
                 targetBedId,
                 reason: reasonValidation.trimmed,
               })

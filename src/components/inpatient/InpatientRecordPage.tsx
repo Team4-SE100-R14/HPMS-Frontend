@@ -3,6 +3,7 @@ import Button from "@/components/ui/Button"
 import FieldLabel from "@/components/ui/FieldLabel"
 import { ChevronLeft, ChevronRight } from "@/components/ui/Icon"
 import NamedIcon from "@/components/ui/NamedIcon"
+import type { BedOccupantChange } from "@/hooks/useInpatientCare"
 import {
   createIdempotencyKey,
   formatInpatientDateTime,
@@ -44,6 +45,7 @@ export default function InpatientRecordPage({
   detail,
   detailLoading = false,
   detailError = null,
+  occupantChange = null,
   onRetryDetail,
   isWaitingForBed = false,
   progressNotes,
@@ -67,6 +69,7 @@ export default function InpatientRecordPage({
   detail: BedDetailResponse | null
   detailLoading?: boolean
   detailError?: string | null
+  occupantChange?: BedOccupantChange | null
   onRetryDetail?: () => void
   isWaitingForBed?: boolean
   progressNotes: ProgressNoteResponse[]
@@ -88,6 +91,7 @@ export default function InpatientRecordPage({
   onAddNote: (
     payload: RecordProgressNoteRequest,
     idempotencyKey: string,
+    targetInpatientId?: string,
   ) => Promise<boolean>
 }) {
   const [activeTab, setActiveTab] = useState<RecordDetailTab>(initialTab)
@@ -121,16 +125,31 @@ export default function InpatientRecordPage({
   const effectiveSnapshot =
     vitalSnapshot ?? bedReadingsToSnapshot(detail?.measuredAt, detail?.readings)
 
+  const lockedByOccupantChange = Boolean(occupantChange)
   const underTreatment = Boolean(detail?.inpatientId) && !isWaitingForBed
   const allowAddNote = underTreatment && canRecordProgressNote(role)
-  const allowTransfer = underTreatment && canTransferBed(role)
-  const allowDischarge = underTreatment && canDischargeInpatient(role)
+  const allowTransfer =
+    underTreatment && !lockedByOccupantChange && canTransferBed(role)
+  const allowDischarge =
+    underTreatment && !lockedByOccupantChange && canDischargeInpatient(role)
 
   const handleSubmitNote = async () => {
-    if (!noteValidation.payload || savingNote) return
+    if (
+      lockedByOccupantChange ||
+      !detail?.inpatientId ||
+      !noteValidation.payload ||
+      savingNote
+    ) {
+      return
+    }
+    const targetInpatientId = detail.inpatientId
     setSavingNote(true)
     try {
-      const ok = await onAddNote(noteValidation.payload, draftKey)
+      const ok = await onAddNote(
+        noteValidation.payload,
+        draftKey,
+        targetInpatientId,
+      )
       if (ok) {
         setClinicalNarrative("")
         setAssessment("")
@@ -169,6 +188,30 @@ export default function InpatientRecordPage({
       >
         {backLabel}
       </button>
+
+      {occupantChange && (
+        <div
+          role="alert"
+          className="mb-4 flex flex-col gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="space-y-1">
+            <p className="font-bold">
+              Giường {detail?.bedLabel || occupantChange.bedId} đã thay đổi bệnh
+              nhân
+            </p>
+            <p className="text-xs leading-5 text-red-700">
+              {occupantChange.currentInpatientId
+                ? `Giường này hiện thuộc bệnh nhân ${occupantChange.currentPatientName ?? occupantChange.currentInpatientId} (${occupantChange.currentInpatientId}), không còn thuộc bệnh án ${occupantChange.previousInpatientId}. `
+                : `Giường này không còn gắn với bệnh án ${occupantChange.previousInpatientId}. `}
+              Các thao tác ghi diễn biến, chuyển giường và xuất viện đã bị khóa
+              để tránh ghi nhầm sang bệnh án khác.
+            </p>
+          </div>
+          <Button variant="secondary" size="sm" onClick={onBack}>
+            Quay lại sơ đồ giường
+          </Button>
+        </div>
+      )}
 
       {detailError && (
         <div
@@ -400,6 +443,7 @@ export default function InpatientRecordPage({
                         onChange={handleFieldChange(setClinicalNarrative)}
                         maxLength={NOTE_TEXT_MAX_LENGTH}
                         rows={4}
+                        readOnly={lockedByOccupantChange}
                         disabled={savingNote}
                         placeholder="Nhập diễn biến bệnh, triệu chứng lâm sàng và đáp ứng điều trị..."
                         className="w-full resize-none rounded-lg border border-slate-300 p-3 text-sm leading-6 outline-none placeholder:text-slate-400 focus:border-cyan-600 focus:ring-3 focus:ring-cyan-100"
@@ -433,6 +477,7 @@ export default function InpatientRecordPage({
                           onChange={handleFieldChange(setAssessment)}
                           maxLength={NOTE_TEXT_MAX_LENGTH}
                           rows={2}
+                          readOnly={lockedByOccupantChange}
                           disabled={savingNote}
                           placeholder="Đánh giá tiến triển..."
                           className="w-full resize-none rounded-lg border border-slate-300 p-2.5 text-sm outline-none focus:border-cyan-600"
@@ -448,6 +493,7 @@ export default function InpatientRecordPage({
                           onChange={handleFieldChange(setExaminationFindings)}
                           maxLength={NOTE_TEXT_MAX_LENGTH}
                           rows={2}
+                          readOnly={lockedByOccupantChange}
                           disabled={savingNote}
                           placeholder="Khám phổi, tim mạch, vết mổ..."
                           className="w-full resize-none rounded-lg border border-slate-300 p-2.5 text-sm outline-none focus:border-cyan-600"
@@ -463,6 +509,7 @@ export default function InpatientRecordPage({
                           onChange={handleFieldChange(setTreatmentAdjustments)}
                           maxLength={NOTE_TEXT_MAX_LENGTH}
                           rows={2}
+                          readOnly={lockedByOccupantChange}
                           disabled={savingNote}
                           placeholder="Thay đổi thuốc hoặc chế độ theo dõi..."
                           className="w-full resize-none rounded-lg border border-slate-300 p-2.5 text-sm outline-none focus:border-cyan-600"
@@ -473,7 +520,11 @@ export default function InpatientRecordPage({
 
                   <div className="mt-4 flex justify-end">
                     <Button
-                      disabled={!noteValidation.payload || savingNote}
+                      disabled={
+                        lockedByOccupantChange ||
+                        !noteValidation.payload ||
+                        savingNote
+                      }
                       onClick={() => void handleSubmitNote()}
                     >
                       {savingNote ? "Đang lưu diễn biến..." : "Lưu diễn biến"}

@@ -164,10 +164,14 @@ export interface CreateProgressNotePayload {
 export type BedFilterStatus = "AVAILABLE" | "OCCUPIED" | "MAINTENANCE";
 
 export type BedCardStatus =
+  | "EMPTY"
   | "AVAILABLE"
   | "MAINTENANCE"
+  | "STABLE"
   | "NORMAL"
+  | "WARNING"
   | "YELLOW"
+  | "CRITICAL"
   | "RED"
   | "INCOMPLETE"
   | string;
@@ -280,6 +284,8 @@ export interface SourceEncounterSummaryDto {
   encounterId: string;
   status: string;
   completedAt: ISODateTimeString | null;
+  disposition?: string | null;
+  treatmentConclusion?: string | null;
 }
 
 export interface AdmissionResponse {
@@ -299,6 +305,7 @@ export interface AllocateBedRequest {
 }
 
 export interface TransferBedRequest {
+  sourceBedId?: string;
   targetBedId: string;
   reason: string;
 }

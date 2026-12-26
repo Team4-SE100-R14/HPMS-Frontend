@@ -481,12 +481,17 @@ export const inpatientCareService = {
     inpatientId: string,
     payload: TransferBedRequest,
   ): Promise<BedDetailResponse> {
+    const body: TransferBedRequest = {
+      targetBedId: payload.targetBedId.trim(),
+      reason: payload.reason.trim(),
+    };
+    const sourceBedId = payload.sourceBedId?.trim();
+    if (sourceBedId) {
+      body.sourceBedId = sourceBedId;
+    }
     return httpClient.post<BedDetailResponse>(
       `${INPATIENT_RECORDS_BASE}/${encodeURIComponent(inpatientId)}/bed-transfer`,
-      {
-        targetBedId: payload.targetBedId.trim(),
-        reason: payload.reason.trim(),
-      },
+      body,
     );
   },
 

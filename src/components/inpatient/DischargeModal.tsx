@@ -2,6 +2,7 @@ import { useState } from "react"
 import Button from "@/components/ui/Button"
 import FieldLabel from "@/components/ui/FieldLabel"
 import NamedIcon from "@/components/ui/NamedIcon"
+import type { BedOccupantChange } from "@/hooks/useInpatientCare"
 import {
   DISCHARGE_TEXT_MAX_LENGTH,
   DISCHARGE_TEXT_MIN_LENGTH,
@@ -16,12 +17,14 @@ const CONTROL =
 
 export default function DischargeModal({
   detail,
+  occupantChange = null,
   error,
   submitting = false,
   onClose,
   onConfirm,
 }: {
   detail: BedDetailResponse
+  occupantChange?: BedOccupantChange | null
   error?: string
   submitting?: boolean
   onClose: () => void
@@ -37,7 +40,18 @@ export default function DischargeModal({
     dischargeCondition,
     followUpInstructions,
   })
-  const valid = confirmed && Boolean(validation.payload) && !submitting
+  const blockedByOccupantChange = Boolean(occupantChange)
+  const valid =
+    !blockedByOccupantChange &&
+    confirmed &&
+    Boolean(validation.payload) &&
+    !submitting
+
+  const occupantChangeDescription = occupantChange
+    ? occupantChange.currentInpatientId
+      ? `Giường ${detail.bedLabel || detail.bedId} hiện đã được phân cho bệnh nhân ${occupantChange.currentPatientName ?? occupantChange.currentInpatientId} (${occupantChange.currentInpatientId}) thay vì bệnh án ${occupantChange.previousInpatientId}.`
+      : `Giường ${detail.bedLabel || detail.bedId} không còn gắn với bệnh án ${occupantChange.previousInpatientId}.`
+    : null
 
   return (
     <DialogShell
@@ -60,6 +74,13 @@ export default function DischargeModal({
         </>
       }
     >
+      {occupantChangeDescription && (
+        <ErrorBanner title="Giường bệnh đã thay đổi bệnh nhân">
+          {occupantChangeDescription} Thao tác xuất viện bị khóa để tránh ghi
+          nhầm bệnh án — vui lòng đóng hộp thoại và mở lại đúng bệnh án cần xuất
+          viện.
+        </ErrorBanner>
+      )}
       {error && <ErrorBanner title="Không thể xuất viện">{error}</ErrorBanner>}
       <div className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:grid-cols-5">
         {[

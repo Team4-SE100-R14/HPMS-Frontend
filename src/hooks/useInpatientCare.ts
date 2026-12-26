@@ -12,6 +12,7 @@ import type {
   BedDetailResponse,
   BedFilterDepartmentResponse,
   BedFilterStatus,
+  BedStatus,
   DischargeRequest,
   DischargeResponse,
   InpatientQueueItemResponse,
@@ -19,7 +20,99 @@ import type {
   RecordProgressNoteRequest,
   TransferBedRequest,
 } from "@/types/inpatient";
-import type { BedUpdatedEvent } from "@/types/monitoring";
+import type {
+  BedUpdatedEvent,
+  VitalsVoidedEvent,
+} from "@/types/monitoring";
+
+export type SelectedCareTarget =
+  | { kind: "bed"; bedId: string; inpatientId: string | null }
+  | { kind: "queue"; item: InpatientQueueItemResponse };
+
+export interface BedOccupantChange {
+  bedId: string;
+  previousInpatientId: string;
+  currentInpatientId: string | null;
+  currentPatientName: string | null;
+  currentBedStatus: BedStatus;
+}
+
+/**
+ * Detect when a live bed update or reload reports a different occupant than the inpatient record
+ * originally opened for a bed. Prevents silently retargeting open notes or discharge forms.
+ */
+export function detectBedOccupantChange(
+  selectedTarget: SelectedCareTarget | null,
+  incoming: {
+    bedId: string;
+    inpatientId: string | null;
+    patientName: string | null;
+    bedStatus: BedStatus;
+  },
+): BedOccupantChange | null {
+  if (
+    selectedTarget?.kind !== "bed" ||
+    !selectedTarget.inpatientId ||
+    selectedTarget.bedId !== incoming.bedId
+  ) {
+    return null;
+  }
+  if (incoming.inpatientId === selectedTarget.inpatientId) {
+    return null;
+  }
+  return {
+    bedId: incoming.bedId,
+    previousInpatientId: selectedTarget.inpatientId,
+    currentInpatientId: incoming.inpatientId,
+    currentPatientName: incoming.patientName,
+    currentBedStatus: incoming.bedStatus,
+  };
+}
+
+function cardStatusFromReadings(
+  readings: ReadonlyArray<{ level: string }>,
+): BedCardResponse["cardStatus"] {
+  if (readings.some((r) => r.level === "RED")) return "CRITICAL";
+  if (readings.some((r) => r.level === "YELLOW")) return "WARNING";
+  if (readings.length === 0 || readings.some((r) => r.level === "MISSING")) {
+    return "INCOMPLETE";
+  }
+  return "STABLE";
+}
+
+/**
+ * Reconcile a `VITALS_VOIDED` event onto cached bed cards so voiding the last valid sheet
+ * immediately clears stale vital readings instead of falling back to pre-void bed data.
+ */
+export function applyVitalsVoidedToBeds(
+  currentBeds: readonly BedCardResponse[],
+  event: VitalsVoidedEvent,
+): BedCardResponse[] {
+  const nextReadings = event.current
+    ? event.current.readings.map((reading) => ({
+        parameter: reading.parameter,
+        value: reading.value === null ? null : String(reading.value),
+        level: reading.level,
+      }))
+    : [];
+  const nextMeasuredAt = event.current ? event.current.measuredAt : null;
+  const nextCardStatus = cardStatusFromReadings(nextReadings);
+
+  let changed = false;
+  const nextBeds = currentBeds.map((card) => {
+    if (card.inpatientId !== event.inpatientId) {
+      return card;
+    }
+    changed = true;
+    return {
+      ...card,
+      measuredAt: nextMeasuredAt,
+      readings: nextReadings,
+      cardStatus: nextCardStatus,
+    };
+  });
+  return changed ? nextBeds : [...currentBeds];
+}
 
 export interface UseInpatientCareOptions {
   enabled: boolean;
@@ -81,15 +174,14 @@ export function useInpatientCare({
   const [queueLoading, setQueueLoading] = useState(enabled);
   const [queueError, setQueueError] = useState<string | null>(null);
 
-  const [selectedTarget, setSelectedTarget] = useState<
-    | { kind: "bed"; bedId: string; inpatientId: string | null }
-    | { kind: "queue"; item: InpatientQueueItemResponse }
-    | null
-  >(null);
+  const [selectedTarget, setSelectedTarget] =
+    useState<SelectedCareTarget | null>(null);
 
   const [bedDetail, setBedDetail] = useState<BedDetailResponse | null>(null);
   const [bedDetailLoading, setBedDetailLoading] = useState(false);
   const [bedDetailError, setBedDetailError] = useState<string | null>(null);
+  const [bedOccupantChange, setBedOccupantChange] =
+    useState<BedOccupantChange | null>(null);
 
   const [progressNotes, setProgressNotes] = useState<ProgressNoteResponse[]>(
     [],
@@ -259,6 +351,16 @@ export function useInpatientCare({
           signal,
         });
         if (signal?.aborted || reqId !== detailSeqRef.current) return;
+        const occupantChange = detectBedOccupantChange(
+          selectedTargetRef.current,
+          detail,
+        );
+        if (occupantChange) {
+          setBedOccupantChange(occupantChange);
+          setBedDetailLoading(false);
+          return;
+        }
+        setBedOccupantChange(null);
         setBedDetail(detail);
         setBedDetailLoading(false);
       } catch (error) {
@@ -387,6 +489,7 @@ export function useInpatientCare({
   const openBedRecord = useCallback(
     (bed: BedCardResponse) => {
       setBedDetailError(null);
+      setBedOccupantChange(null);
       setNotesError(null);
       setProgressNotes([]);
       setNotesMeta(null);
@@ -407,6 +510,7 @@ export function useInpatientCare({
 
   const openQueueRecord = useCallback((item: InpatientQueueItemResponse) => {
     setBedDetailError(null);
+    setBedOccupantChange(null);
     setNotesError(null);
     setProgressNotes([]);
     setNotesMeta(null);
@@ -424,6 +528,7 @@ export function useInpatientCare({
     setBedDetail(null);
     setBedDetailError(null);
     setBedDetailLoading(false);
+    setBedOccupantChange(null);
     setProgressNotes([]);
     setNotesMeta(null);
     setNotesError(null);
@@ -457,12 +562,47 @@ export function useInpatientCare({
       const currentTarget = selectedTargetRef.current;
       if (
         currentTarget?.kind === "bed" &&
-        currentTarget.bedId === event.card?.bedId
+        event.card &&
+        currentTarget.bedId === event.card.bedId
       ) {
+        const occupantChange = detectBedOccupantChange(
+          currentTarget,
+          event.card,
+        );
+        if (occupantChange) {
+          setBedOccupantChange(occupantChange);
+        }
         void loadBedDetail(currentTarget.bedId, undefined, true);
       }
     },
     [loadBedDetail, loadQueue],
+  );
+
+  const handleVitalsVoided = useCallback(
+    (event: VitalsVoidedEvent) => {
+      setBeds((prev) => applyVitalsVoidedToBeds(prev, event));
+      const nextReadings = event.current
+        ? event.current.readings.map((reading) => ({
+            parameter: reading.parameter,
+            value: reading.value === null ? null : String(reading.value),
+            level: reading.level,
+          }))
+        : [];
+      const nextMeasuredAt = event.current ? event.current.measuredAt : null;
+      const nextCardStatus = cardStatusFromReadings(nextReadings);
+
+      setBedDetail((prev) => {
+        if (!prev || prev.inpatientId !== event.inpatientId) return prev;
+        return {
+          ...prev,
+          measuredAt: nextMeasuredAt,
+          readings: nextReadings,
+          cardStatus: nextCardStatus,
+        };
+      });
+      void loadBeds(undefined, undefined, true);
+    },
+    [loadBeds],
   );
 
   const refreshCareData = useCallback(async () => {
@@ -495,6 +635,7 @@ export function useInpatientCare({
       ]);
       if (selectedTargetRef.current?.kind === "queue" &&
           selectedTargetRef.current.item.inpatientId === inpatientId) {
+        setBedOccupantChange(null);
         setBedDetail(updated);
         setSelectedTarget({
           kind: "bed",
@@ -515,6 +656,7 @@ export function useInpatientCare({
       const updated = await inpatientCareService.transferBed(inpatientId, payload);
       await loadBeds(undefined, undefined, true);
       if (selectedTargetRef.current?.kind === "bed") {
+        setBedOccupantChange(null);
         setBedDetail(updated);
         setSelectedTarget({
           kind: "bed",
@@ -535,7 +677,16 @@ export function useInpatientCare({
         selectedTargetRef.current?.kind === "bed" &&
         selectedTargetRef.current.bedId === bedId
       ) {
-        setBedDetail(updated);
+        const occupantChange = detectBedOccupantChange(
+          selectedTargetRef.current,
+          updated,
+        );
+        if (occupantChange) {
+          setBedOccupantChange(occupantChange);
+        } else {
+          setBedOccupantChange(null);
+          setBedDetail(updated);
+        }
       }
       return updated;
     },
@@ -595,6 +746,7 @@ export function useInpatientCare({
     bedDetail,
     bedDetailLoading,
     bedDetailError,
+    bedOccupantChange,
     progressNotes,
     notesMeta,
     notesPage,
@@ -611,6 +763,7 @@ export function useInpatientCare({
     closeRecord,
     changeNotesPage,
     handleBedUpdated,
+    handleVitalsVoided,
     refreshCareData,
     allocateBed,
     transferBed,
