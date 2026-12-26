@@ -1,5 +1,6 @@
 import type {
   AdminBedResponse,
+  BulkBedImportResponse,
   CreateBedRequest,
   CreateDepartmentRequest,
   DepartmentListQuery,
@@ -280,6 +281,27 @@ export const departmentService = {
       roomNumber: payload.roomNumber.trim(),
       departmentCode: payload.departmentCode.trim(),
     });
+  },
+
+  async importBedsFromFile(
+    departmentCode: string,
+    file: File,
+  ): Promise<BulkBedImportResponse> {
+    const formData = new FormData();
+    formData.append("departmentCode", departmentCode.trim());
+    formData.append("file", file);
+    return httpClient.post<BulkBedImportResponse>(
+      `${ADMIN_BED_BASE}/import`,
+      formData,
+    );
+  },
+
+  async downloadBedImportTemplate(): Promise<Blob> {
+    const { blob } = await httpClient.requestBlob(
+      `${ADMIN_BED_BASE}/import-template`,
+      { method: "GET" },
+    );
+    return blob;
   },
 };
 

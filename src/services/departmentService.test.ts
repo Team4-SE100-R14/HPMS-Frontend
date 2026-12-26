@@ -297,4 +297,67 @@ describe("departmentService", () => {
       mergeAssignedDepartments([], ["DEP_CARDIO"]).map((item) => item.name),
     ).toEqual(["Khoa Tim mạch"]);
   });
+
+  it("uploads Excel file for bulk bed import and downloads template blob", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: 200,
+          success: true,
+          data: {
+            departmentCode: "DEP_CARDIO",
+            departmentName: "Khoa Tim mạch",
+            totalRows: 2,
+            createdCount: 1,
+            failedCount: 1,
+            createdBeds: [SAMPLE_BED],
+            errors: [
+              {
+                rowNumber: 3,
+                bedId: "Bed-401A",
+                roomNumber: "401",
+                message: "Mã giường bệnh bị trùng lặp trong tệp tải lên.",
+              },
+            ],
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(new Uint8Array([80, 75, 3, 4]), {
+          status: 200,
+          headers: {
+            "Content-Type":
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const file = new File(["test"], "beds.xlsx", {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const imported = await departmentService.importBedsFromFile(
+      "DEP_CARDIO",
+      file,
+    );
+    expect(imported.createdCount).toBe(1);
+    expect(imported.failedCount).toBe(1);
+    const [importUrl, importInit] = fetchMock.mock.calls[0] as [
+      string,
+      RequestInit,
+    ];
+    expect(new URL(importUrl, "http://localhost").pathname).toBe(
+      "/api/v1/admin/beds/import",
+    );
+    expect(importInit.method).toBe("POST");
+    expect(importInit.body).toBeInstanceOf(FormData);
+
+    const blob = await departmentService.downloadBedImportTemplate();
+    expect(blob.size).toBe(4);
+    const [tplUrl] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(new URL(tplUrl, "http://localhost").pathname).toBe(
+      "/api/v1/admin/beds/import-template",
+    );
+  });
 });

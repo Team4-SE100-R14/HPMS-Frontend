@@ -399,6 +399,25 @@ const AUDIT_FIELD_LABELS: Readonly<Record<string, string>> = {
   attributes: "Thông tin đã mở xem",
   attribute: "Thông tin đã mở xem",
   reason: "Lý do",
+  reasonMessage: "Lý do",
+  dependencies: "Dữ liệu đang phụ thuộc",
+  bedCount: "Số giường bệnh",
+  openInpatientCount: "Bệnh án nội trú đang điều trị",
+  occupiedBeds: "Giường đang sử dụng",
+  openInpatients: "Bệnh án nội trú đang điều trị",
+  openEncounters: "Lượt khám đang xử lý",
+  importSource: "Tệp nhập dữ liệu",
+  totalRows: "Tổng số dòng",
+  createdCount: "Số giường tạo mới",
+  failedCount: "Số dòng lỗi / bỏ qua",
+  oldName: "Tên trước thay đổi",
+  newName: "Tên sau thay đổi",
+  oldType: "Loại trước thay đổi",
+  newType: "Loại sau thay đổi",
+  oldHasBeds: "Quản lý giường (trước)",
+  newHasBeds: "Quản lý giường (sau)",
+  oldIsActive: "Hoạt động (trước)",
+  newIsActive: "Hoạt động (sau)",
   note: "Ghi chú",
   clinicalJustification: "Giải trình lâm sàng",
   format: "Định dạng xuất",
@@ -439,6 +458,8 @@ const AUDIT_VALUE_LABELS: Readonly<Record<string, string>> = {
   UNMASKED: "Đã mở xem (UNMASKED)",
   SUCCESS: "Thành công",
   FAILURE: "Thất bại",
+  true: "Có",
+  false: "Không",
 };
 
 export function formatAuditFieldLabel(fieldPath: string): string {
@@ -457,7 +478,14 @@ export function formatHumanAuditValue(value: unknown): string {
   if (typeof value === "boolean") return value ? "Có" : "Không";
   if (typeof value === "number") return value.toLocaleString("vi-VN");
   if (typeof value === "string") {
-    return AUDIT_VALUE_LABELS[value] ?? value;
+    const trimmed = value.trim();
+    if (AUDIT_VALUE_LABELS[trimmed]) {
+      return AUDIT_VALUE_LABELS[trimmed];
+    }
+    if (ERROR_CODE_MESSAGES[trimmed]) {
+      return ERROR_CODE_MESSAGES[trimmed];
+    }
+    return value;
   }
   if (Array.isArray(value)) {
     if (value.length === 0) return "Không có";
@@ -512,9 +540,21 @@ export function flattenAuditRecord(
         });
         return;
       }
+      const hasReasonMessage =
+        typeof value.reasonMessage === "string" &&
+        value.reasonMessage.trim().length > 0;
       for (const [k, v] of Object.entries(value)) {
+        if (hasReasonMessage && k === "reasonMessage") continue;
         const nextPath = prefix ? `${prefix}.${k}` : k;
         if (omitPaths?.has(nextPath)) continue;
+        if (hasReasonMessage && k === "reason") {
+          rows.push({
+            key: nextPath,
+            label: formatAuditFieldLabel(nextPath),
+            value: String(value.reasonMessage).trim(),
+          });
+          continue;
+        }
         visit(v, nextPath);
       }
       return;

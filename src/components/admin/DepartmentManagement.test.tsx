@@ -106,5 +106,8 @@ describe("DepartmentManagement & Modals", () => {
     expect(html).toContain("Mã giường");
     expect(html).toContain("Số phòng");
     expect(html).toContain("Thêm giường");
+    expect(html).toContain("Nhập hàng loạt từ tệp Excel");
+    expect(html).toContain("Tải file mẫu (.xlsx)");
+    expect(html).toContain("Tải lên Excel");
   });
 });
