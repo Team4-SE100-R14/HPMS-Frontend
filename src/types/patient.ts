@@ -244,6 +244,21 @@ export interface PatientProfileResponse {
   registrationDate: ISODateString | null;
   allergies: PatientPortalAllergy[];
   medicalHistory: PatientPortalMedicalHistoryItem[];
+  avatarUrl?: string | null;
+}
+
+export interface UpdateOwnProfileRequest {
+  phoneNumber?: string;
+  address?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+}
+
+export interface AvatarUploadInitResponse {
+  objectKey: string;
+  uploadUrl: string;
+  contentType: string;
+  maxSizeBytes: number;
 }
 
 export interface OwnUnmaskRequest {

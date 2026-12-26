@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import EncounterDetailModal from "@/components/patient/EncounterDetailModal";
 import ParaclinicalResultDetailModal from "@/components/patient/ParaclinicalResultDetailModal";
@@ -507,6 +508,19 @@ export default function PatientDashboardPage({
     return () => controller.abort();
   }, [selectedResultId, resultDetailNonce]);
 
+  useEffect(() => {
+    if (!previewAttachment) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        setPreviewAttachment(null);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => document.removeEventListener("keydown", onKeyDown, true);
+  }, [previewAttachment]);
+
   const abortActiveDownload = () => {
     downloadSeqRef.current += 1;
     downloadAbortRef.current?.abort();
@@ -754,7 +768,8 @@ export default function PatientDashboardPage({
             }
             controls={sessionControls}
             onLogout={handleLogout}
-            badgeLabel="Chỉ xem"
+            badgeLabel="Cổng bệnh nhân"
+            avatarUrl={profile?.avatarUrl}
           />
         </div>
         <div className="flex items-center justify-between border-t border-border-subtle px-4 py-2 sm:hidden">
@@ -762,7 +777,7 @@ export default function PatientDashboardPage({
             Bệnh nhân: {patientName}
           </span>
           <span className="caption-meta rounded-full bg-normal-bg px-2 py-1 font-medium text-normal">
-            Chỉ xem
+            Cổng bệnh nhân
           </span>
         </div>
       </header>
@@ -780,6 +795,11 @@ export default function PatientDashboardPage({
           unmaskError={unmaskError}
           onRevealPii={handleRevealPii}
           onHidePii={handleHidePii}
+          onProfileUpdated={(updated) => {
+            setProfile(updated);
+            setRevealedValues(null);
+            setUnmaskError("");
+          }}
         />
 
         <nav
@@ -1200,54 +1220,65 @@ export default function PatientDashboardPage({
         />
       )}
 
-      {previewAttachment && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Xem trước tệp ${previewAttachment.fileName}`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4"
-        >
-          <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl">
-            <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-3.5">
-              <h3 className="truncate font-heading text-sm font-bold text-text-primary">
-                {previewAttachment.fileName}
-              </h3>
-              <div className="flex items-center gap-2">
-                <a
-                  href={previewAttachment.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="rounded-lg border border-border-subtle px-3 py-1.5 text-xs font-semibold text-brand-deep hover:bg-brand-surface"
-                >
-                  Mở tab mới / Tải về
-                </a>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setPreviewAttachment(null)}
-                >
-                  Đóng
-                </Button>
+      {previewAttachment &&
+        (() => {
+          const dialog = (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Xem trước tệp ${previewAttachment.fileName}`}
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) {
+                  setPreviewAttachment(null);
+                }
+              }}
+              className="fixed inset-0 z-[65] flex items-center justify-center bg-slate-950/70 p-4"
+            >
+              <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl">
+                <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-3.5">
+                  <h3 className="truncate font-heading text-sm font-bold text-text-primary">
+                    {previewAttachment.fileName}
+                  </h3>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={previewAttachment.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-lg border border-border-subtle px-3 py-1.5 text-xs font-semibold text-brand-deep hover:bg-brand-surface"
+                    >
+                      Mở tab mới / Tải về
+                    </a>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setPreviewAttachment(null)}
+                    >
+                      Đóng
+                    </Button>
+                  </div>
+                </div>
+                <div className="flex flex-1 items-center justify-center overflow-auto bg-subsurface p-4">
+                  {previewAttachment.kind === "image" ? (
+                    <img
+                      src={previewAttachment.url}
+                      alt={previewAttachment.fileName}
+                      className="max-h-[75vh] max-w-full rounded-lg object-contain"
+                    />
+                  ) : (
+                    <iframe
+                      title={previewAttachment.fileName}
+                      src={previewAttachment.url}
+                      className="h-[75vh] w-full rounded-lg border border-border-subtle bg-white"
+                    />
+                  )}
+                </div>
               </div>
             </div>
-            <div className="flex flex-1 items-center justify-center overflow-auto bg-subsurface p-4">
-              {previewAttachment.kind === "image" ? (
-                <img
-                  src={previewAttachment.url}
-                  alt={previewAttachment.fileName}
-                  className="max-h-[75vh] max-w-full rounded-lg object-contain"
-                />
-              ) : (
-                <iframe
-                  title={previewAttachment.fileName}
-                  src={previewAttachment.url}
-                  className="h-[75vh] w-full rounded-lg border border-border-subtle bg-white"
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+          );
+          return typeof document !== "undefined" && document.body
+            ? createPortal(dialog, document.body)
+            : dialog;
+        })()}
     </div>
   );
 }

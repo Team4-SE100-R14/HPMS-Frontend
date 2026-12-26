@@ -58,7 +58,7 @@ docker run -d \
   -e BACKEND_API_URL="$BACKEND_API_URL" \
   "$TARGET_IMAGE"
 
-# 5. Clean up old dangling images AFTER new container is running (preserves layer cache during pull)
-docker image prune -f || true
+# 5. Clean up unused old tagged images AFTER new container is running (prevents 8GB EC2 disk exhaustion)
+docker image prune -af || true
 
 echo "[ApplicationStart] Frontend container swapped and running on port 80 ($TARGET_IMAGE)."

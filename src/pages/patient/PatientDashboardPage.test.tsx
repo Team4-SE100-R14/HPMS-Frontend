@@ -161,6 +161,32 @@ describe("PatientProfileCard", () => {
     expect(html).toContain("Hiện CCCD");
   });
 
+  it("renders avatar image, avatar upload trigger, and profile edit button when self-service updates are enabled", () => {
+    const html = renderToStaticMarkup(
+      <PatientProfileCard
+        profile={{
+          ...realProfile,
+          avatarUrl: "https://s3.example/patient-avatar.png",
+        }}
+        fallbackName="Phạm Thị Hồng"
+        fallbackId="BN-26-0999"
+        loading={false}
+        error=""
+        onRetry={vi.fn()}
+        revealedValues={null}
+        unmasking={false}
+        unmaskError=""
+        onRevealPii={vi.fn()}
+        onHidePii={vi.fn()}
+        onProfileUpdated={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain("https://s3.example/patient-avatar.png");
+    expect(html).toContain("Đổi ảnh đại diện");
+    expect(html).toContain("Chỉnh sửa thông tin");
+  });
+
   it("renders unmasked PII values and toggle-hide button once revealed", () => {
     const html = renderToStaticMarkup(
       <PatientProfileCard

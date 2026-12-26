@@ -46,7 +46,7 @@ function baseSafetyCheck(
   overrides: Partial<SafetyCheckResponse> = {},
 ): SafetyCheckResponse {
   return {
-    checkId: "KTAT-26-0001",
+    checkId: "KQAT-26-0001",
     prescriptionId: "DT-26-0001",
     evaluationDateTime: "2026-12-16T10:00:00Z",
     systemDecision: "ALLOW",
@@ -243,7 +243,7 @@ describe("prescriptionService", () => {
     const evaluated = await prescriptionService.evaluateSafety("DT-26-0001", {
       clinicalJustification: "Theo dõi lâm sàng",
     });
-    expect(evaluated.checkId).toBe("KTAT-26-0001");
+    expect(evaluated.checkId).toBe("KQAT-26-0001");
 
     const missing = await prescriptionService.getLatestSafetyCheckOrNull("DT-26-0001");
     expect(missing).toBeNull();
