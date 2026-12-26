@@ -12,6 +12,8 @@ import type {
   OperationalReportCode,
   PatientVolumeQuery,
   PatientVolumeReportResponse,
+  VitalTrendQuery,
+  VitalTrendReportResponse,
 } from "@/types/analytics";
 import type { PaginationMeta } from "@/types/common";
 import { parseContentDispositionFileName } from "@/utils/reports";
@@ -82,6 +84,12 @@ function sanitizeExportPayload(request: ExportReportRequest): ExportReportReques
   if (doctorId) payload.doctorId = doctorId;
   const medication = trimToUndefined(request.medication);
   if (medication) payload.medication = medication;
+  const patientId = trimToUndefined(request.patientId);
+  if (patientId) payload.patientId = patientId;
+  if (request.parameters && request.parameters.length > 0) {
+    payload.parameters = [...request.parameters];
+  }
+  if (request.resolution) payload.resolution = request.resolution;
   return payload;
 }
 
@@ -200,6 +208,26 @@ export const reportService = {
               : undefined,
           doctorId: trimToUndefined(params.doctorId),
           medication: trimToUndefined(params.medication),
+        },
+        signal: options?.signal,
+      },
+    );
+  },
+
+  getVitalTrends(
+    params: VitalTrendQuery,
+    options?: { signal?: AbortSignal },
+  ): Promise<VitalTrendReportResponse> {
+    return httpClient.get<VitalTrendReportResponse>(
+      `${REPORTS_BASE}/vital-trends`,
+      {
+        query: {
+          patientId: params.patientId.trim(),
+          resolution: params.resolution,
+          parameters:
+            params.parameters && params.parameters.length > 0
+              ? params.parameters
+              : undefined,
         },
         signal: options?.signal,
       },

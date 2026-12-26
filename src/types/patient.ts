@@ -283,6 +283,7 @@ export interface PatientEncounterMedicine {
   unit: string | null;
   usageFrequency: string | null;
   dosageInstructions: string | null;
+  doctorInstructions?: string | null;
   administrationRoute: string | null;
   durationDays: number | null;
 }
@@ -333,6 +334,7 @@ export interface PatientMedicationResponse {
   strength: string | null;
   usageFrequency: string | null;
   dosageInstructions: string | null;
+  doctorInstructions?: string | null;
   administrationRoute: string | null;
   quantity: number | null;
   unit: string | null;

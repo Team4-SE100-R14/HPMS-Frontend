@@ -181,7 +181,63 @@ export type OperationalReportCode =
   | "UC-REPORT-01A"
   | "UC-REPORT-01B"
   | "UC-REPORT-02"
+  | "UC-REPORT-03"
   | "UC-REPORT-04";
+
+export type VitalTrendParameter =
+  | "RESPIRATORY_RATE"
+  | "SPO2"
+  | "PULSE_RATE"
+  | "SYSTOLIC_BP"
+  | "DIASTOLIC_BP"
+  | "TEMPERATURE";
+
+export type VitalTrendResolution = "MONTH" | "QUARTER" | "YEAR";
+
+export interface VitalTrendQuery {
+  patientId: string;
+  parameters?: VitalTrendParameter[];
+  resolution: VitalTrendResolution;
+}
+
+export interface VitalTrendReferenceRange {
+  redLowMax: number | null;
+  yellowLowMax: number | null;
+  yellowHighMin: number | null;
+  redHighMin: number | null;
+}
+
+export interface VitalTrendPoint {
+  time: ISODateTimeString;
+  value: number;
+  alerted: boolean;
+}
+
+export interface VitalTrendBucket {
+  period: string;
+  count: number;
+  average: number;
+  min: number;
+  max: number;
+  alertedCount: number;
+}
+
+export interface VitalTrendSeries {
+  parameter: VitalTrendParameter;
+  referenceRange: VitalTrendReferenceRange | null;
+  trendAvailable: boolean;
+  message: string | null;
+  pointsTruncated: boolean;
+  points: VitalTrendPoint[];
+  buckets: VitalTrendBucket[];
+}
+
+export interface VitalTrendReportResponse {
+  patientId: string;
+  resolution: VitalTrendResolution;
+  generatedAt: ISODateTimeString;
+  series: VitalTrendSeries[];
+}
 
 export type ReportFormat = "PDF" | "XLSX";
 export type ReportAggregation = "MONTH" | "YEAR";
@@ -315,6 +371,9 @@ export interface MedicationSafetyQuery {
   severity?: ReportDdiSeverity[];
   doctorId?: string;
   medication?: string;
+  patientId?: string;
+  parameters?: VitalTrendParameter[];
+  resolution?: VitalTrendResolution;
 }
 
 export interface MedicationWarningCounts {
@@ -392,6 +451,9 @@ export interface ExportReportRequest {
   severity?: ReportDdiSeverity[];
   doctorId?: string;
   medication?: string;
+  patientId?: string;
+  parameters?: VitalTrendParameter[];
+  resolution?: VitalTrendResolution;
 }
 
 export interface ExportedReportFile {
