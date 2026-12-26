@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { HeartPulse } from "@/components/ui/Icon";
+import { useEffect, useState, type ReactNode } from "react";
+import Favicon from "@/components/ui/Favicon";
 import NamedIcon, { type IconName } from "@/components/ui/NamedIcon";
 import Tooltip from "@/components/ui/Tooltip";
 import SessionSecurityMenu, {
@@ -85,17 +85,24 @@ const ROLE_META: Record<
     icon: "id-card",
     desc: "Vai trò Tiếp đón: Tiếp nhận bệnh nhân, phân loại ưu tiên cấp cứu và điều phối hàng đợi.",
   },
+  NhanVienTiepDon: {
+    label: "Tiếp đón",
+    badge:
+      "bg-role-receptionist-bg text-role-receptionist border-role-receptionist-border",
+    icon: "id-card",
+    desc: "Vai trò Tiếp đón: Tiếp nhận bệnh nhân, phân loại ưu tiên cấp cứu và điều phối hàng đợi.",
+  },
   patient: {
     label: "Bệnh nhân",
     badge: "bg-role-patient-bg text-role-patient border-role-patient-border",
     icon: "user-check",
-    desc: "Cổng Bệnh nhân: Xem hồ sơ sức khỏe cá nhân và lịch sử khám (Chỉ đọc).",
+    desc: "Cổng Bệnh nhân: Xem hồ sơ sức khỏe, kết quả khám và cập nhật thông tin cá nhân.",
   },
   Patient: {
     label: "Bệnh nhân",
     badge: "bg-role-patient-bg text-role-patient border-role-patient-border",
     icon: "user-check",
-    desc: "Cổng Bệnh nhân: Xem hồ sơ sức khỏe cá nhân và lịch sử khám (Chỉ đọc).",
+    desc: "Cổng Bệnh nhân: Xem hồ sơ sức khỏe, kết quả khám và cập nhật thông tin cá nhân.",
   },
 };
 
@@ -107,7 +114,11 @@ export function TopNav({
   securityControls,
 }: TopNavProps) {
   const meta = ROLE_META[user.role] ?? ROLE_META.paraclinical_tech;
-  const now = new Date();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const timeStr = now.toLocaleTimeString("vi-VN", {
     hour: "2-digit",
     minute: "2-digit",
@@ -123,13 +134,7 @@ export function TopNav({
     <header className="sticky top-0 z-[var(--z-nav)] flex h-14 flex-shrink-0 items-center gap-4 border-b border-border-subtle bg-surface px-4">
       {/* Logo */}
       <div className="flex min-w-0 items-center gap-2.5">
-        <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-brand-deep text-surface shadow-clinical-xs">
-          <HeartPulse
-            aria-hidden="true"
-            strokeWidth={2}
-            className="h-4 w-4 text-surface"
-          />
-        </div>
+        <Favicon size={32} className="shadow-clinical-xs" />
         <span className="heading-card font-bold tracking-tight text-text-primary">
           HPMS
         </span>

@@ -1,16 +1,12 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import MfaModal from "@/components/auth/MfaModal";
 import Button from "@/components/ui/Button";
-import {
-  AlertCircle,
-  ArrowRight,
-  Lock,
-  ShieldCheck,
-} from "@/components/ui/Icon";
+import { AlertCircle, Lock, ShieldCheck } from "@/components/ui/Icon";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { TextInput } from "@/components/ui/TextInput";
 import { useAuth } from "@/hooks/useAuth";
+import { PATHS } from "@/router/paths";
 import { ApiError, getErrorMessage } from "@/services/apiError";
 import { authService } from "@/services/authService";
 import type { AuthTokenResponse, MfaStep } from "@/types/auth";
@@ -158,7 +154,7 @@ export function AuthLoginShell({
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-canvas px-4 py-10 sm:px-6">
-      <div className="w-full max-w-xl">
+      <div className="w-full max-w-md">
         <div className="mb-7 flex flex-col items-center gap-3 text-center">
           {brandBadge}
           <div className="flex items-center gap-3 text-left">
@@ -271,11 +267,6 @@ export function AuthLoginShell({
                 disabled={submitting || !username.trim() || !password}
               >
                 {submitting ? "Đang xác thực…" : submitLabel}
-                <ArrowRight
-                  aria-hidden="true"
-                  strokeWidth={1.75}
-                  className="h-4 w-4"
-                />
               </Button>
             </form>
           </div>
@@ -283,6 +274,14 @@ export function AuthLoginShell({
 
         <footer className="mt-6 space-y-3 text-center">
           {footerLink}
+          <div>
+            <Link
+              to={PATHS.HOME}
+              className="caption-meta text-text-muted transition-colors hover:text-brand-deep hover:underline"
+            >
+              Về trang chủ
+            </Link>
+          </div>
         </footer>
       </div>
 

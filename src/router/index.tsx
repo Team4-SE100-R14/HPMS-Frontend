@@ -10,6 +10,7 @@ import { AccountsPage } from "@/pages/admin/AccountsPage";
 import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
 import { InternalLoginPage } from "@/pages/auth/InternalLoginPage";
 import { LoginPage } from "@/pages/auth/LoginPage";
+import { LandingPortalPage } from "@/pages/portal/LandingPortalPage";
 import AdminDashboardPage from "@/pages/dashboard/AdminDashboardPage";
 import NurseDashboardPage from "@/pages/dashboard/NurseDashboardPage";
 import PhysicianDashboardPage from "@/pages/dashboard/PhysicianDashboardPage";
@@ -34,10 +35,9 @@ import ParaclinicalTechPage from "@/pages/clinical/ParaclinicalTechPage";
 
 /** 1. Public Routes (Khách vãng lai & Đăng nhập) */
 const publicRoutes: RouteObject[] = [
-  // The portal has no marketing page: "/" is the entry point to authentication.
   {
     path: PATHS.HOME,
-    element: <Navigate to={PATHS.AUTH.LOGIN} replace />,
+    element: <LandingPortalPage />,
   },
   {
     path: PATHS.AUTH.LOGIN,
