@@ -104,7 +104,7 @@ export function Modal({
 
   return createPortal(
     <div
-      className={`fixed inset-0 flex items-center justify-center p-4 ${overlayClass ?? OVERLAY[backdrop]}`}
+      className={`animate-backdrop-fade fixed inset-0 flex items-center justify-center p-4 ${overlayClass ?? OVERLAY[backdrop]}`}
       role="presentation"
       onMouseDown={(event) => {
         if (dismissible && event.target === event.currentTarget) onClose();
@@ -117,7 +117,7 @@ export function Modal({
         aria-modal="true"
         className={
           panelClass ??
-          `animate-fade-in max-h-full w-full ${widthClass} overflow-y-auto rounded-2xl border border-border-subtle bg-surface shadow-clinical-xl`
+          `animate-modal-in overscroll-contain max-h-full w-full ${widthClass} overflow-y-auto rounded-2xl border border-border-subtle bg-surface shadow-clinical-xl`
         }
         role="dialog"
       >

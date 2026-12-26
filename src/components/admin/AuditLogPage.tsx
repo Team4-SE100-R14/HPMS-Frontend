@@ -23,13 +23,16 @@ import {
 import Modal from "@/components/ui/Modal";
 import { Notice } from "@/components/ui/Notice";
 import Pagination from "@/components/ui/Pagination";
+import { LoadingState } from "@/components/ui/Spinner";
 import TextInput from "@/components/ui/TextInput";
+import { usePreserveInputFocus } from "@/hooks/usePreserveInputFocus";
 import {
   AUDIT_ACTOR_OR_TARGET_MAX_LENGTH,
   AUDIT_DEFAULT_PAGE_SIZE,
   auditLogService,
   isAbortError,
 } from "@/services";
+import { clearApiCache } from "@/services/apiCache";
 import type {
   AuditActionType,
   AuditLogDetail,
@@ -41,10 +44,12 @@ import {
   AUDIT_ACTION_OPTIONS,
   AUDIT_ENTITY_GROUPS,
   extractStructuredDiff,
+  flattenAuditRecord,
   formatAuditActor,
   formatAuditError,
+  formatAuditFieldLabel,
   formatAuditTimestamp,
-  formatDiffScalar,
+  formatHumanAuditValue,
   getAuditActionMeta,
   getAuditEntityLabel,
   getDefaultAuditDateRange,
@@ -118,12 +123,38 @@ function buildRequestKey(
   ].join("|");
 }
 
-function formatJsonPretty(value: unknown): string {
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
+function AuditKeyValueList({
+  rows,
+  emptyLabel = "Không có thông tin chi tiết.",
+}: {
+  rows: ReadonlyArray<{ key: string; label: string; value: string }>;
+  emptyLabel?: string;
+}) {
+  if (rows.length === 0) {
+    return (
+      <p className="rounded-lg border border-dashed border-border-subtle bg-canvas px-4 py-3 text-xs text-text-muted">
+        {emptyLabel}
+      </p>
+    );
   }
+
+  return (
+    <dl className="divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle bg-surface">
+      {rows.map((row) => (
+        <div
+          key={row.key}
+          className="grid gap-1 px-4 py-3 text-sm sm:grid-cols-12 sm:items-baseline sm:gap-4"
+        >
+          <dt className="font-medium text-text-secondary sm:col-span-5">
+            {row.label}
+          </dt>
+          <dd className="break-words text-text-primary sm:col-span-7">
+            {row.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 export function AuditDrawer({
@@ -204,8 +235,8 @@ export function AuditDrawer({
     <Modal
       titleId="audit-drawer-title"
       onClose={onClose}
-      overlayClass="z-[var(--z-modal)] !justify-end !p-0 bg-text-primary/35 backdrop-blur-[2px]"
-      panelClass="ml-auto flex h-full w-full max-w-3xl flex-col border-l border-border-subtle bg-surface shadow-clinical-xl"
+      overlayClass="z-[var(--z-modal)] !justify-end !p-0 bg-slate-900/35"
+      panelClass="animate-slide-in-right overscroll-contain ml-auto flex h-full w-full max-w-2xl flex-col border-l border-border-subtle bg-surface shadow-clinical-xl"
     >
       <div className="flex items-start justify-between border-b border-border-subtle px-6 py-5">
         <div>
@@ -227,9 +258,9 @@ export function AuditDrawer({
         </Button>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-6">
+      <div className="overscroll-contain flex-1 overflow-y-auto p-6">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="admin-card-interactive rounded-xl border border-border-subtle bg-subsurface p-3">
+          <div className="rounded-xl border border-border-subtle bg-subsurface p-3">
             <div className="caption-meta font-medium text-text-muted">
               Người thực hiện
             </div>
@@ -243,31 +274,25 @@ export function AuditDrawer({
             )}
           </div>
 
-          <div className="admin-card-interactive rounded-xl border border-border-subtle bg-subsurface p-3">
+          <div className="rounded-xl border border-border-subtle bg-subsurface p-3">
             <div className="caption-meta font-medium text-text-muted">
               Hành động
             </div>
             <div className="mt-1 text-sm font-semibold text-text-primary">
               {actionMeta.label}
             </div>
-            <div className="mt-0.5 font-mono text-xs text-text-muted">
-              {entry.actionType}
-            </div>
           </div>
 
-          <div className="admin-card-interactive rounded-xl border border-border-subtle bg-subsurface p-3">
+          <div className="rounded-xl border border-border-subtle bg-subsurface p-3">
             <div className="caption-meta font-medium text-text-muted">
               Phân hệ / Đối tượng
             </div>
             <div className="mt-1 text-sm font-semibold text-text-primary">
               {entityLabel}
             </div>
-            <div className="mt-0.5 break-all font-mono text-xs text-text-muted">
-              {entry.dataEntity}
-            </div>
           </div>
 
-          <div className="admin-card-interactive rounded-xl border border-border-subtle bg-subsurface p-3">
+          <div className="rounded-xl border border-border-subtle bg-subsurface p-3">
             <div className="caption-meta font-medium text-text-muted">
               Mã đối tượng &amp; Kết quả
             </div>
@@ -294,10 +319,10 @@ export function AuditDrawer({
           </Notice>
         </div>
 
-        <div className="mt-6">
+        <div className="mt-6 min-h-40">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="heading-card text-text-primary">
-              Thay đổi dữ liệu
+              Chi tiết thay đổi
             </h3>
             {entry.hasDetail ? (
               <span className="rounded-full border border-warning/30 bg-warning-bg px-2.5 py-1 text-xs font-medium text-warning">
@@ -305,14 +330,18 @@ export function AuditDrawer({
               </span>
             ) : (
               <span className="rounded-full border border-border-strong bg-subsurface px-2.5 py-1 text-xs font-medium text-text-muted">
-                Không có diff
+                Không có thay đổi dữ liệu
               </span>
             )}
           </div>
 
           {isLoading && (
-            <div className="rounded-xl border border-border-subtle bg-subsurface p-6 text-center text-sm text-text-muted">
-              Đang tải chi tiết bản ghi từ máy chủ...
+            <div className="rounded-xl border border-border-subtle bg-subsurface px-6">
+              <LoadingState
+                compact
+                size="sm"
+                label="Đang tải chi tiết bản ghi…"
+              />
             </div>
           )}
 
@@ -334,7 +363,7 @@ export function AuditDrawer({
 
           {!isLoading && !activeError && structuredDiff?.kind === "empty" && (
             <div className="rounded-xl border border-dashed border-border-strong bg-subsurface px-5 py-8 text-center text-sm text-text-muted">
-              Bản ghi này không lưu kèm dữ liệu thay đổi (<code className="font-mono">changeDiff</code>).
+              Bản ghi này không lưu kèm dữ liệu thay đổi.
             </div>
           )}
 
@@ -343,23 +372,25 @@ export function AuditDrawer({
             structuredDiff?.kind === "beforeAfter" && (
               <div className="space-y-4">
                 <div className="grid overflow-hidden rounded-xl border border-border-subtle lg:grid-cols-2">
-                  <div className="border-b border-border-subtle bg-critical-bg/50 p-4 lg:border-b-0 lg:border-r">
+                  <div className="border-b border-border-subtle bg-critical-bg/40 p-4 lg:border-b-0 lg:border-r">
                     <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-critical-text">
                       <span className="h-2 w-2 rounded-full bg-critical" />
                       Trước
                     </div>
-                    <pre className="overflow-x-auto rounded-lg border border-border-subtle bg-canvas p-4 font-mono text-xs leading-6 text-text-primary">
-                      {formatJsonPretty(structuredDiff.before)}
-                    </pre>
+                    <AuditKeyValueList
+                      rows={flattenAuditRecord(structuredDiff.before)}
+                      emptyLabel="Không có giá trị trước."
+                    />
                   </div>
-                  <div className="bg-normal-bg/50 p-4">
+                  <div className="bg-normal-bg/40 p-4">
                     <div className="mb-3 flex items-center gap-2 text-xs font-semibold text-normal-deep">
                       <span className="h-2 w-2 rounded-full bg-normal" />
                       Sau
                     </div>
-                    <pre className="overflow-x-auto rounded-lg border border-border-subtle bg-canvas p-4 font-mono text-xs leading-6 text-text-primary">
-                      {formatJsonPretty(structuredDiff.after)}
-                    </pre>
+                    <AuditKeyValueList
+                      rows={flattenAuditRecord(structuredDiff.after)}
+                      emptyLabel="Không có giá trị sau."
+                    />
                   </div>
                 </div>
                 {structuredDiff.extra && (
@@ -367,9 +398,9 @@ export function AuditDrawer({
                     <div className="mb-2 text-xs font-semibold text-text-secondary">
                       Thông tin bổ sung
                     </div>
-                    <pre className="overflow-x-auto rounded-xl border border-border-subtle bg-canvas p-4 font-mono text-xs leading-6 text-text-primary">
-                      {formatJsonPretty(structuredDiff.extra)}
-                    </pre>
+                    <AuditKeyValueList
+                      rows={flattenAuditRecord(structuredDiff.extra)}
+                    />
                   </div>
                 )}
               </div>
@@ -377,50 +408,64 @@ export function AuditDrawer({
 
           {!isLoading &&
             !activeError &&
-            structuredDiff?.kind === "fieldPairs" && (
-              <div className="space-y-4">
-                <div className="overflow-x-auto rounded-xl border border-border-subtle">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="bg-subsurface">
-                        <th className={TH}>Trường dữ liệu</th>
-                        <th className={TH}>Giá trị trước</th>
-                        <th className={TH}>Giá trị sau</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {structuredDiff.rows.map((row) => (
-                        <tr className={`${TR_HOVER} last:border-0`} key={row.field}>
-                          <td className={`${TD} font-mono text-xs font-semibold text-text-primary`}>
-                            {row.field}
-                          </td>
-                          <td className={`${TD} font-mono text-xs text-critical-text`}>
-                            {formatDiffScalar(row.before)}
-                          </td>
-                          <td className={`${TD} font-mono text-xs text-normal-deep`}>
-                            {formatDiffScalar(row.after)}
-                          </td>
+            structuredDiff?.kind === "fieldPairs" && (() => {
+              const pairPaths = new Set(
+                structuredDiff.rows.map((row) => row.field),
+              );
+              const relatedRows = flattenAuditRecord(
+                structuredDiff.raw,
+                pairPaths,
+              );
+              return (
+                <div className="space-y-4">
+                  <div className="overflow-x-auto rounded-xl border border-border-subtle">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="bg-subsurface">
+                          <th className={TH}>Trường dữ liệu</th>
+                          <th className={TH}>Giá trị trước</th>
+                          <th className={TH}>Giá trị sau</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div>
-                  <div className="mb-2 text-xs font-semibold text-text-secondary">
-                    Dữ liệu JSON
+                      </thead>
+                      <tbody>
+                        {structuredDiff.rows.map((row) => (
+                          <tr
+                            className={`${TR_HOVER} last:border-0`}
+                            key={row.field}
+                          >
+                            <td
+                              className={`${TD} text-xs font-semibold text-text-primary`}
+                            >
+                              {formatAuditFieldLabel(row.field)}
+                            </td>
+                            <td className={`${TD} text-xs text-critical-text`}>
+                              {formatHumanAuditValue(row.before)}
+                            </td>
+                            <td className={`${TD} text-xs text-normal-deep`}>
+                              {formatHumanAuditValue(row.after)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
-                  <pre className="overflow-x-auto rounded-xl border border-border-subtle bg-canvas p-4 font-mono text-xs leading-6 text-text-primary">
-                    {formatJsonPretty(structuredDiff.raw)}
-                  </pre>
+
+                  {relatedRows.length > 0 && (
+                    <div>
+                      <div className="mb-2 text-xs font-semibold text-text-secondary">
+                        Thông tin liên quan
+                      </div>
+                      <AuditKeyValueList rows={relatedRows} />
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
           {!isLoading && !activeError && structuredDiff?.kind === "json" && (
-            <pre className="overflow-x-auto rounded-xl border border-border-subtle bg-canvas p-4 font-mono text-xs leading-6 text-text-primary">
-              {formatJsonPretty(structuredDiff.value)}
-            </pre>
+            <AuditKeyValueList
+              rows={flattenAuditRecord(structuredDiff.value)}
+            />
           )}
         </div>
       </div>
@@ -446,6 +491,11 @@ export default function AuditLogPage() {
   const [pageSize, setPageSize] = useState(AUDIT_DEFAULT_PAGE_SIZE);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [selectedItem, setSelectedItem] = useState<AuditLogItem | null>(null);
+  const {
+    onFocusCapture: handleFilterFocusCapture,
+    preserveOnMouseDown: preserveFilterFocusOnMouseDown,
+    restoreFocus: restoreFilterFocus,
+  } = usePreserveInputFocus();
 
   const [listState, setListState] = useState<{
     settledKey: string;
@@ -606,6 +656,7 @@ export default function AuditLogPage() {
 
   const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    restoreFilterFocus();
     if (draftDateError) {
       return;
     }
@@ -646,7 +697,7 @@ export default function AuditLogPage() {
         />
         <ReportKpi
           compact
-          label="Thành công (trang này)"
+          label="Thành công"
           value={canDisplayCounts ? String(successCountOnPage) : "—"}
           tone="green"
           note={
@@ -658,14 +709,14 @@ export default function AuditLogPage() {
         />
         <ReportKpi
           compact
-          label="Thất bại (trang này)"
+          label="Thất bại"
           value={canDisplayCounts ? String(failureCountOnPage) : "—"}
           tone="red"
           icon={<AlertTriangle aria-hidden="true" className="size-4" />}
         />
         <ReportKpi
           compact
-          label="Thao tác nhạy cảm (trang này)"
+          label="Thao tác nhạy cảm"
           value={canDisplayCounts ? String(sensitiveCountOnPage) : "—"}
           tone="amber"
           icon={<ShieldAlert aria-hidden="true" className="size-4" />}
@@ -673,7 +724,11 @@ export default function AuditLogPage() {
       </div>
 
       <ReportFilterBar>
-        <form onSubmit={handleSearchSubmit} noValidate>
+        <form
+          onSubmit={handleSearchSubmit}
+          onFocusCapture={handleFilterFocusCapture}
+          noValidate
+        >
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
             <div>
               <FieldLabel htmlFor="audit-from-date">Từ ngày</FieldLabel>
@@ -774,7 +829,7 @@ export default function AuditLogPage() {
             <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
               <div>
                 <FieldLabel htmlFor="audit-actor">
-                  Người thực hiện (chính xác)
+                  Người thực hiện
                 </FieldLabel>
                 <TextInput
                   id="audit-actor"
@@ -792,7 +847,7 @@ export default function AuditLogPage() {
 
               <div>
                 <FieldLabel htmlFor="audit-target-id">
-                  Mã bản ghi (chính xác)
+                  Mã bản ghi
                 </FieldLabel>
                 <TextInput
                   id="audit-target-id"
@@ -835,7 +890,10 @@ export default function AuditLogPage() {
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() => setReloadNonce((n) => n + 1)}
+                onClick={() => {
+                  clearApiCache();
+                  setReloadNonce((n) => n + 1);
+                }}
                 disabled={isLoading || Boolean(appliedDateError)}
                 aria-label="Làm mới nhật ký"
               >
@@ -849,6 +907,7 @@ export default function AuditLogPage() {
               <Button
                 type="submit"
                 variant="primary"
+                onMouseDown={preserveFilterFocusOnMouseDown}
                 disabled={isLoading || Boolean(draftDateError)}
               >
                 <Search aria-hidden="true" strokeWidth={1.75} className="h-4 w-4" />
@@ -907,11 +966,12 @@ export default function AuditLogPage() {
             <tbody>
               {isLoading && items.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={8}
-                    className="px-4 py-12 text-center text-sm text-text-muted"
-                  >
-                    Đang tải dữ liệu nhật ký kiểm toán từ máy chủ...
+                  <td colSpan={8} className="px-4">
+                    <LoadingState
+                      compact
+                      size="sm"
+                      label="Đang tải dữ liệu nhật ký kiểm toán từ máy chủ…"
+                    />
                   </td>
                 </tr>
               ) : isError ? (
@@ -967,7 +1027,7 @@ export default function AuditLogPage() {
                       </td>
                       <td className={TD}>
                         <span
-                          className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${ACTION_TONE_CLASSES[actionMeta.tone]}`}
+                          className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium ${ACTION_TONE_CLASSES[actionMeta.tone]}`}
                         >
                           {actionMeta.label}
                         </span>
@@ -984,14 +1044,14 @@ export default function AuditLogPage() {
                       </td>
                       <td className={TD}>
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
+                          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium ${
                             entry.outcome === "SUCCESS"
                               ? "border-normal/30 bg-normal-bg text-normal-deep"
                               : "border-critical-border bg-critical-bg text-critical-text"
                           }`}
                         >
                           <span
-                            className={`h-1.5 w-1.5 rounded-full ${
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
                               entry.outcome === "SUCCESS"
                                 ? "bg-normal"
                                 : "bg-critical"
@@ -1001,26 +1061,19 @@ export default function AuditLogPage() {
                         </span>
                       </td>
                       <td className={TD}>
-                        <div className="flex items-center gap-2">
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            className="whitespace-nowrap"
-                            onClick={() => setSelectedItem(entry)}
-                          >
-                            <Eye
-                              aria-hidden="true"
-                              strokeWidth={1.75}
-                              className="h-4 w-4"
-                            />
-                            Xem chi tiết
-                          </Button>
-                          {entry.hasDetail && (
-                            <span className="rounded-md bg-brand-surface px-1.5 py-0.5 font-mono text-[11px] font-semibold text-brand-deep">
-                              Chi tiết
-                            </span>
-                          )}
-                        </div>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="whitespace-nowrap"
+                          onClick={() => setSelectedItem(entry)}
+                        >
+                          <Eye
+                            aria-hidden="true"
+                            strokeWidth={1.75}
+                            className="h-4 w-4"
+                          />
+                          Xem chi tiết
+                        </Button>
                       </td>
                     </tr>
                   );

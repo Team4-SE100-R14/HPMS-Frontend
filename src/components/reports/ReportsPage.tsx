@@ -37,7 +37,25 @@ export default function ReportsPage({
     user.role === "physician" ? "rpt04" : "rpt01",
   )
   const active = activeReport ?? internalActive
-  const setActive = onSelectReport ?? setInternalActive
+  const [visitedReports, setVisitedReports] = useState<ReadonlySet<ReportId>>(
+    () => new Set<ReportId>([active]),
+  )
+  const effectiveVisited = visitedReports.has(active)
+    ? visitedReports
+    : new Set<ReportId>([...visitedReports, active])
+  const setActive = (id: ReportId) => {
+    setVisitedReports((prev) => {
+      if (prev.has(id)) return prev
+      const next = new Set(prev)
+      next.add(id)
+      return next
+    })
+    if (onSelectReport) {
+      onSelectReport(id)
+    } else {
+      setInternalActive(id)
+    }
+  }
   const { show, node } = useToast()
 
   const onExported = ({ fileName, sha256 }: ReportExportSuccess) => {
@@ -89,39 +107,69 @@ export default function ReportsPage({
         </div>
       )}
 
-      {active === "rpt01" && (
-        <PatientVolumeReport
-          onExported={onExported}
-          onExportError={onExportError}
-        />
+      {effectiveVisited.has("rpt01") && (
+        <div
+          className={active === "rpt01" ? "animate-fade-in" : "hidden"}
+          aria-hidden={active !== "rpt01"}
+        >
+          <PatientVolumeReport
+            onExported={onExported}
+            onExportError={onExportError}
+          />
+        </div>
       )}
-      {active === "rpt02" && (
-        <BedCapacityReport
-          onExported={onExported}
-          onExportError={onExportError}
-        />
+      {effectiveVisited.has("rpt02") && (
+        <div
+          className={active === "rpt02" ? "animate-fade-in" : "hidden"}
+          aria-hidden={active !== "rpt02"}
+        >
+          <BedCapacityReport
+            onExported={onExported}
+            onExportError={onExportError}
+          />
+        </div>
       )}
-      {active === "rpt03" && (
-        <IcdPatternReport
-          onExported={onExported}
-          onExportError={onExportError}
-        />
+      {effectiveVisited.has("rpt03") && (
+        <div
+          className={active === "rpt03" ? "animate-fade-in" : "hidden"}
+          aria-hidden={active !== "rpt03"}
+        >
+          <IcdPatternReport
+            onExported={onExported}
+            onExportError={onExportError}
+          />
+        </div>
       )}
-      {active === "rpt04" && user.role === "physician" && (
-        <VitalTrendReport
-          onExported={onExported}
-          onExportError={onExportError}
-        />
+      {effectiveVisited.has("rpt04") && user.role === "physician" && (
+        <div
+          className={active === "rpt04" ? "animate-fade-in" : "hidden"}
+          aria-hidden={active !== "rpt04"}
+        >
+          <VitalTrendReport
+            onExported={onExported}
+            onExportError={onExportError}
+          />
+        </div>
       )}
-      {active === "rpt06" && (
-        <MedicationSafetyReport
-          user={user}
-          onExported={onExported}
-          onExportError={onExportError}
-        />
+      {effectiveVisited.has("rpt06") && (
+        <div
+          className={active === "rpt06" ? "animate-fade-in" : "hidden"}
+          aria-hidden={active !== "rpt06"}
+        >
+          <MedicationSafetyReport
+            user={user}
+            onExported={onExported}
+            onExportError={onExportError}
+          />
+        </div>
       )}
-      {active === "rpt07" && user.role === "admin" && (
-        <AiReportPanel user={user} onNotify={show} />
+      {effectiveVisited.has("rpt07") && user.role === "admin" && (
+        <div
+          className={active === "rpt07" ? "animate-fade-in" : "hidden"}
+          aria-hidden={active !== "rpt07"}
+        >
+          <AiReportPanel user={user} onNotify={show} />
+        </div>
       )}
       {node}
     </div>

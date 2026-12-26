@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react"
 import Button from "@/components/ui/Button"
 import FieldLabel from "@/components/ui/FieldLabel"
 import { Notice } from "@/components/ui/Notice"
+import { usePreserveInputFocus } from "@/hooks/usePreserveInputFocus"
 import { useReportExport, type ReportExportCallback } from "@/hooks/useReportExport"
 import { isAbortError, reportService } from "@/services"
 import type {
@@ -103,6 +104,11 @@ export default function VitalTrendReport({
   )
   const [applied, setApplied] = useState<VitalTrendQuery | null>(null)
   const [validationError, setValidationError] = useState<string | null>(null)
+  const {
+    onFocusCapture: handleFilterFocusCapture,
+    preserveOnMouseDown: preserveFilterFocusOnMouseDown,
+    restoreFocus: restoreFilterFocus,
+  } = usePreserveInputFocus()
   const [reloadNonce, setReloadNonce] = useState(0)
 
   const requestKey = applied
@@ -159,6 +165,7 @@ export default function VitalTrendReport({
 
   const submitFilters = (event?: FormEvent) => {
     event?.preventDefault()
+    restoreFilterFocus()
     const normalized = patientIdInput.trim().toUpperCase()
     if (!PATIENT_CODE_REGEX.test(normalized)) {
       setValidationError(
@@ -198,7 +205,11 @@ export default function VitalTrendReport({
       />
 
       <ReportFilterBar>
-        <form onSubmit={submitFilters} className="space-y-4">
+        <form
+          onSubmit={submitFilters}
+          onFocusCapture={handleFilterFocusCapture}
+          className="space-y-4"
+        >
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="sm:col-span-2">
               <FieldLabel htmlFor="rpt04-patient-id">Mã bệnh nhân</FieldLabel>
@@ -236,7 +247,11 @@ export default function VitalTrendReport({
             </div>
 
             <div className="flex items-end">
-              <Button type="submit" className="h-10 w-full">
+              <Button
+                type="submit"
+                onMouseDown={preserveFilterFocusOnMouseDown}
+                className="h-10 w-full"
+              >
                 Xem diễn tiến
               </Button>
             </div>

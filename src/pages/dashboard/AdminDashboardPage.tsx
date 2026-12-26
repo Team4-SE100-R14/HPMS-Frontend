@@ -75,6 +75,30 @@ export default function AdminDashboardPage() {
   }
 
   const [tab, setTab] = useState<AdminTabId>("overview")
+  const [visitedTabs, setVisitedTabs] = useState<ReadonlySet<AdminTabId>>(
+    () => new Set<AdminTabId>(["overview"]),
+  )
+
+  const selectTab = (next: AdminTabId) => {
+    setTab(next)
+    setVisitedTabs((prev) => {
+      if (prev.has(next)) return prev
+      const updated = new Set(prev)
+      updated.add(next)
+      return updated
+    })
+  }
+
+  const hasVisitedReport = Array.from(visitedTabs).some(isReportTab)
+  const [lastReportTab, setLastReportTab] = useState<ReportId>("rpt01")
+  const activeReportTab: ReportId = isReportTab(tab) ? tab : lastReportTab
+
+  const handleSelectTab = (next: AdminTabId) => {
+    if (isReportTab(next)) {
+      setLastReportTab(next)
+    }
+    selectTab(next)
+  }
 
   const activeGroup = useMemo(
     () =>
@@ -102,7 +126,7 @@ export default function AdminDashboardPage() {
                 <button
                   key={group.id}
                   type="button"
-                  onClick={() => setTab(group.items[0].id)}
+                  onClick={() => handleSelectTab(group.items[0].id)}
                   className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 font-heading text-xs font-bold transition-colors duration-150 ${
                     isActive
                       ? "border-brand-primary/40 bg-brand-surface text-brand-deep shadow-clinical-xs"
@@ -130,7 +154,7 @@ export default function AdminDashboardPage() {
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
-                    onClick={() => setTab(item.id)}
+                    onClick={() => handleSelectTab(item.id)}
                     className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-3.5 py-2 font-heading text-xs font-semibold transition-colors duration-150 sm:text-sm ${
                       isSelected
                         ? "border-brand-primary text-brand-deep"
@@ -147,19 +171,50 @@ export default function AdminDashboardPage() {
       </nav>
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 p-4 lg:p-6">
-        {tab === "overview" && (
-          <AdminOverviewPanel onNavigateTab={(next) => setTab(next)} />
+        {visitedTabs.has("overview") && (
+          <div
+            className={tab === "overview" ? "animate-fade-in" : "hidden"}
+            aria-hidden={tab !== "overview"}
+          >
+            <AdminOverviewPanel onNavigateTab={handleSelectTab} />
+          </div>
         )}
-        {tab === "accounts" && <IdentityManagement currentUser={user} />}
-        {tab === "departments" && <DepartmentManagement />}
-        {tab === "audit" && <AuditLogPage />}
-        {isReportTab(tab) && (
-          <ReportsPage
-            user={user}
-            activeReport={tab}
-            onSelectReport={(id) => setTab(id)}
-            hideTabs
-          />
+        {visitedTabs.has("accounts") && (
+          <div
+            className={tab === "accounts" ? "animate-fade-in" : "hidden"}
+            aria-hidden={tab !== "accounts"}
+          >
+            <IdentityManagement currentUser={user} />
+          </div>
+        )}
+        {visitedTabs.has("departments") && (
+          <div
+            className={tab === "departments" ? "animate-fade-in" : "hidden"}
+            aria-hidden={tab !== "departments"}
+          >
+            <DepartmentManagement />
+          </div>
+        )}
+        {visitedTabs.has("audit") && (
+          <div
+            className={tab === "audit" ? "animate-fade-in" : "hidden"}
+            aria-hidden={tab !== "audit"}
+          >
+            <AuditLogPage />
+          </div>
+        )}
+        {hasVisitedReport && (
+          <div
+            className={isReportTab(tab) ? "animate-fade-in" : "hidden"}
+            aria-hidden={!isReportTab(tab)}
+          >
+            <ReportsPage
+              user={user}
+              activeReport={activeReportTab}
+              onSelectReport={handleSelectTab}
+              hideTabs
+            />
+          </div>
         )}
       </main>
     </div>

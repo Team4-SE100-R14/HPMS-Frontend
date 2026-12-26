@@ -28,6 +28,7 @@ import {
 import { Notice } from "@/components/ui/Notice";
 import Pagination from "@/components/ui/Pagination";
 import RowActionMenu from "@/components/ui/RowActionMenu";
+import { LoadingState } from "@/components/ui/Spinner";
 import TextInput from "@/components/ui/TextInput";
 import { adminAccountService } from "@/services/adminAccountService";
 import { getErrorMessage, isAbortError } from "@/services/apiError";
@@ -268,11 +269,12 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
           <tbody className="divide-y divide-border-subtle">
             {loading && patients.length === 0 ? (
               <tr>
-                <td
-                  colSpan={6}
-                  className="px-5 py-12 text-center text-sm text-text-muted"
-                >
-                  Đang tải danh sách tài khoản bệnh nhân...
+                <td colSpan={6} className="px-5">
+                  <LoadingState
+                    compact
+                    size="sm"
+                    label="Đang tải danh sách tài khoản bệnh nhân…"
+                  />
                 </td>
               </tr>
             ) : patients.length === 0 ? (

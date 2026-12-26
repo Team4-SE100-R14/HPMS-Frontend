@@ -1,4 +1,14 @@
 import type { BaseResponse } from "@/types/common";
+import {
+  buildGetCacheKey,
+  DEFAULT_GET_CACHE_TTL_MS,
+  getCachedResponse,
+  getInflightRequest,
+  invalidateApiCacheForMutation,
+  isCacheableGetPath,
+  setCachedResponse,
+  setInflightRequest,
+} from "./apiCache";
 import { buildApiUrl } from "./apiConfig";
 import { ApiError, parseBaseResponseError, toApiError } from "./apiError";
 import {
@@ -30,6 +40,10 @@ export interface HttpRequestOptions {
   skipAuth?: boolean;
   /** Do not attempt token refresh on 401. */
   skipRefresh?: boolean;
+  /** Control in-memory GET response caching ("no-store" bypasses cache). */
+  cache?: "default" | "no-store";
+  /** Optional override for GET cache TTL in milliseconds. */
+  cacheTtlMs?: number;
 }
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -273,11 +287,85 @@ async function executeRaw<R>(
   }
 }
 
+function isTestRuntime(): boolean {
+  return (
+    typeof import.meta !== "undefined" &&
+    (import.meta as { env?: { MODE?: string } }).env?.MODE === "test"
+  );
+}
+
 async function executeEnvelope<T>(
   path: string,
   options: HttpRequestOptions = {},
 ): Promise<BaseResponse<T>> {
-  return executeRaw<BaseResponse<T>>(
+  const method = options.method ?? "GET";
+  const shouldCacheGet =
+    method === "GET" &&
+    options.cache !== "no-store" &&
+    isCacheableGetPath(path) &&
+    (!isTestRuntime() || options.cacheTtlMs !== undefined);
+
+  if (shouldCacheGet) {
+    const url = appendQueryParams(buildApiUrl(path), options.query);
+    const bearer = options.skipAuth ? null : (options.token ?? getAccessToken());
+    const cacheKey = buildGetCacheKey(url, bearer);
+    const cached = getCachedResponse<BaseResponse<T>>(cacheKey);
+    if (cached !== undefined) {
+      return cached;
+    }
+
+    const inflight = getInflightRequest<BaseResponse<T>>(cacheKey);
+    if (inflight) {
+      return inflight;
+    }
+
+    // Do not tie a shared inflight request to a single component's unmount signal.
+    const { signal: _discardSignal, ...sharedOptions } = options;
+    const promise = executeRaw<BaseResponse<T>>(
+      path,
+      sharedOptions,
+      "application/json",
+      async (response, signal) => {
+        const parsed = await parseResponseBody(response, signal);
+
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          const envelope = parsed as BaseResponse<T>;
+          if (envelope.success === false) {
+            throw parseBaseResponseError(
+              envelope.status || response.status,
+              envelope,
+            );
+          }
+          setCachedResponse(
+            cacheKey,
+            path,
+            envelope,
+            options.cacheTtlMs ?? DEFAULT_GET_CACHE_TTL_MS,
+          );
+          return envelope;
+        }
+
+        if (response.status === 204 || parsed === null) {
+          return {
+            timestamp: new Date().toISOString(),
+            status: response.status,
+            success: true,
+            data: undefined as T,
+          };
+        }
+
+        throw new ApiError({
+          status: response.status,
+          errorCode: null,
+          message: "Phản hồi từ máy chủ không đúng định dạng JSON.",
+        });
+      },
+    );
+    setInflightRequest(cacheKey, promise);
+    return promise;
+  }
+
+  const envelope = await executeRaw<BaseResponse<T>>(
     path,
     options,
     "application/json",
@@ -285,14 +373,14 @@ async function executeEnvelope<T>(
       const parsed = await parseResponseBody(response, signal);
 
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        const envelope = parsed as BaseResponse<T>;
-        if (envelope.success === false) {
+        const env = parsed as BaseResponse<T>;
+        if (env.success === false) {
           throw parseBaseResponseError(
-            envelope.status || response.status,
-            envelope,
+            env.status || response.status,
+            env,
           );
         }
-        return envelope;
+        return env;
       }
 
       if (response.status === 204 || parsed === null) {
@@ -311,6 +399,11 @@ async function executeEnvelope<T>(
       });
     },
   );
+
+  if (method !== "GET") {
+    invalidateApiCacheForMutation(path);
+  }
+  return envelope;
 }
 
 export const httpClient = {

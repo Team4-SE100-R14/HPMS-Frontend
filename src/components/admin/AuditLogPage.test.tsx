@@ -57,7 +57,9 @@ describe("AuditLogPage", () => {
     expect(html).toContain("audit-target-id");
     expect(html).toContain("UNMASK");
     expect(html).toContain("RESET_MFA");
-    expect(html).toContain("Thao tác nhạy cảm (trang này)");
+    expect(html).toContain("Thao tác nhạy cảm");
+    expect(html).not.toContain("(trang này)");
+    expect(html).not.toContain("(chính xác)");
     expect(html).not.toContain("auth.login");
 
     for (const forbidden of FORBIDDEN_MOCK_STRINGS) {
@@ -91,9 +93,10 @@ describe("AuditLogPage", () => {
     expect(html).toContain("Giải mã / Xem PII");
     expect(html).toContain("BN-26-0001");
     expect(html).toContain("***");
-    expect(html).toContain("nested.status");
-    expect(html).toContain("MASKED");
-    expect(html).toContain("UNMASKED");
+    expect(html).toContain("Trạng thái");
+    expect(html).toContain("Đang che (MASKED)");
+    expect(html).toContain("Đã mở xem (UNMASKED)");
+    expect(html).not.toContain("Dữ liệu JSON");
     expect(html).not.toContain("SESS-8812");
   });
 

@@ -36,6 +36,7 @@ import { TextArea } from "@/components/ui/TextArea";
 import { TextInput } from "@/components/ui/TextInput";
 import Tooltip from "@/components/ui/Tooltip";
 import { useAuth } from "@/hooks/useAuth";
+import { usePreserveInputFocus } from "@/hooks/usePreserveInputFocus";
 import useIntakeQueue from "@/hooks/useIntakeQueue";
 import { ApiError, getDetailedErrorMessage } from "@/services/apiError";
 import {
@@ -415,6 +416,11 @@ export default function ReceptionistDashboardPage({
   const [searchName, setSearchName] = useState("");
   const [searchDob, setSearchDob] = useState("");
   const [searchError, setSearchError] = useState("");
+  const {
+    onFocusCapture: handleSearchFocusCapture,
+    preserveOnMouseDown: preserveSearchFocusOnMouseDown,
+    restoreFocus: restoreSearchFocus,
+  } = usePreserveInputFocus();
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<
     PatientSummaryResponse[] | null
@@ -516,6 +522,7 @@ export default function ReceptionistDashboardPage({
   };
 
   const handleSearchSubmit = async () => {
+    restoreSearchFocus();
     if (searching) return;
 
     const validated = validatePatientSearch(
@@ -832,7 +839,10 @@ export default function ReceptionistDashboardPage({
               </span>
             </div>
 
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div
+              className="flex flex-col gap-2 sm:flex-row sm:items-center"
+              onFocusCapture={handleSearchFocusCapture}
+            >
               {searchMode === "cccd" && (
                 <div className="relative flex flex-1 items-center rounded-xl border border-border-strong bg-surface shadow-clinical-xs transition-all focus-within:border-brand-primary focus-within:ring-3 focus-within:ring-brand-primary/20">
                   <Shield
@@ -976,6 +986,7 @@ export default function ReceptionistDashboardPage({
               <Button
                 type="button"
                 disabled={searching || loadingDetail}
+                onMouseDown={preserveSearchFocusOnMouseDown}
                 onClick={() => void handleSearchSubmit()}
                 className="interactive-tactile inline-flex shrink-0 items-center justify-center gap-1.5 font-semibold !text-xs sm:w-auto"
               >

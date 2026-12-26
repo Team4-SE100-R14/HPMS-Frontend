@@ -2,6 +2,7 @@ import type { AuthUser } from "@/types/account";
 import type { AccessTokenClaims } from "@/types/auth";
 import { claimsToAuthUser, decodeAccessToken, isTokenExpired } from "@/utils/jwt";
 import { ApiError, toApiError } from "./apiError";
+import { clearApiCache } from "./apiCache";
 
 export interface RefreshResult {
   accessToken: string | null;
@@ -362,6 +363,7 @@ export function clearSession(options?: { broadcast?: boolean }): void {
   currentClaims = null;
   currentDisplayHint = null;
   bootstrapPromise = null;
+  clearApiCache();
 
   if (hadSession) {
     emitChange();
@@ -580,6 +582,7 @@ export function resetTokenStoreForTests(): void {
   refreshHandler = null;
   activeRefreshPromise = null;
   bootstrapPromise = null;
+  clearApiCache();
   sessionExpiredCallback = null;
   lastRemoteSync = null;
   notifyRemoteSyncWaiters();
