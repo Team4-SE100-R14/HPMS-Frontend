@@ -2,6 +2,13 @@ import NamedIcon, { type IconName } from "./NamedIcon";
 
 export type ToastTone = "success" | "error" | "info";
 
+export interface ToastStackItem {
+  id: number;
+  message: string;
+  tone: ToastTone;
+  closing: boolean;
+}
+
 const TONE_META: Readonly<
   Record<
     ToastTone,
@@ -41,19 +48,26 @@ export function Toast({
   message,
   tone,
   closing = false,
+  stacked = false,
   onClose,
 }: {
   message: string;
   tone: ToastTone;
   closing?: boolean;
+  stacked?: boolean;
   onClose: () => void;
 }) {
   const meta = TONE_META[tone];
+  const positionClass = stacked
+    ? "w-full"
+    : "fixed bottom-6 right-6 z-[70] max-w-md";
+  const motionClass = closing
+    ? "animate-toast-out pointer-events-none"
+    : "animate-toast-in pointer-events-auto";
+
   return (
     <div
-      className={`${
-        closing ? "animate-toast-out pointer-events-none" : "animate-toast-in"
-      } fixed bottom-6 right-6 z-[70] flex max-w-md items-start gap-3 rounded-lg border bg-surface p-4 shadow-clinical-lg ${meta.borderClass}`}
+      className={`${motionClass} ${positionClass} flex items-start gap-3 rounded-lg border bg-surface p-4 shadow-clinical-lg ${meta.borderClass}`}
       role={tone === "error" ? "alert" : "status"}
       aria-live={tone === "error" ? "assertive" : "polite"}
     >
@@ -78,6 +92,34 @@ export function Toast({
       >
         <NamedIcon name="close" className="size-4" />
       </button>
+    </div>
+  );
+}
+
+export function ToastStack({
+  items,
+  onDismiss,
+}: {
+  items: readonly ToastStackItem[];
+  onDismiss: (id: number) => void;
+}) {
+  if (items.length === 0) return null;
+
+  return (
+    <div
+      className="pointer-events-none fixed bottom-6 right-6 z-[70] flex w-[calc(100vw-3rem)] max-w-md flex-col gap-2.5"
+      aria-label="Thông báo hệ thống"
+    >
+      {items.map((item) => (
+        <Toast
+          key={item.id}
+          message={item.message}
+          tone={item.tone}
+          closing={item.closing}
+          stacked
+          onClose={() => onDismiss(item.id)}
+        />
+      ))}
     </div>
   );
 }
