@@ -8,6 +8,7 @@ import MedicationSafetyReport from "./MedicationSafetyReport";
 import PatientVolumeReport from "./PatientVolumeReport";
 import { OutcomeChart } from "./ReportParts";
 import ReportsPage from "./ReportsPage";
+import VitalTrendReport from "./VitalTrendReport";
 
 const ADMIN_USER: AuthUser = {
   id: "ADM-1",
@@ -166,6 +167,33 @@ describe("Operational reports UI", () => {
     expect(adminAiPanelHtml).toContain("Báo cáo AI điều hành hàng tháng");
     expect(adminAiPanelHtml).not.toContain("(UC-REPORT-07)");
     expect(adminAiPanelHtml).toContain("Tạo báo cáo AI");
+  });
+
+  it("exposes VitalTrendReport (rpt04) only for doctors and renders filter controls", () => {
+    const adminTabsHtml = renderToStaticMarkup(<ReportsPage user={ADMIN_USER} />);
+    expect(adminTabsHtml).not.toContain("Xu hướng sinh hiệu");
+
+    const doctorUser: AuthUser = {
+      id: "DOC-1",
+      name: "Bác sĩ Nội",
+      role: "physician",
+      department: "Nội tổng quát",
+    };
+    const doctorHtml = renderToStaticMarkup(<ReportsPage user={doctorUser} />);
+    expect(doctorHtml).toContain("Xu hướng sinh hiệu");
+    expect(doctorHtml).not.toContain("Lượng bệnh nhân");
+    expect(doctorHtml).not.toContain("Công suất giường");
+
+    const vitalTrendHtml = renderToStaticMarkup(
+      <VitalTrendReport onExported={() => {}} onExportError={() => {}} />,
+    );
+    expect(vitalTrendHtml).toContain("rpt04-patient-id");
+    expect(vitalTrendHtml).toContain("rpt04-resolution");
+    expect(vitalTrendHtml).toContain("Theo tháng");
+    expect(vitalTrendHtml).toContain("Theo quý");
+    expect(vitalTrendHtml).toContain("Theo năm");
+    expect(vitalTrendHtml).toContain("SpO2 (%)");
+    assertNoForbiddenMock(vitalTrendHtml);
   });
 });
 

@@ -310,6 +310,11 @@ export default function PatientDashboardPage({
     string | null
   >(null);
   const [downloadError, setDownloadError] = useState("");
+  const [previewAttachment, setPreviewAttachment] = useState<{
+    url: string;
+    fileName: string;
+    kind: "image" | "pdf";
+  } | null>(null);
 
   const profileSeqRef = useRef(0);
   const unmaskAbortRef = useRef<AbortController | null>(null);
@@ -372,6 +377,18 @@ export default function PatientDashboardPage({
       fetcher({ page, size: DEFAULT_PORTAL_PAGE_SIZE, signal })
         .then((res) => {
           if (reqId !== tabSeqRef.current[tab]) return;
+          // Auto-clamp out-of-range page back to the last valid page when items expire (PT-02).
+          if (
+            res.items.length === 0 &&
+            res.meta.totalElements > 0 &&
+            page > 0
+          ) {
+            const clampedPage = Math.max(0, res.meta.totalPages - 1);
+            if (clampedPage !== page) {
+              setSlice((prev) => applyPortalTabPageChange(prev, clampedPage));
+              return;
+            }
+          }
           setSlice((prev) => applyPortalTabFetchSuccess(prev, res));
         })
         .catch((error: unknown) => {
@@ -633,8 +650,22 @@ export default function PatientDashboardPage({
         );
         return;
       }
-      if (typeof window !== "undefined") {
-        window.open(response.url.trim(), "_blank", "noopener,noreferrer");
+      const safeUrl = response.url.trim();
+      const mime = (response.mimeType ?? "").toLowerCase();
+      const lowerName = fileName.toLowerCase();
+      const isInlineImage =
+        mime.startsWith("image/") ||
+        /\.(png|jpe?g|webp|gif)$/.test(lowerName);
+      const isInlinePdf =
+        mime === "application/pdf" || lowerName.endsWith(".pdf");
+      if (isInlineImage || isInlinePdf) {
+        setPreviewAttachment({
+          url: safeUrl,
+          fileName: response.fileName || fileName,
+          kind: isInlinePdf ? "pdf" : "image",
+        });
+      } else if (typeof window !== "undefined") {
+        window.open(safeUrl, "_blank", "noopener,noreferrer");
       }
     } catch (error) {
       if (
@@ -837,7 +868,9 @@ export default function PatientDashboardPage({
               outpatientState.items.length === 0 ? (
                 <ListSkeleton />
               ) : outpatientState.items.length === 0 ? (
-                <EmptyMessage message="Bạn chưa có lượt khám ngoại trú đã hoàn tất nào được ghi nhận." />
+                outpatientState.error ? null : (
+                  <EmptyMessage message="Bạn chưa có lượt khám ngoại trú đã hoàn tất nào được ghi nhận." />
+                )
               ) : (
                 <div className="space-y-3">
                   {outpatientState.items.map((item) => (
@@ -911,7 +944,9 @@ export default function PatientDashboardPage({
               inpatientState.items.length === 0 ? (
                 <ListSkeleton />
               ) : inpatientState.items.length === 0 ? (
-                <EmptyMessage message="Bạn chưa có hồ sơ điều trị nội trú đã xuất viện nào." />
+                inpatientState.error ? null : (
+                  <EmptyMessage message="Bạn chưa có hồ sơ điều trị nội trú đã xuất viện nào." />
+                )
               ) : (
                 <div className="space-y-3">
                   {inpatientState.items.map((item) => (
@@ -993,7 +1028,9 @@ export default function PatientDashboardPage({
               medicationsState.items.length === 0 ? (
                 <ListSkeleton />
               ) : medicationsState.items.length === 0 ? (
-                <EmptyMessage message="Hiện không có thuốc nào đang trong đợt sử dụng." />
+                medicationsState.error ? null : (
+                  <EmptyMessage message="Hiện không có thuốc nào đang trong đợt sử dụng." />
+                )
               ) : (
                 <div className="space-y-3">
                   {medicationsState.items.map((med, idx) => (
@@ -1053,6 +1090,15 @@ export default function PatientDashboardPage({
                         </p>
                       )}
 
+                      {med.doctorInstructions && (
+                        <p className="body-clinical mt-2 rounded-lg border border-info/20 bg-info-bg/50 px-3 py-2 text-text-secondary">
+                          <strong className="text-text-primary">
+                            Lời dặn bác sĩ:
+                          </strong>{" "}
+                          {med.doctorInstructions}
+                        </p>
+                      )}
+
                       <p className="caption-meta mt-2.5 text-text-muted">
                         Đơn:{" "}
                         <span className="mono-data font-semibold">
@@ -1092,7 +1138,9 @@ export default function PatientDashboardPage({
               resultsState.items.length === 0 ? (
                 <ListSkeleton />
               ) : resultsState.items.length === 0 ? (
-                <EmptyMessage message="Chưa có kết quả cận lâm sàng nào được công bố." />
+                resultsState.error ? null : (
+                  <EmptyMessage message="Chưa có kết quả cận lâm sàng nào được công bố." />
+                )
               ) : (
                 <div className="space-y-3">
                   {resultsState.items.map((item) => (
@@ -1179,6 +1227,55 @@ export default function PatientDashboardPage({
           onClose={handleCloseResult}
           onDownloadAttachment={handleDownloadAttachment}
         />
+      )}
+
+      {previewAttachment && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Xem trước tệp ${previewAttachment.fileName}`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4"
+        >
+          <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl">
+            <div className="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-3.5">
+              <h3 className="truncate font-heading text-sm font-bold text-text-primary">
+                {previewAttachment.fileName}
+              </h3>
+              <div className="flex items-center gap-2">
+                <a
+                  href={previewAttachment.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg border border-border-subtle px-3 py-1.5 text-xs font-semibold text-brand-deep hover:bg-brand-surface"
+                >
+                  Mở tab mới / Tải về
+                </a>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setPreviewAttachment(null)}
+                >
+                  Đóng
+                </Button>
+              </div>
+            </div>
+            <div className="flex flex-1 items-center justify-center overflow-auto bg-subsurface p-4">
+              {previewAttachment.kind === "image" ? (
+                <img
+                  src={previewAttachment.url}
+                  alt={previewAttachment.fileName}
+                  className="max-h-[75vh] max-w-full rounded-lg object-contain"
+                />
+              ) : (
+                <iframe
+                  title={previewAttachment.fileName}
+                  src={previewAttachment.url}
+                  className="h-[75vh] w-full rounded-lg border border-border-subtle bg-white"
+                />
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -7,11 +7,13 @@ import BedCapacityReport from "./BedCapacityReport"
 import IcdPatternReport from "./IcdPatternReport"
 import MedicationSafetyReport from "./MedicationSafetyReport"
 import PatientVolumeReport from "./PatientVolumeReport"
+import VitalTrendReport from "./VitalTrendReport"
 
 const REPORT_ITEMS = [
   { id: "rpt01", label: "Lượng bệnh nhân" },
   { id: "rpt02", label: "Công suất giường" },
   { id: "rpt03", label: "Bệnh tật ICD-10" },
+  { id: "rpt04", label: "Xu hướng sinh hiệu" },
   { id: "rpt06", label: "An toàn dùng thuốc" },
   { id: "rpt07", label: "Báo cáo AI" },
 ] as const
@@ -31,7 +33,9 @@ export default function ReportsPage({
   onSelectReport?: (id: ReportId) => void
   hideTabs?: boolean
 }) {
-  const [internalActive, setInternalActive] = useState<ReportId>("rpt01")
+  const [internalActive, setInternalActive] = useState<ReportId>(
+    user.role === "physician" ? "rpt04" : "rpt01",
+  )
   const active = activeReport ?? internalActive
   const setActive = onSelectReport ?? setInternalActive
   const { show, node } = useToast()
@@ -54,9 +58,17 @@ export default function ReportsPage({
           role="tablist"
           aria-label="Danh mục báo cáo"
         >
-          {REPORT_ITEMS.filter(
-            (report) => report.id !== "rpt07" || user.role === "admin",
-          ).map((report) => (
+          {REPORT_ITEMS.filter((report) => {
+            if (report.id === "rpt04") return user.role === "physician"
+            if (
+              report.id === "rpt01" ||
+              report.id === "rpt02" ||
+              report.id === "rpt07"
+            ) {
+              return user.role === "admin"
+            }
+            return true
+          }).map((report) => (
             <button
               key={report.id}
               type="button"
@@ -91,6 +103,12 @@ export default function ReportsPage({
       )}
       {active === "rpt03" && (
         <IcdPatternReport
+          onExported={onExported}
+          onExportError={onExportError}
+        />
+      )}
+      {active === "rpt04" && user.role === "physician" && (
+        <VitalTrendReport
           onExported={onExported}
           onExportError={onExportError}
         />

@@ -10,9 +10,11 @@ import UnifiedInpatientWorkspace, {
 } from "@/components/inpatient/UnifiedInpatientWorkspace"
 import type { WardWorkspaceStatus } from "@/components/inpatient/inpatientVitals"
 import PrescriptionWorkspace from "@/components/prescription/PrescriptionWorkspace"
+import ReportsPage from "@/components/reports/ReportsPage"
 import { TopNav } from "@/components/layout/TopNav"
 import Button from "@/components/ui/Button"
 import {
+  Activity,
   Bed,
   Bell,
   FileText,
@@ -21,7 +23,7 @@ import {
 } from "@/components/ui/Icon"
 import Modal from "@/components/ui/Modal"
 
-type Workspace = "clinical" | "prescription" | "inpatient"
+type Workspace = "clinical" | "prescription" | "inpatient" | "reports"
 type NavigationIntent = {
   workspace: Workspace
   examOpen?: boolean
@@ -43,6 +45,11 @@ const NAV_ITEMS = [
     id: "inpatient" as const,
     label: "Nội trú & giường bệnh",
     icon: Bed,
+  },
+  {
+    id: "reports" as const,
+    label: "Báo cáo lâm sàng",
+    icon: Activity,
   },
 ]
 
@@ -300,7 +307,7 @@ export default function PhysicianDashboardPage({
 
         <div className="min-w-0 flex-1">
           <div className="border-b border-border-subtle bg-surface p-3 lg:hidden print:hidden">
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {NAV_ITEMS.map((item) => {
                 const active = workspace === item.id
                 return (
@@ -398,6 +405,12 @@ export default function PhysicianDashboardPage({
               onStatusChange={updateWardStatus}
             />
           </div>
+
+          {workspace === "reports" && (
+            <div className="p-4 sm:p-6">
+              <ReportsPage user={user} />
+            </div>
+          )}
         </div>
       </div>
 

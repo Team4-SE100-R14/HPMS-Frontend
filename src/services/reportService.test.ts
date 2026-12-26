@@ -269,5 +269,36 @@ describe("reportService", () => {
     expect(exported.fileName).toBe("UC-REPORT-01A_20261214-150000.xlsx");
     expect(exported.sha256).toBe("deadbeef12345678");
   });
+
+  it("calls GET /v1/reports/vital-trends with patientId, resolution, and optional parameters", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      okEnvelope({
+        patientId: "BN-26-0001",
+        resolution: "QUARTER",
+        generatedAt: "2026-12-14T10:00:00Z",
+        series: [],
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await reportService.getVitalTrends({
+      patientId: " BN-26-0001 ",
+      resolution: "QUARTER",
+      parameters: ["SPO2", "PULSE_RATE"],
+    });
+
+    const parsed = new URL(
+      (fetchMock.mock.calls[0] as [string])[0],
+      "http://localhost",
+    );
+    expect(parsed.pathname).toBe("/api/v1/reports/vital-trends");
+    expect(parsed.searchParams.get("patientId")).toBe("BN-26-0001");
+    expect(parsed.searchParams.get("resolution")).toBe("QUARTER");
+    expect(parsed.searchParams.getAll("parameters")).toEqual([
+      "SPO2",
+      "PULSE_RATE",
+    ]);
+    expect(res.patientId).toBe("BN-26-0001");
+  });
 });
 
