@@ -1527,9 +1527,57 @@ export default function PrescriptionWorkspace({
                     )}
 
                     {workspace && !workspace.canPrescribe && (
-                      <div className="mt-4 text-sm text-text-muted">
-                        Lượt khám hiện không ở trạng thái cho phép chỉnh sửa
-                        hoặc tạo đơn thay thế (chỉ đọc).
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-bg px-4 py-3 text-sm text-warning">
+                        <div className="min-w-0 flex-1 leading-relaxed">
+                          {examination?.status === "AWAITING_LAB" ? (
+                            <>
+                              <strong>Đang chờ kết quả CLS:</strong> Phiếu khám
+                              đang tạm khóa kê đơn cho đến khi có đủ kết quả cận
+                              lâm sàng và bác sĩ bấm{" "}
+                              <strong>Xác nhận đã xem kết quả</strong>.
+                            </>
+                          ) : examination?.status === "COMPLETED" ||
+                            examination?.status === "AUTO_LOCKED" ? (
+                            <>
+                              <strong>
+                                Phiếu khám đã ký duyệt &amp; khóa bất biến:
+                              </strong>{" "}
+                              Không thể tạo hoặc sửa đơn thuốc sau khi đã hoàn
+                              tất khám. Vui lòng kê và khóa đơn thuốc{" "}
+                              <strong>trước khi</strong> bấm{" "}
+                              <em>Ký duyệt &amp; Hoàn tất khám</em>.
+                            </>
+                          ) : (
+                            <>
+                              Lượt khám hiện không ở trạng thái{" "}
+                              <strong>Đang khám</strong> nên chỉ được xem (không
+                              thể chỉnh sửa hoặc tạo đơn thuốc).
+                            </>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 flex-wrap gap-2">
+                          {examination?.status === "AWAITING_LAB" &&
+                            onOpenExam && (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={onOpenExam}
+                              >
+                                Về phiếu khám xem CLS
+                              </Button>
+                            )}
+                          {(examination?.status === "COMPLETED" ||
+                            examination?.status === "AUTO_LOCKED") &&
+                            onBackToQueue && (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={onBackToQueue}
+                              >
+                                Về hàng đợi phòng khám
+                              </Button>
+                            )}
+                        </div>
                       </div>
                     )}
                   </section>
