@@ -5,6 +5,7 @@ import { X } from "@/components/ui/Icon"
 import Modal from "@/components/ui/Modal"
 import { Notice } from "@/components/ui/Notice"
 import { TextArea, TextInput } from "@/components/ui/TextInput"
+import { useToast } from "@/components/ui/useToast"
 import { getDetailedErrorMessage, isAbortError } from "@/services/apiError"
 import { createIdempotencyKey } from "@/services/idempotency"
 import {
@@ -52,8 +53,17 @@ export default function OutpatientTransferModal({
   const [reloadTick, setReloadTick] = useState(0)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState("")
-  const [actionError, setActionError] = useState("")
-  const [notice, setNotice] = useState("")
+  const [actionError, setActionErrorState] = useState("")
+  const toast = useToast()
+  const setActionError = (msg: string) => {
+    setActionErrorState(msg)
+    if (msg.trim()) toast.show(msg, "error")
+  }
+  const [notice, setNoticeState] = useState("")
+  const setNotice = (msg: string) => {
+    setNoticeState(msg)
+    if (msg.trim()) toast.show(msg, "success")
+  }
   const [busy, setBusy] = useState(false)
 
   const [draft, setDraft] = useState<TransferDraftResponse | null>(null)

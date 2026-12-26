@@ -145,7 +145,13 @@ export function ParaclinicalResultView({
       toast.clear();
     }
   };
-  const [error, setError] = useState("");
+  const [error, setErrorState] = useState("");
+  const setError = (msg: string) => {
+    setErrorState(msg);
+    if (msg.trim()) {
+      toast.show(msg, "error");
+    }
+  };
   const [downloadFallback, setDownloadFallback] = useState<{
     fileName: string;
     url: string;

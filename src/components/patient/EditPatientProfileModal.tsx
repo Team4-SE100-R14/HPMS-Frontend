@@ -4,6 +4,7 @@ import { X } from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import { Notice } from "@/components/ui/Notice";
 import TextInput from "@/components/ui/TextInput";
+import { useToast } from "@/components/ui/useToast";
 import { getErrorMessage } from "@/services/apiError";
 import { patientPortalService } from "@/services/patientPortalService";
 import type {
@@ -30,7 +31,12 @@ export function EditPatientProfileModal({
   );
   const [emergencyContactPhone, setEmergencyContactPhone] = useState("");
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setErrorState] = useState("");
+  const toast = useToast();
+  const setError = (msg: string) => {
+    setErrorState(msg);
+    if (msg.trim()) toast.show(msg, "error");
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

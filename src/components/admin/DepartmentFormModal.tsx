@@ -6,6 +6,7 @@ import FieldLabel from "@/components/ui/FieldLabel";
 import { X } from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import TextInput from "@/components/ui/TextInput";
+import { useToast } from "@/components/ui/useToast";
 import { ApiError, getDetailedErrorMessage } from "@/services/apiError";
 import {
   buildDepartmentUpdatePayload,
@@ -43,7 +44,12 @@ export function DepartmentFormModal({
     isActive: department?.isActive ?? true,
   });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setErrorState] = useState("");
+  const toast = useToast();
+  const setError = (msg: string) => {
+    setErrorState(msg);
+    if (msg.trim()) toast.show(msg, "error");
+  };
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const bedsToggleLocked =

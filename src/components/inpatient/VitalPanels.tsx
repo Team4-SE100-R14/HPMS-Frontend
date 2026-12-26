@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/Icon"
 import Modal from "@/components/ui/Modal"
 import { TextArea, TextInput } from "@/components/ui/TextInput"
+import { useToast } from "@/components/ui/useToast"
 import { ApiError, getDetailedErrorMessage } from "@/services/apiError"
 import {
   CONSCIOUSNESS_OPTIONS,
@@ -161,6 +162,7 @@ function VitalEntryFormInner({
   const [timeError, setTimeError] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [thresholdOpen, setThresholdOpen] = useState(false)
+  const toast = useToast()
 
   const limits = getParameterLimits(context?.limits)
   const measuredIso = fromDateTimeLocalToIso(measuredAtLocal)
@@ -230,6 +232,13 @@ function VitalEntryFormInner({
       setFieldErrors(validation.fieldErrors)
       setTimeError(validation.timeError ?? null)
       setFormError(validation.formError ?? null)
+      const firstError =
+        validation.formError ??
+        validation.timeError ??
+        Object.values(validation.fieldErrors).find(Boolean)
+      if (firstError) {
+        toast.show(firstError, "error")
+      }
       return
     }
 
@@ -262,17 +271,18 @@ function VitalEntryFormInner({
           setTimeError(err.fieldErrors.measuredAt)
         }
       }
-      setFormError(
-        getDetailedErrorMessage(
-          err,
-          "Không thể lưu phiếu sinh hiệu. Vui lòng kiểm tra lại dữ liệu.",
-        ),
+      const apiErrMsg = getDetailedErrorMessage(
+        err,
+        "Không thể lưu phiếu sinh hiệu. Vui lòng kiểm tra lại dữ liệu.",
       )
+      setFormError(apiErrMsg)
+      toast.show(apiErrMsg, "error")
     }
   }
 
   return (
     <div className="space-y-4">
+      {toast.node}
       {canRecord ? (
         <Card className="p-5">
           <div className="mb-4 flex items-center justify-between gap-3">

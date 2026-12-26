@@ -60,7 +60,7 @@ export function Toast({
   const meta = TONE_META[tone];
   const positionClass = stacked
     ? "w-full"
-    : "fixed bottom-6 right-6 z-[70] max-w-md";
+    : "fixed bottom-6 right-6 z-[75] max-w-md";
   const motionClass = closing
     ? "animate-toast-out pointer-events-none"
     : "animate-toast-in pointer-events-auto";
@@ -107,7 +107,7 @@ export function ToastStack({
 
   return (
     <div
-      className="pointer-events-none fixed bottom-6 right-6 z-[70] flex w-[calc(100vw-3rem)] max-w-md flex-col gap-2.5"
+      className="pointer-events-none fixed bottom-6 right-6 z-[75] flex w-[calc(100vw-3rem)] max-w-md flex-col gap-2.5"
       aria-label="Thông báo hệ thống"
     >
       {items.map((item) => (

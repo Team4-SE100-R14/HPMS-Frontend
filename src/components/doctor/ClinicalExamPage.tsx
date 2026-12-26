@@ -121,6 +121,7 @@ export default function ClinicalExamPage({
   onLogout,
   encounterId,
   onBackToQueue,
+  onSignedOff,
   onOpenPrescription,
   onPatientResolved,
   embedded = false,
@@ -131,6 +132,7 @@ export default function ClinicalExamPage({
   onLogout: () => void
   encounterId: string | null
   onBackToQueue: () => void
+  onSignedOff?: () => void
   onOpenPrescription: () => void
   onPatientResolved?: (patientId: string) => void
   embedded?: boolean
@@ -191,7 +193,16 @@ export default function ClinicalExamPage({
     },
     [clearToast, showToast],
   )
-  const [actionError, setActionError] = useState("")
+  const [actionError, setActionErrorState] = useState("")
+  const setActionError = useCallback(
+    (msg: string) => {
+      setActionErrorState(msg)
+      if (msg.trim()) {
+        showToast(msg, "error")
+      }
+    },
+    [showToast],
+  )
   const [refreshErrorState, setRefreshErrorState] = useState<{
     key: string
     message: string
@@ -518,6 +529,7 @@ export default function ClinicalExamPage({
     locked,
     preliminaryDiagnosis,
     savingDraft,
+    setActionError,
     setNotice,
     signedSnapshot,
     treatmentConclusion,
@@ -615,8 +627,14 @@ export default function ClinicalExamPage({
         ...prev.filter((item) => item.encounterId !== signed.encounterId),
       ])
       setNotice(
-        "Phiếu khám đã được ký duyệt và khóa bất biến. Mọi bổ sung tiếp theo phải lưu dưới dạng phụ lục.",
+        `Đã ký duyệt & hoàn tất phiếu khám ${signed.encounterId}. Phiếu đã được khóa bất biến.`,
       )
+      onDirtyChange?.(false)
+      if (onSignedOff) {
+        onSignedOff()
+      } else {
+        onBackToQueue()
+      }
     } catch (err) {
       setActionError(
         getDetailedErrorMessage(err, "Không thể ký duyệt phiếu khám."),
@@ -840,16 +858,18 @@ export default function ClinicalExamPage({
               <ClinicalSection
                 title="Hồ sơ sức khỏe"
                 action={
-                  <Tooltip content="Dữ liệu từ hồ sơ bệnh nhân. Không chỉnh sửa trực tiếp.">
-                    <span className="inline-flex cursor-help items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3 py-1 text-xs font-semibold text-text-secondary">
-                      <Lock
-                        aria-hidden="true"
-                        strokeWidth={2}
-                        className="h-3.5 w-3.5"
-                      />
-                      Chỉ đọc
-                    </span>
-                  </Tooltip>
+                  !editable ? (
+                    <Tooltip content="Phiếu khám đang khóa hoặc chờ CLS nên hồ sơ sức khỏe tạm thời chỉ đọc.">
+                      <span className="inline-flex cursor-help items-center gap-1.5 rounded-full border border-border-subtle bg-canvas px-3 py-1 text-xs font-semibold text-text-secondary">
+                        <Lock
+                          aria-hidden="true"
+                          strokeWidth={2}
+                          className="h-3.5 w-3.5"
+                        />
+                        Chỉ đọc
+                      </span>
+                    </Tooltip>
+                  ) : undefined
                 }
               >
                 <PatientHealthRecordPanel

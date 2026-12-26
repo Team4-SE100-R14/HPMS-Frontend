@@ -6,6 +6,7 @@ import FieldLabel from "@/components/ui/FieldLabel";
 import { Check, ShieldCheck, X } from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import TextInput from "@/components/ui/TextInput";
+import { useToast } from "@/components/ui/useToast";
 import { useDepartments } from "@/hooks/useDepartments";
 import { adminAccountService } from "@/services/adminAccountService";
 import { ApiError, getDetailedErrorMessage } from "@/services/apiError";
@@ -44,7 +45,12 @@ export function CreateStaffModal({
     STAFF_ROLE_META.DOCTOR.defaultDepartmentCode,
   ]);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setErrorState] = useState("");
+  const toast = useToast();
+  const setError = (msg: string) => {
+    setErrorState(msg);
+    if (msg.trim()) toast.show(msg, "error");
+  };
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const handleRoleChange = (nextRole: CreatableStaffRole) => {

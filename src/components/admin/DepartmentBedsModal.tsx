@@ -7,6 +7,7 @@ import { Bed, Download, RefreshCw, Upload, X } from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import { LoadingState } from "@/components/ui/Spinner";
 import TextInput from "@/components/ui/TextInput";
+import { useToast } from "@/components/ui/useToast";
 import {
   ApiError,
   getDetailedErrorMessage,
@@ -59,7 +60,12 @@ export function DepartmentBedsModal({
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [downloadingTemplate, setDownloadingTemplate] = useState(false);
-  const [formError, setFormError] = useState("");
+  const [formError, setFormErrorState] = useState("");
+  const toast = useToast();
+  const setFormError = (msg: string) => {
+    setFormErrorState(msg);
+    if (msg.trim()) toast.show(msg, "error");
+  };
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [added, setAdded] = useState("");
   const [importResult, setImportResult] =

@@ -618,9 +618,10 @@ export default function ReceptionistDashboardPage({
     setWarningNotice("");
 
     if (!activePatient) {
-      setIntakeSubmitError(
-        "Vui lòng tra cứu hoặc đăng ký bệnh nhân trước khi tiếp nhận khám.",
-      );
+      const msg =
+        "Vui lòng tra cứu hoặc đăng ký bệnh nhân trước khi tiếp nhận khám.";
+      setIntakeSubmitError(msg);
+      toast.show(msg, "error");
       return;
     }
 
@@ -630,7 +631,11 @@ export default function ReceptionistDashboardPage({
       acuityCategory: intakeAcuity,
     });
     setIntakeErrors(validated.errors);
-    if (!validated.payload) return;
+    if (!validated.payload) {
+      const firstErr = Object.values(validated.errors).find(Boolean);
+      if (firstErr) toast.show(firstErr, "error");
+      return;
+    }
 
     setSubmittingIntake(true);
     try {
@@ -653,7 +658,9 @@ export default function ReceptionistDashboardPage({
       setIntakeErrors({});
       void refreshQueue();
     } catch (err) {
-      setIntakeSubmitError(getDetailedErrorMessage(err));
+      const msg = getDetailedErrorMessage(err);
+      setIntakeSubmitError(msg);
+      toast.show(msg, "error");
     } finally {
       setSubmittingIntake(false);
     }
@@ -691,7 +698,11 @@ export default function ReceptionistDashboardPage({
 
     const validated = validatePatientRegistration(newPatient, todayIso);
     setRegisterErrors(validated.errors);
-    if (!validated.payload) return;
+    if (!validated.payload) {
+      const firstErr = Object.values(validated.errors).find(Boolean);
+      if (firstErr) toast.show(firstErr, "error");
+      return;
+    }
 
     setSubmittingRegister(true);
     try {
@@ -731,7 +742,9 @@ export default function ReceptionistDashboardPage({
       if (err instanceof ApiError && err.fieldErrors) {
         setRegisterErrors((prev) => ({ ...prev, ...err.fieldErrors }));
       }
-      setRegisterApiError(getDetailedErrorMessage(err));
+      const msg = getDetailedErrorMessage(err);
+      setRegisterApiError(msg);
+      toast.show(msg, "error");
     } finally {
       setSubmittingRegister(false);
     }

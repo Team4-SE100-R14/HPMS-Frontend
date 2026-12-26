@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import Button from "@/components/ui/Button"
 import FieldLabel from "@/components/ui/FieldLabel"
 import NamedIcon from "@/components/ui/NamedIcon"
+import { useToast } from "@/components/ui/useToast"
 import { getErrorMessage, isAbortError } from "@/services/apiError"
 import {
   ADMISSION_DIAGNOSIS_MAX_LENGTH,
@@ -80,7 +81,15 @@ export default function AdmissionModal({
   const [icd10Code, setIcd10Code] = useState(defaultIcd)
   const [admissionDiagnosis, setAdmissionDiagnosis] = useState(defaultDiagnosis)
   const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState("")
+  const [error, setErrorState] = useState("")
+  const { show: showToast } = useToast()
+  const setError = useCallback(
+    (msg: string) => {
+      setErrorState(msg)
+      if (msg.trim()) showToast(msg, "error")
+    },
+    [showToast],
+  )
   const [idempotencyKey, setIdempotencyKey] = useState(() =>
     createIdempotencyKey(),
   )
@@ -106,7 +115,7 @@ export default function AdmissionModal({
       }
     })
     return () => controller.abort()
-  }, [departmentsOverride])
+  }, [departmentsOverride, setError])
 
   useEffect(() => {
     if (doctorsOverride || !departmentCode) return
@@ -136,7 +145,7 @@ export default function AdmissionModal({
       }
     })
     return () => controller.abort()
-  }, [departmentCode, doctorsOverride, user.id, user.name])
+  }, [departmentCode, doctorsOverride, setError, user.id, user.name])
 
   const validation = validateAdmissionForm({
     treatmentDepartmentCode: departmentCode,

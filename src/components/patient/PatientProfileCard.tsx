@@ -84,7 +84,9 @@ export default function PatientProfileCard({
       onProfileUpdated(updated);
       toast.show("Đã cập nhật ảnh đại diện thành công.");
     } catch (err) {
-      setAvatarError(getErrorMessage(err));
+      const msg = getErrorMessage(err);
+      setAvatarError(msg);
+      toast.show(msg, "error");
     } finally {
       setUploadingAvatar(false);
     }

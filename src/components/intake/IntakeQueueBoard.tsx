@@ -4,6 +4,7 @@ import { RefreshCw } from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import Pagination from "@/components/ui/Pagination";
 import { TextInput } from "@/components/ui/TextInput";
+import { useToast } from "@/components/ui/useToast";
 import useIntakeQueue, { type UseIntakeQueueResult } from "@/hooks/useIntakeQueue";
 import { getDetailedErrorMessage } from "@/services/apiError";
 import {
@@ -68,6 +69,7 @@ function QuickIntakeModal({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const toast = useToast();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -80,7 +82,11 @@ function QuickIntakeModal({
       acuityCategory: form.acuity,
     });
     setErrors(validated.errors);
-    if (!validated.payload) return;
+    if (!validated.payload) {
+      const firstErr = Object.values(validated.errors).find(Boolean);
+      if (firstErr) toast.show(firstErr, "error");
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -92,7 +98,9 @@ function QuickIntakeModal({
         `Đã tạo lượt khám ${queued.encounterId} cho bệnh nhân ${queued.patientId} tại ${formatDepartmentLabel(queued.departmentCode)} (STT #${String(queued.queueNumber).padStart(2, "0")}).${notifyNote}`,
       );
     } catch (err) {
-      setSubmitError(getDetailedErrorMessage(err));
+      const msg = getDetailedErrorMessage(err);
+      setSubmitError(msg);
+      toast.show(msg, "error");
     } finally {
       setSubmitting(false);
     }

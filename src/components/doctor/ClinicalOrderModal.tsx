@@ -10,6 +10,7 @@ import {
 import Modal from "@/components/ui/Modal"
 import { Notice } from "@/components/ui/Notice"
 import { TextInput } from "@/components/ui/TextInput"
+import { useToast } from "@/components/ui/useToast"
 import {
   createIdempotencyKey,
   getDetailedErrorMessage,
@@ -53,7 +54,12 @@ export default function ClinicalOrderModal({
   const [categoryTab, setCategoryTab] = useState<CategoryFilter>("ALL")
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedCodes, setSelectedCodes] = useState<string[]>([])
-  const [error, setError] = useState("")
+  const [error, setErrorState] = useState("")
+  const toast = useToast()
+  const setError = (msg: string) => {
+    setErrorState(msg)
+    if (msg.trim()) toast.show(msg, "error")
+  }
   const [submitting, setSubmitting] = useState(false)
 
   const [servicesNonce, setServicesNonce] = useState(0)

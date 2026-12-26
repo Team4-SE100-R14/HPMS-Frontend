@@ -6,6 +6,7 @@ import FieldLabel from "@/components/ui/FieldLabel";
 import { Check, ShieldCheck, ShieldPlus, X } from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import TextInput from "@/components/ui/TextInput";
+import { useToast } from "@/components/ui/useToast";
 import { useDepartments } from "@/hooks/useDepartments";
 import {
   adminAccountService,
@@ -59,7 +60,12 @@ export function StaffProfileModal({
   );
 
   const [busy, setBusy] = useState(false);
-  const [submitError, setSubmitError] = useState("");
+  const [submitError, setSubmitErrorState] = useState("");
+  const toast = useToast();
+  const setSubmitError = (msg: string) => {
+    setSubmitErrorState(msg);
+    if (msg.trim()) toast.show(msg, "error");
+  };
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
