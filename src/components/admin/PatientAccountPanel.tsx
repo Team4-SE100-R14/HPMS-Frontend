@@ -323,16 +323,24 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
 
                     <td className={TD}>
                       {hasLoginAccount ? (
-                        <div>
-                          <div className="text-xs font-semibold text-text-primary">
-                            {patient.mfaEnrolled
-                              ? "Đã thiết lập"
-                              : "Chưa thiết lập"}
-                          </div>
-                          <div className="mt-0.5 font-mono text-[11px] text-text-muted">
-                            {patient.recoveryCodesRemaining} mã khôi phục
-                          </div>
-                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            patient.mfaEnrolled
+                              ? "bg-normal-bg text-normal"
+                              : "bg-warning-bg text-warning"
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              patient.mfaEnrolled
+                                ? "bg-normal"
+                                : "bg-warning"
+                            }`}
+                          />
+                          {patient.mfaEnrolled
+                            ? "Đã thiết lập"
+                            : "Chưa thiết lập"}
+                        </span>
                       ) : (
                         <span className="text-xs text-text-muted">—</span>
                       )}

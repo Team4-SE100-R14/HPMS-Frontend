@@ -174,43 +174,31 @@ export default function PatientVolumeReport({
     }
   }, [applied, requestKey])
 
-  const handleModeChange = (nextMode: PatientVolumeQuery["mode"]) => {
-    setMode(nextMode)
-    setValidationError(null)
-    const bounds = resolvePeriodBounds(
-      nextMode,
-      fromMonth,
-      toMonth,
-      fromYear,
-      toYear,
-      today,
-    )
-    if (!validateReportDateRange(bounds.from, bounds.to)) {
-      setPeriodPage(1)
-      setApplied({ ...bounds, mode: nextMode })
-    }
-  }
-
-  const submitFilters = (event?: FormEvent) => {
-    event?.preventDefault()
-    if (mode === "MONTH" && (!fromMonth || !toMonth)) {
+  const applyPeriodSelection = (
+    nextMode: PatientVolumeQuery["mode"],
+    nextFromMonth: string,
+    nextToMonth: string,
+    nextFromYear: number,
+    nextToYear: number,
+  ) => {
+    if (nextMode === "MONTH" && (!nextFromMonth || !nextToMonth)) {
       setValidationError("Vui lòng chọn đầy đủ tháng bắt đầu và tháng kết thúc.")
       return
     }
-    if (mode === "MONTH" && fromMonth > toMonth) {
+    if (nextMode === "MONTH" && nextFromMonth > nextToMonth) {
       setValidationError("Tháng bắt đầu phải nhỏ hơn hoặc bằng tháng kết thúc.")
       return
     }
-    if (mode === "YEAR" && fromYear > toYear) {
+    if (nextMode === "YEAR" && nextFromYear > nextToYear) {
       setValidationError("Năm bắt đầu phải nhỏ hơn hoặc bằng năm kết thúc.")
       return
     }
     const bounds = resolvePeriodBounds(
-      mode,
-      fromMonth,
-      toMonth,
-      fromYear,
-      toYear,
+      nextMode,
+      nextFromMonth,
+      nextToMonth,
+      nextFromYear,
+      nextToYear,
       today,
     )
     const error = validateReportDateRange(bounds.from, bounds.to)
@@ -220,20 +208,17 @@ export default function PatientVolumeReport({
     }
     setValidationError(null)
     setPeriodPage(1)
-    const next: PatientVolumeQuery = {
-      from: bounds.from,
-      to: bounds.to,
-      mode,
-    }
-    if (
-      next.from === applied.from &&
-      next.to === applied.to &&
-      next.mode === applied.mode
-    ) {
-      setReloadNonce((n) => n + 1)
-    } else {
-      setApplied(next)
-    }
+    setApplied({ ...bounds, mode: nextMode })
+  }
+
+  const handleModeChange = (nextMode: PatientVolumeQuery["mode"]) => {
+    setMode(nextMode)
+    applyPeriodSelection(nextMode, fromMonth, toMonth, fromYear, toYear)
+  }
+
+  const submitFilters = (event?: FormEvent) => {
+    event?.preventDefault()
+    applyPeriodSelection(mode, fromMonth, toMonth, fromYear, toYear)
   }
 
   const periods = useMemo(() => report?.periods ?? [], [report?.periods])
@@ -360,8 +345,9 @@ export default function PatientVolumeReport({
                       max={currentMonth}
                       value={fromMonth}
                       onChange={(event) => {
-                        setFromMonth(event.target.value)
-                        setValidationError(null)
+                        const next = event.target.value
+                        setFromMonth(next)
+                        applyPeriodSelection(mode, next, toMonth, fromYear, toYear)
                       }}
                       className={inputClass}
                     />
@@ -374,8 +360,9 @@ export default function PatientVolumeReport({
                       max={currentMonth}
                       value={toMonth}
                       onChange={(event) => {
-                        setToMonth(event.target.value)
-                        setValidationError(null)
+                        const next = event.target.value
+                        setToMonth(next)
+                        applyPeriodSelection(mode, fromMonth, next, fromYear, toYear)
                       }}
                       className={inputClass}
                     />
@@ -389,8 +376,9 @@ export default function PatientVolumeReport({
                       id="rpt01-from"
                       value={fromYear}
                       onChange={(event) => {
-                        setFromYear(Number(event.target.value))
-                        setValidationError(null)
+                        const next = Number(event.target.value)
+                        setFromYear(next)
+                        applyPeriodSelection(mode, fromMonth, toMonth, next, toYear)
                       }}
                       className={inputClass}
                     >
@@ -407,8 +395,9 @@ export default function PatientVolumeReport({
                       id="rpt01-to"
                       value={toYear}
                       onChange={(event) => {
-                        setToYear(Number(event.target.value))
-                        setValidationError(null)
+                        const next = Number(event.target.value)
+                        setToYear(next)
+                        applyPeriodSelection(mode, fromMonth, toMonth, fromYear, next)
                       }}
                       className={inputClass}
                     >
@@ -422,9 +411,6 @@ export default function PatientVolumeReport({
                 </>
               )}
             </div>
-            <Button type="submit" variant="report" disabled={loading}>
-              Tạo báo cáo
-            </Button>
           </div>
           <p
             className={`mt-3 flex items-center gap-2 text-xs ${

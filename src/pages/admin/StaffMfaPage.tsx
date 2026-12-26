@@ -274,9 +274,6 @@ export function StaffMfaPage() {
                               ? "Đã bật"
                               : "Cần thiết lập lại"}
                           </span>
-                          <p className="mt-2 whitespace-nowrap font-mono text-xs text-text-muted">
-                            {account.recoveryCodesRemaining} mã khôi phục còn lại
-                          </p>
                         </td>
                         <td className="px-5 py-4">
                           <Button

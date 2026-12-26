@@ -472,13 +472,11 @@ code,
 }
 
 .animate-modal-in {
-  animation: modal-pop-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
+  animation: modal-pop-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .animate-slide-in-right {
-  animation: slide-in-right 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: transform, opacity;
+  animation: slide-in-right 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Nuanced & Exploratory UI Enhancements (MASTER.md Section 7.5) */

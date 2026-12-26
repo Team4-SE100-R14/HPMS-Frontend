@@ -694,9 +694,6 @@ export default function IdentityManagement({
                                 ? "Đã thiết lập"
                                 : "Chưa thiết lập"}
                             </span>
-                            <div className="mt-1 font-mono text-[10px] text-text-muted">
-                              {account.recoveryCodesRemaining} mã khôi phục
-                            </div>
                           </td>
 
                           <td className={`${TD} whitespace-nowrap`}>

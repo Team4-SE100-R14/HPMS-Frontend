@@ -114,33 +114,32 @@ export default function IcdPatternReport({
     }
   }, [applied, requestKey])
 
-  const submitFilters = (event?: FormEvent) => {
-    event?.preventDefault()
-    const error = validateReportDateRange(from, to)
+  const applyNextFilters = (
+    nextFrom: string,
+    nextTo: string,
+    nextGender: ReportGender | "",
+    nextAgeGroup: ReportAgeGroup | "",
+    nextTop: 10 | 50,
+  ) => {
+    const error = validateReportDateRange(nextFrom, nextTo)
     if (error) {
       setValidationError(error)
       return
     }
     setValidationError(null)
     setIcdPage(1)
-    const next: IcdFrequencyQuery = {
-      from: from.trim(),
-      to: to.trim(),
-      gender,
-      ageGroup,
-      top,
-    }
-    if (
-      next.from === applied.from &&
-      next.to === applied.to &&
-      next.gender === applied.gender &&
-      next.ageGroup === applied.ageGroup &&
-      next.top === applied.top
-    ) {
-      setReloadNonce((n) => n + 1)
-    } else {
-      setApplied(next)
-    }
+    setApplied({
+      from: nextFrom.trim(),
+      to: nextTo.trim(),
+      gender: nextGender,
+      ageGroup: nextAgeGroup,
+      top: nextTop,
+    })
+  }
+
+  const submitFilters = (event?: FormEvent) => {
+    event?.preventDefault()
+    applyNextFilters(from, to, gender, ageGroup, top)
   }
 
   const items = useMemo(() => report?.items ?? [], [report?.items])
@@ -179,7 +178,7 @@ export default function IcdPatternReport({
 
       <ReportFilterBar>
         <form onSubmit={submitFilters}>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6 lg:items-end">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
             <div>
               <FieldLabel htmlFor="rpt03-from">Từ ngày</FieldLabel>
               <input
@@ -188,8 +187,9 @@ export default function IcdPatternReport({
                 max={today}
                 value={from}
                 onChange={(event) => {
-                  setFrom(event.target.value)
-                  setValidationError(null)
+                  const next = event.target.value
+                  setFrom(next)
+                  applyNextFilters(next, to, gender, ageGroup, top)
                 }}
                 className={inputClass}
               />
@@ -202,8 +202,9 @@ export default function IcdPatternReport({
                 max={today}
                 value={to}
                 onChange={(event) => {
-                  setTo(event.target.value)
-                  setValidationError(null)
+                  const next = event.target.value
+                  setTo(next)
+                  applyNextFilters(from, next, gender, ageGroup, top)
                 }}
                 className={inputClass}
               />
@@ -213,9 +214,11 @@ export default function IcdPatternReport({
               <select
                 id="rpt03-gender"
                 value={gender}
-                onChange={(event) =>
-                  setGender(event.target.value as ReportGender | "")
-                }
+                onChange={(event) => {
+                  const next = event.target.value as ReportGender | ""
+                  setGender(next)
+                  applyNextFilters(from, to, next, ageGroup, top)
+                }}
                 className={FILTER_CONTROL}
               >
                 <option value="">Tất cả</option>
@@ -231,9 +234,11 @@ export default function IcdPatternReport({
               <select
                 id="rpt03-age-group"
                 value={ageGroup}
-                onChange={(event) =>
-                  setAgeGroup(event.target.value as ReportAgeGroup | "")
-                }
+                onChange={(event) => {
+                  const next = event.target.value as ReportAgeGroup | ""
+                  setAgeGroup(next)
+                  applyNextFilters(from, to, gender, next, top)
+                }}
                 className={FILTER_CONTROL}
               >
                 <option value="">Tất cả</option>
@@ -249,9 +254,11 @@ export default function IcdPatternReport({
               <select
                 id="rpt03-top"
                 value={top}
-                onChange={(event) =>
-                  setTop(Number(event.target.value) === 50 ? 50 : 10)
-                }
+                onChange={(event) => {
+                  const next = Number(event.target.value) === 50 ? 50 : 10
+                  setTop(next)
+                  applyNextFilters(from, to, gender, ageGroup, next)
+                }}
                 className={FILTER_CONTROL}
               >
                 {ICD_TOP_OPTIONS.map((opt) => (
@@ -261,9 +268,6 @@ export default function IcdPatternReport({
                 ))}
               </select>
             </div>
-            <Button type="submit" variant="report" disabled={loading}>
-              Tạo báo cáo
-            </Button>
           </div>
           <p
             className={`mt-3 flex items-center gap-2 text-xs ${
