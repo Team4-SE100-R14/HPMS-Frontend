@@ -102,7 +102,7 @@ const SAMPLE_RECIPIENTS: AiReportRecipientResponse[] = [
 ];
 
 describe("AI Report modular components", () => {
-  it("renders VERIFIED full report with highlights, alerts, download button, and mandatory disclaimer", () => {
+  it("renders VERIFIED full report cleanly without fact-check banner or summary toggle", () => {
     const parsedFull = parseAiInsightFull(VERIFIED_REPORT.aiInsightFull);
     const html = renderToStaticMarkup(
       <AiReportInsightCard
@@ -110,8 +110,6 @@ describe("AI Report modular components", () => {
         report={VERIFIED_REPORT}
         loading={false}
         error={null}
-        viewMode="full"
-        onChangeViewMode={() => {}}
         parsedFull={parsedFull}
         effectiveSummary={VERIFIED_REPORT.aiInsightSummary}
         disclaimerText={AI_REPORT_DISCLAIMER}
@@ -122,7 +120,10 @@ describe("AI Report modular components", () => {
       />,
     );
 
-    expect(html).toContain("Fact-check đạt");
+    expect(html).toContain("Đã xác minh");
+    expect(html).not.toContain("Fact-check");
+    expect(html).not.toContain("Tóm tắt điều hành");
+    expect(html).toContain("Báo cáo đầy đủ");
     expect(html).toContain("Tải báo cáo gốc");
     expect(html).toContain("Công suất giường đạt 81,2%");
     expect(html).toContain("Cần theo dõi lưu lượng khoa Nội vào cuối tuần");
@@ -141,8 +142,6 @@ describe("AI Report modular components", () => {
         report={VERIFIED_REPORT}
         loading={false}
         error={null}
-        viewMode="full"
-        onChangeViewMode={() => {}}
         parsedFull={parseAiInsightFull(VERIFIED_REPORT.aiInsightFull)}
         effectiveSummary={VERIFIED_REPORT.aiInsightSummary}
         disclaimerText={AI_REPORT_DISCLAIMER}
@@ -166,31 +165,6 @@ describe("AI Report modular components", () => {
     );
   });
 
-  it("renders summary-only view without highlights/alerts lists while keeping disclaimer", () => {
-    const parsedFull = parseAiInsightFull(VERIFIED_REPORT.aiInsightFull);
-    const html = renderToStaticMarkup(
-      <AiReportInsightCard
-        selectedMonth="2026-11"
-        report={VERIFIED_REPORT}
-        loading={false}
-        error={null}
-        viewMode="summary"
-        onChangeViewMode={() => {}}
-        parsedFull={parsedFull}
-        effectiveSummary={VERIFIED_REPORT.aiInsightSummary}
-        disclaimerText={AI_REPORT_DISCLAIMER}
-        pollTimedOut={false}
-        downloading={false}
-        onDownload={() => {}}
-        onRefresh={() => {}}
-      />,
-    );
-
-    expect(html).toContain("Tổng lượt khám tăng 6,5% so với kỳ trước.");
-    expect(html).not.toContain("Công suất giường đạt 81,2%");
-    expect(html).toContain("TUYÊN BỐ MIỄN TRỪ TRÁCH NHIỆM AI");
-  });
-
   it("renders PENDING timeout banner with manual refresh button", () => {
     const pendingReport: AiReportDetailResponse = {
       ...VERIFIED_REPORT,
@@ -205,8 +179,6 @@ describe("AI Report modular components", () => {
         report={pendingReport}
         loading={false}
         error={null}
-        viewMode="full"
-        onChangeViewMode={() => {}}
         parsedFull={parseAiInsightFull(null)}
         effectiveSummary={null}
         disclaimerText={AI_REPORT_DISCLAIMER}

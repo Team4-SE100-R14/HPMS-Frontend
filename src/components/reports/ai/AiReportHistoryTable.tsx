@@ -67,7 +67,7 @@ export default function AiReportHistoryTable({
             <tr className="bg-subsurface">
               {[
                 "Tháng báo cáo",
-                "Trạng thái Fact-check",
+                "Trạng thái",
                 "Kỳ so sánh",
                 "Thời điểm tạo",
                 "Kênh đã gửi",

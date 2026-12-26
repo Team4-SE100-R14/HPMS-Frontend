@@ -12,9 +12,9 @@ export function getFactCheckStatusMeta(
   switch ((status ?? "").toUpperCase()) {
     case "VERIFIED":
       return {
-        label: "Fact-check đạt · Đã xác minh",
+        label: "Đã xác minh",
         description:
-          "Số liệu trích dẫn trong báo cáo AI đã vượt qua bước đối chiếu tự động và sẵn sàng sử dụng tham khảo.",
+          "Báo cáo AI đã hoàn tất đối chiếu số liệu và sẵn sàng sử dụng tham khảo.",
         badgeClass:
           "border-sptt-stable-border/50 bg-sptt-stable-bg text-sptt-stable",
         bannerClass:
@@ -23,7 +23,7 @@ export function getFactCheckStatusMeta(
       };
     case "FAILED":
       return {
-        label: "Fact-check không đạt",
+        label: "Kiểm tra không đạt",
         description:
           "Bản nháp AI không vượt qua bước kiểm chứng độ chính xác số liệu. Vui lòng đối chiếu bảng số liệu chuẩn bên dưới hoặc chạy lại sau thời gian hồi.",
         badgeClass: "border-sptt-red-border/50 bg-sptt-red-bg text-sptt-red",
