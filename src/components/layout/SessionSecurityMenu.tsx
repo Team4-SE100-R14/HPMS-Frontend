@@ -14,6 +14,7 @@ export interface SessionMenuUser {
   name?: string;
   role?: string;
   department?: string;
+  avatar?: string;
 }
 
 export interface SessionSecurityControls {
@@ -63,6 +64,7 @@ export function SessionSecurityMenu({
   const trigger = useRef<HTMLButtonElement>(null);
 
   const activeUser = user ?? authUser;
+  const resolvedAvatarUrl = avatarUrl ?? activeUser?.avatar ?? null;
   const staffUser = isInternalRole(activeUser?.role);
   const displayName = activeUser?.name || "Tài khoản";
 
@@ -115,11 +117,11 @@ export function SessionSecurityMenu({
         onClick={() => setOpen((value) => !value)}
         className="interactive-tactile flex cursor-pointer items-center gap-2 rounded-xl border border-transparent px-2 py-1 text-left transition-colors hover:border-border-subtle hover:bg-subsurface"
       >
-        {avatarUrl && avatarUrl !== failedAvatarUrl ? (
+        {resolvedAvatarUrl && resolvedAvatarUrl !== failedAvatarUrl ? (
           <img
-            src={avatarUrl}
+            src={resolvedAvatarUrl}
             alt={displayName}
-            onError={() => setFailedAvatarUrl(avatarUrl)}
+            onError={() => setFailedAvatarUrl(resolvedAvatarUrl)}
             className="h-8 w-8 shrink-0 rounded-full object-cover"
           />
         ) : (
@@ -188,7 +190,7 @@ export function SessionSecurityMenu({
                 aria-hidden="true"
                 className="h-4 w-4 text-brand-deep"
               />
-              <span>Bảo mật tài khoản (MFA &amp; Mật khẩu)</span>
+              <span>Hồ sơ &amp; Bảo mật tài khoản</span>
             </button>
             {onLogout && (
               <div className="mt-1 border-t border-border-subtle pt-1">

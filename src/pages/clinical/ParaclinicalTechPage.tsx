@@ -7,8 +7,14 @@ import {
 } from "@/components/clinical/ParaclinicalResultView";
 import TopNav, { type AuthUser } from "@/components/layout/TopNav";
 import { Button } from "@/components/ui/Button";
-import { AlertCircle, FlaskConical, RefreshCw } from "@/components/ui/Icon";
+import {
+  AlertCircle,
+  Clock,
+  FlaskConical,
+  RefreshCw,
+} from "@/components/ui/Icon";
 import { Pagination } from "@/components/ui/Pagination";
+import { useToast } from "@/components/ui/useToast";
 import { useAuth } from "@/hooks/useAuth";
 import { PATHS } from "@/router/paths";
 import { ApiError, getDetailedErrorMessage } from "@/services/apiError";
@@ -26,6 +32,7 @@ export interface ParaclinicalTechPageProps {
 
 type TypeFilter = "ALL" | BackendParaclinicalServiceType;
 type StatusFilter = "ACTIVE" | BackendParaclinicalStatus;
+type WorkViewTab = "queue" | "history";
 
 const AUTO_REFRESH_INTERVAL_MS = 15_000;
 
@@ -64,11 +71,13 @@ export function ParaclinicalTechPage({
       }
     });
 
+  const [viewTab, setViewTab] = useState<WorkViewTab>("queue");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("ALL");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ACTIVE");
   const [tablePage, setTablePage] = useState(1);
   const [tablePageSize, setTablePageSize] = useState(10);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const toast = useToast();
 
   const [items, setItems] = useState<WorklistItemResponse[]>([]);
   const [totalElements, setTotalElements] = useState(0);
@@ -93,7 +102,13 @@ export function ParaclinicalTechPage({
       try {
         const result = await paraclinicalService.getWorklist({
           type: typeFilter === "ALL" ? undefined : typeFilter,
-          status: statusFilter === "ACTIVE" ? undefined : statusFilter,
+          status:
+            viewTab === "history"
+              ? "COMPLETED"
+              : statusFilter === "ACTIVE"
+                ? undefined
+                : statusFilter,
+          mine: viewTab === "history",
           page: tablePage - 1,
           size: tablePageSize,
         });
@@ -132,7 +147,16 @@ export function ParaclinicalTechPage({
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [hasEffectiveUser, activeDetail, typeFilter, statusFilter, tablePage, tablePageSize, reloadNonce]);
+  }, [
+    hasEffectiveUser,
+    activeDetail,
+    viewTab,
+    typeFilter,
+    statusFilter,
+    tablePage,
+    tablePageSize,
+    reloadNonce,
+  ]);
 
   const triggerManualRefresh = (silent: boolean) => {
     if (silent) {
@@ -150,7 +174,10 @@ export function ParaclinicalTechPage({
     setOpeningDetailId(item.detailId);
 
     try {
-      const response = await paraclinicalService.acceptDetail(item.detailId);
+      const response =
+        item.status === "COMPLETED"
+          ? await paraclinicalService.getDetail(item.detailId)
+          : await paraclinicalService.acceptDetail(item.detailId);
       setActiveDetail({
         worklistItem: item,
         orderId: response.orderId,
@@ -161,7 +188,7 @@ export function ParaclinicalTechPage({
       if (
         item.status === "COMPLETED" &&
         err instanceof ApiError &&
-        err.errorCode === "CLS_007"
+        (err.errorCode === "CLS_007" || err.status === 404)
       ) {
         setActiveDetail({
           worklistItem: item,
@@ -182,7 +209,9 @@ export function ParaclinicalTechPage({
         });
         return;
       }
-      setError(getDetailedErrorMessage(err));
+      const msg = getDetailedErrorMessage(err);
+      setError(msg);
+      toast.show(msg, "error");
     } finally {
       setOpeningDetailId(null);
     }
@@ -201,6 +230,11 @@ export function ParaclinicalTechPage({
         <ParaclinicalResultView
           active={activeDetail}
           onDetailChange={setActiveDetail}
+          onCompleted={() => {
+            setActiveDetail(null);
+            setRefreshing(true);
+            setReloadNonce((n) => n + 1);
+          }}
           onBack={() => {
             setActiveDetail(null);
           }}
@@ -221,13 +255,53 @@ export function ParaclinicalTechPage({
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="display-kpi text-text-primary">
-              Hàng đợi cận lâm sàng
+              {viewTab === "history"
+                ? "Lịch sử công việc CLS của tôi"
+                : "Hàng đợi cận lâm sàng"}
             </h1>
             <p className="body-clinical mt-2 text-text-muted">
-              Tự động cập nhật mỗi 15 giây.
+              {viewTab === "history"
+                ? "Danh sách các dịch vụ cận lâm sàng bạn đã hoàn tất và trả kết quả (mới nhất trước)."
+                : "Tự động cập nhật mỗi 15 giây."}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            <div className="inline-flex rounded-xl border border-border-subtle bg-surface p-1 shadow-clinical-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  if (viewTab === "queue") return;
+                  setRefreshing(true);
+                  setViewTab("queue");
+                  setTablePage(1);
+                }}
+                className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3.5 py-2 font-heading text-xs font-semibold transition-all ${
+                  viewTab === "queue"
+                    ? "bg-brand-surface text-brand-deep shadow-clinical-xs"
+                    : "text-text-muted hover:text-text-primary"
+                }`}
+              >
+                <FlaskConical aria-hidden="true" className="h-4 w-4" />
+                Hàng đợi cần xử lý
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (viewTab === "history") return;
+                  setRefreshing(true);
+                  setViewTab("history");
+                  setTablePage(1);
+                }}
+                className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3.5 py-2 font-heading text-xs font-semibold transition-all ${
+                  viewTab === "history"
+                    ? "bg-brand-surface text-brand-deep shadow-clinical-xs"
+                    : "text-text-muted hover:text-text-primary"
+                }`}
+              >
+                <Clock aria-hidden="true" className="h-4 w-4" />
+                Lịch sử của tôi
+              </button>
+            </div>
             <Button
               type="button"
               variant="secondary"
@@ -250,7 +324,7 @@ export function ParaclinicalTechPage({
               </span>
               <div>
                 <div className="caption-meta font-medium text-text-muted">
-                  Tổng dịch vụ
+                  {viewTab === "history" ? "Đã hoàn tất" : "Tổng dịch vụ"}
                 </div>
                 <div className="heading-page font-bold text-text-primary">
                   {totalElements}
@@ -284,8 +358,12 @@ export function ParaclinicalTechPage({
         )}
 
         <section className="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-clinical-xs">
-          <div className="grid gap-4 border-b border-border-subtle bg-subsurface/60 p-5 md:grid-cols-2">
-            <label className="block">
+          <div
+            className={`grid gap-4 border-b border-border-subtle bg-subsurface/60 p-5 ${
+              viewTab === "queue" ? "md:grid-cols-2" : "md:grid-cols-1"
+            }`}
+          >
+            <label className="block max-w-md">
               <span className="label-ui mb-2 block text-text-secondary">
                 Khoa cận lâm sàng
               </span>
@@ -303,25 +381,29 @@ export function ParaclinicalTechPage({
                 <option value="IMAGING">Khoa Chẩn đoán hình ảnh</option>
               </select>
             </label>
-            <label className="block">
-              <span className="label-ui mb-2 block text-text-secondary">
-                Trạng thái
-              </span>
-              <select
-                value={statusFilter}
-                onChange={(event) => {
-                  setRefreshing(true);
-                  setStatusFilter(event.target.value as StatusFilter);
-                  setTablePage(1);
-                }}
-                className="body-clinical w-full rounded-lg border border-border-strong bg-surface px-3.5 py-2.5 text-text-primary focus:border-brand-primary focus:outline-none focus:ring-3 focus:ring-brand-primary/20"
-              >
-                <option value="ACTIVE">Cần xử lý (Chờ &amp; Đang thực hiện)</option>
-                <option value="PENDING">Chờ thực hiện</option>
-                <option value="PROCESSING">Đang thực hiện</option>
-                <option value="COMPLETED">Đã hoàn tất</option>
-              </select>
-            </label>
+            {viewTab === "queue" && (
+              <label className="block">
+                <span className="label-ui mb-2 block text-text-secondary">
+                  Trạng thái
+                </span>
+                <select
+                  value={statusFilter}
+                  onChange={(event) => {
+                    setRefreshing(true);
+                    setStatusFilter(event.target.value as StatusFilter);
+                    setTablePage(1);
+                  }}
+                  className="body-clinical w-full rounded-lg border border-border-strong bg-surface px-3.5 py-2.5 text-text-primary focus:border-brand-primary focus:outline-none focus:ring-3 focus:ring-brand-primary/20"
+                >
+                  <option value="ACTIVE">
+                    Cần xử lý (Chờ &amp; Đang thực hiện)
+                  </option>
+                  <option value="PENDING">Chờ thực hiện</option>
+                  <option value="PROCESSING">Đang thực hiện</option>
+                  <option value="COMPLETED">Đã hoàn tất (toàn khoa)</option>
+                </select>
+              </label>
+            )}
           </div>
 
           <div className="overflow-x-auto">

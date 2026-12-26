@@ -1,4 +1,10 @@
-import { useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import {
   Link,
   useLocation,
@@ -12,18 +18,23 @@ import Button from "@/components/ui/Button";
 import {
   ArrowLeft,
   Check,
+  Edit3,
   Info,
   Key,
   Lock,
   Shield,
+  Upload,
 } from "@/components/ui/Icon";
 import { Notice } from "@/components/ui/Notice";
 import { PasswordInput } from "@/components/ui/PasswordInput";
+import TextInput from "@/components/ui/TextInput";
+import { useToast } from "@/components/ui/useToast";
 import { useAuth } from "@/hooks/useAuth";
 import { PATHS } from "@/router/paths";
-import { getDetailedErrorMessage } from "@/services/apiError";
+import { getDetailedErrorMessage, isAbortError } from "@/services/apiError";
 import { authService } from "@/services/authService";
-import { clearSession } from "@/services/tokenStore";
+import { clearSession, setSessionProfileHint } from "@/services/tokenStore";
+import type { OwnAccountProfileResponse } from "@/types/auth";
 import {
   PASSWORD_REQUIREMENTS_MESSAGE,
   validatePasswordChangeInput,
@@ -51,10 +62,117 @@ export default function AccountSecurityPage() {
   const [passwordError, setPasswordError] = useState("");
   const [loggingOutAll, setLoggingOutAll] = useState(false);
 
+  const [ownProfile, setOwnProfile] =
+    useState<OwnAccountProfileResponse | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [editPhone, setEditPhone] = useState("");
+  const [editAddress, setEditAddress] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const toast = useToast();
+
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { user: sessionUser, claims, logout } = useAuth();
+
+  const sessionUserId = sessionUser?.id ?? null;
+
+  useEffect(() => {
+    if (!sessionUserId) return;
+    const controller = new AbortController();
+    void authService
+      .getOwnProfile({ signal: controller.signal })
+      .then((profile) => {
+        if (controller.signal.aborted) return;
+        setOwnProfile(profile);
+        setEditAddress(profile.address ?? "");
+        setSessionProfileHint({
+          displayName: profile.fullName || profile.username,
+          avatarUrl: profile.avatarUrl ?? null,
+        });
+      })
+      .catch((err) => {
+        if (isAbortError(err) || controller.signal.aborted) return;
+      });
+    return () => controller.abort();
+  }, [sessionUserId]);
+
+  const handleAvatarFileChange = async (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || uploadingAvatar) return;
+    setUploadingAvatar(true);
+    try {
+      const updated = await authService.uploadOwnAvatar(file);
+      setOwnProfile(updated);
+      setFailedAvatarUrl(null);
+      setSessionProfileHint({
+        displayName: updated.fullName || updated.username,
+        avatarUrl: updated.avatarUrl ?? null,
+      });
+      toast.show("Đã cập nhật ảnh đại diện thành công.");
+    } catch (err) {
+      toast.show(getDetailedErrorMessage(err), "error");
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const handleProfileSave = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (savingProfile || !ownProfile) return;
+
+    const cleanPhone = editPhone.replace(/\D/g, "");
+    const cleanAddress = editAddress.trim();
+    const payload: { phoneNumber?: string; address?: string } = {};
+
+    if (cleanPhone) {
+      if (!/^0\d{9}$/.test(cleanPhone)) {
+        toast.show(
+          "Số điện thoại phải gồm đúng 10 chữ số bắt đầu bằng 0.",
+          "error",
+        );
+        return;
+      }
+      payload.phoneNumber = cleanPhone;
+    }
+
+    if (cleanAddress !== (ownProfile.address ?? "")) {
+      if (!cleanAddress) {
+        toast.show("Địa chỉ liên hệ không được để trống.", "error");
+        return;
+      }
+      if (cleanAddress.length > 255) {
+        toast.show("Địa chỉ liên hệ không được vượt quá 255 ký tự.", "error");
+        return;
+      }
+      payload.address = cleanAddress;
+    }
+
+    if (Object.keys(payload).length === 0) {
+      toast.show("Bạn chưa thay đổi thông tin nào.", "error");
+      return;
+    }
+
+    setSavingProfile(true);
+    try {
+      const updated = await authService.updateOwnProfile(payload);
+      setOwnProfile(updated);
+      setEditPhone("");
+      setEditAddress(updated.address ?? "");
+      setEditingProfile(false);
+      toast.show("Đã cập nhật thông tin cá nhân thành công.");
+    } catch (err) {
+      toast.show(getDetailedErrorMessage(err), "error");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const locationState = location.state as {
     from?: string;
@@ -109,6 +227,7 @@ export default function AccountSecurityPage() {
     );
     if (validationError) {
       setPasswordError(validationError);
+      toast.show(validationError, "error");
       return;
     }
 
@@ -127,15 +246,20 @@ export default function AccountSecurityPage() {
         state: { passwordChangedNotice },
       });
     } catch (err) {
-      setPasswordError(getDetailedErrorMessage(err));
+      const msg = getDetailedErrorMessage(err);
+      setPasswordError(msg);
+      toast.show(msg, "error");
     } finally {
       setChangingPassword(false);
     }
   };
 
+  const avatarUrl = ownProfile?.avatarUrl ?? sessionUser?.avatar ?? null;
+
   return (
     <div className="min-h-screen bg-canvas">
       <SecurityHeader profile={activeProfile} />
+      {toast.node}
       <main className="mx-auto max-w-6xl px-4 py-7 sm:px-8 sm:py-10">
         <nav
           aria-label="Đường dẫn"
@@ -153,12 +277,14 @@ export default function AccountSecurityPage() {
             </>
           )}
           <span aria-current="page" className="font-medium text-text-secondary">
-            Bảo mật tài khoản
+            Hồ sơ &amp; Bảo mật tài khoản
           </span>
         </nav>
         <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="display-kpi text-text-primary">Bảo mật tài khoản</h1>
+            <h1 className="display-kpi text-text-primary">
+              Hồ sơ &amp; Bảo mật tài khoản
+            </h1>
           </div>
           <Link
             to={backTarget}
@@ -173,35 +299,203 @@ export default function AccountSecurityPage() {
           <div className="space-y-6">
             <section
               aria-label="Thông tin tài khoản"
-              className="flex flex-wrap items-center gap-4 rounded-xl border border-border-subtle bg-surface p-5 shadow-clinical-xs sm:p-6"
+              className="space-y-5 rounded-xl border border-border-subtle bg-surface p-5 shadow-clinical-xs sm:p-6"
             >
-              <span
-                aria-hidden="true"
-                className="heading-section flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-brand-surface font-bold text-brand-deep"
-              >
-                {activeProfile.initials}
-              </span>
-              <div className="min-w-0 flex-1">
-                <h2 className="heading-section text-text-primary">
-                  {activeProfile.displayName}
-                </h2>
-                <p className="body-clinical mt-1 break-words text-text-muted">
-                  {activeProfile.username && (
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="relative shrink-0">
+                  {avatarUrl && avatarUrl !== failedAvatarUrl ? (
+                    <img
+                      src={avatarUrl}
+                      alt={ownProfile?.fullName || activeProfile.displayName}
+                      onError={() => setFailedAvatarUrl(avatarUrl)}
+                      className="h-16 w-16 rounded-2xl border border-border-subtle object-cover shadow-clinical-xs"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="heading-section flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-surface font-bold text-brand-deep"
+                    >
+                      {activeProfile.initials}
+                    </span>
+                  )}
+                  {activeContext.hasActiveSession && (
                     <>
-                      <span className="mono-data">
-                        {activeProfile.username}
-                      </span>{" "}
-                      ·{" "}
+                      <input
+                        ref={avatarInputRef}
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="sr-only"
+                        aria-label="Chọn ảnh đại diện mới"
+                        onChange={(e) => void handleAvatarFileChange(e)}
+                      />
+                      <button
+                        type="button"
+                        disabled={uploadingAvatar}
+                        onClick={() => avatarInputRef.current?.click()}
+                        title="Đổi ảnh đại diện (JPEG, PNG, WebP ≤ 5 MB)"
+                        aria-label="Đổi ảnh đại diện"
+                        className="absolute -bottom-1.5 -right-1.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-border-subtle bg-surface text-brand-deep shadow-clinical-sm transition-colors hover:bg-brand-surface disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Upload aria-hidden="true" className="h-3.5 w-3.5" />
+                      </button>
                     </>
                   )}
-                  {activeProfile.department}
-                </p>
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="heading-section text-text-primary">
+                      {ownProfile?.fullName || activeProfile.displayName}
+                    </h2>
+                    <span
+                      className={`label-ui rounded-full border px-3 py-0.5 ${activeContext.roleBadgeClass}`}
+                    >
+                      {activeContext.roleLabel}
+                    </span>
+                  </div>
+                  <p className="body-clinical mt-1 break-words text-text-muted">
+                    {activeProfile.username && (
+                      <>
+                        <span className="mono-data">
+                          {activeProfile.username}
+                        </span>
+                        {ownProfile?.staffId && (
+                          <>
+                            {" "}
+                            ·{" "}
+                            <span className="mono-data">
+                              {ownProfile.staffId}
+                            </span>
+                          </>
+                        )}{" "}
+                        ·{" "}
+                      </>
+                    )}
+                    {ownProfile && ownProfile.departments.length > 0
+                      ? ownProfile.departments
+                          .map((dep) => dep.name)
+                          .join(", ")
+                      : activeProfile.department}
+                  </p>
+                </div>
+
+                {activeContext.hasActiveSession && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      disabled={uploadingAvatar}
+                      onClick={() => avatarInputRef.current?.click()}
+                    >
+                      <Upload aria-hidden="true" className="h-3.5 w-3.5" />
+                      {uploadingAvatar ? "Đang tải ảnh..." : "Đổi ảnh đại diện"}
+                    </Button>
+                    {ownProfile?.editableContact && !editingProfile && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="border border-border-subtle"
+                        onClick={() => {
+                          setEditPhone("");
+                          setEditAddress(ownProfile.address ?? "");
+                          setEditingProfile(true);
+                        }}
+                      >
+                        <Edit3 aria-hidden="true" className="h-3.5 w-3.5" />
+                        Chỉnh sửa thông tin
+                      </Button>
+                    )}
+                  </div>
+                )}
               </div>
-              <span
-                className={`label-ui rounded-full border px-3 py-1 ${activeContext.roleBadgeClass}`}
-              >
-                {activeContext.roleLabel}
-              </span>
+
+              {ownProfile && !activeContext.isPatient && (
+                <div className="border-t border-border-subtle pt-4">
+                  {editingProfile ? (
+                    <form
+                      onSubmit={(e) => void handleProfileSave(e)}
+                      className="space-y-4 rounded-xl border border-border-subtle bg-canvas p-4"
+                    >
+                      <div className="text-xs text-text-muted">
+                        Các thông tin định danh hành chính (Họ tên, Ngày sinh,
+                        CCCD, Vai trò, Khoa/Phòng) do Quản trị viên quản lý. Bạn
+                        có thể tự cập nhật số điện thoại và địa chỉ liên hệ.
+                      </div>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <TextInput
+                          name="phoneNumber"
+                          label="Số điện thoại mới (để trống nếu giữ nguyên)"
+                          inputMode="numeric"
+                          placeholder={
+                            ownProfile.phoneNumberMasked || "090xxxxxxx"
+                          }
+                          value={editPhone}
+                          disabled={savingProfile}
+                          onChange={(e) =>
+                            setEditPhone(
+                              e.target.value.replace(/\D/g, "").slice(0, 10),
+                            )
+                          }
+                        />
+                        <TextInput
+                          name="address"
+                          label="Địa chỉ liên hệ"
+                          maxLength={255}
+                          placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố"
+                          value={editAddress}
+                          disabled={savingProfile}
+                          onChange={(e) => setEditAddress(e.target.value)}
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={savingProfile}
+                          onClick={() => setEditingProfile(false)}
+                        >
+                          Hủy
+                        </Button>
+                        <Button
+                          type="submit"
+                          size="sm"
+                          disabled={savingProfile}
+                        >
+                          {savingProfile ? "Đang lưu..." : "Lưu thay đổi"}
+                        </Button>
+                      </div>
+                    </form>
+                  ) : (
+                    <dl className="grid gap-3 text-xs sm:grid-cols-3">
+                      <div className="rounded-lg border border-border-subtle bg-canvas px-3.5 py-2.5">
+                        <dt className="font-medium text-text-muted">
+                          Số điện thoại
+                        </dt>
+                        <dd className="mt-1 font-mono text-sm font-semibold text-text-primary">
+                          {ownProfile.phoneNumberMasked || "Chưa cập nhật"}
+                        </dd>
+                      </div>
+                      <div className="rounded-lg border border-border-subtle bg-canvas px-3.5 py-2.5">
+                        <dt className="font-medium text-text-muted">CCCD</dt>
+                        <dd className="mt-1 font-mono text-sm font-semibold text-text-primary">
+                          {ownProfile.citizenIdMasked || "Chưa cập nhật"}
+                        </dd>
+                      </div>
+                      <div className="rounded-lg border border-border-subtle bg-canvas px-3.5 py-2.5 sm:col-span-3">
+                        <dt className="font-medium text-text-muted">
+                          Địa chỉ liên hệ
+                        </dt>
+                        <dd className="mt-1 text-sm font-medium text-text-primary">
+                          {ownProfile.address || "Chưa cập nhật"}
+                        </dd>
+                      </div>
+                    </dl>
+                  )}
+                </div>
+              )}
             </section>
 
             <section

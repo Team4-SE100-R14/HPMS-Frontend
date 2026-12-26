@@ -50,6 +50,7 @@ const TAB_ID =
 let currentAccessToken: string | null = null;
 let currentClaims: AccessTokenClaims | null = null;
 let currentDisplayHint: string | null = null;
+let currentAvatarUrl: string | null = null;
 let sessionEpoch = 0;
 let lastSessionClearedAt = 0;
 
@@ -346,22 +347,51 @@ export function setSession(
   } else if (accountChanged) {
     currentDisplayHint = null;
   }
+  if (accountChanged) {
+    currentAvatarUrl = null;
+  }
   bootstrapPromise = null;
   emitChange();
   return decoded;
+}
+
+export function setSessionProfileHint(patch: {
+  displayName?: string | null;
+  avatarUrl?: string | null;
+}): void {
+  let changed = false;
+  if (patch.displayName !== undefined) {
+    const nextName = patch.displayName?.trim() || null;
+    if (nextName && nextName !== currentDisplayHint) {
+      currentDisplayHint = nextName;
+      changed = true;
+    }
+  }
+  if (patch.avatarUrl !== undefined) {
+    const nextAvatar = patch.avatarUrl?.trim() || null;
+    if (nextAvatar !== currentAvatarUrl) {
+      currentAvatarUrl = nextAvatar;
+      changed = true;
+    }
+  }
+  if (changed) {
+    emitChange();
+  }
 }
 
 export function clearSession(options?: { broadcast?: boolean }): void {
   const hadSession =
     currentAccessToken !== null ||
     currentClaims !== null ||
-    currentDisplayHint !== null;
+    currentDisplayHint !== null ||
+    currentAvatarUrl !== null;
 
   sessionEpoch += 1;
   lastSessionClearedAt = Date.now();
   currentAccessToken = null;
   currentClaims = null;
   currentDisplayHint = null;
+  currentAvatarUrl = null;
   bootstrapPromise = null;
   clearApiCache();
 
@@ -388,7 +418,9 @@ export function getSessionClaims(): AccessTokenClaims | null {
 
 export function getSessionUser(): AuthUser | null {
   if (!currentClaims) return null;
-  return claimsToAuthUser(currentClaims, currentDisplayHint);
+  const base = claimsToAuthUser(currentClaims, currentDisplayHint);
+  if (!base) return null;
+  return currentAvatarUrl ? { ...base, avatar: currentAvatarUrl } : base;
 }
 
 /**
@@ -577,6 +609,7 @@ export function resetTokenStoreForTests(): void {
   currentAccessToken = null;
   currentClaims = null;
   currentDisplayHint = null;
+  currentAvatarUrl = null;
   sessionEpoch = 0;
   lastSessionClearedAt = 0;
   refreshHandler = null;

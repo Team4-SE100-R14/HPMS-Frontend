@@ -581,7 +581,7 @@ export default function UnifiedInpatientWorkspace({
               ? monitoring.chartRecords
               : []
           }
-          backLabel="← Quay lại Nội trú & giường bệnh"
+          backLabel="← Quay lại Điều trị & giường bệnh"
           onBack={closeRecord}
           onAllocate={
             care.selectedTarget.kind === "queue"

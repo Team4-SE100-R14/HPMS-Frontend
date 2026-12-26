@@ -1091,7 +1091,7 @@ export default function ClinicalExamPage({
                     )}
                 </Field>
 
-                <Field label="Hướng xử trí sau khám">
+                <Field label="Hướng điều trị sau khám">
                   <select
                     value={disposition}
                     disabled={!editable}

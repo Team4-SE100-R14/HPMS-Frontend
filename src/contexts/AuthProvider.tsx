@@ -8,6 +8,7 @@ import {
 import { useToast } from "@/components/ui/useToast";
 import WorkstationLockOverlay from "@/components/security/WorkstationLockOverlay";
 import { getErrorMessage } from "@/services/apiError";
+import { authService } from "@/services/authService";
 import {
   confirmServerLogout,
   performTokenRefresh,
@@ -22,6 +23,7 @@ import {
   runSingleFlightRefresh,
   setOnSessionExpired,
   setSession,
+  setSessionProfileHint,
   subscribeSession,
 } from "@/services/tokenStore";
 import type { AuthTokenResponse } from "@/types/auth";
@@ -67,6 +69,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const claims = getSessionClaims();
   const user = getSessionUser();
   const hasSession = Boolean(getAccessToken() && claims && user);
+
+  // Hydrate full display name and avatar URL from /v1/auth/me once per signed-in subject.
+  useEffect(() => {
+    if (!hasSession || !claims?.sub) return;
+    const controller = new AbortController();
+    void authService
+      .getCurrentAccount({ signal: controller.signal })
+      .then((me) => {
+        if (controller.signal.aborted) return;
+        setSessionProfileHint({
+          displayName: me.fullName || me.username,
+          avatarUrl: me.avatarUrl ?? null,
+        });
+      })
+      .catch(() => {
+        // Non-fatal: header still shows JWT fallback initials/name.
+      });
+    return () => controller.abort();
+  }, [hasSession, claims?.sub]);
 
   // Proactively refresh the access token 60s before expiry while authenticated.
   useEffect(() => {
