@@ -91,12 +91,16 @@ export default function PatientProfileCard({
                   {displayCode}
                 </strong>
               </span>
-              <span className="rounded-full border border-border-subtle bg-surface px-3 py-1.5 text-text-secondary">
-                Mã hồ sơ sức khỏe:{" "}
-                <strong className="mono-data text-text-primary">
-                  {profile?.healthRecordId || "Chưa đồng bộ"}
-                </strong>
-              </span>
+              {(profile || loading) && (
+                <span className="rounded-full border border-border-subtle bg-surface px-3 py-1.5 text-text-secondary">
+                  Mã hồ sơ sức khỏe:{" "}
+                  <strong className="mono-data text-text-primary">
+                    {profile
+                      ? profile.healthRecordId || "Chưa khởi tạo"
+                      : "Đang tải..."}
+                  </strong>
+                </span>
+              )}
               {profile?.registrationDate && (
                 <span className="rounded-full border border-border-subtle bg-surface px-3 py-1.5 text-text-secondary">
                   Ngày đăng ký:{" "}

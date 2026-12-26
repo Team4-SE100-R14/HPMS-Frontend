@@ -20,8 +20,8 @@ import {
   Trash2,
 } from "@/components/ui/Icon";
 import { Notice } from "@/components/ui/Notice";
+import RowActionMenu from "@/components/ui/RowActionMenu";
 import TextInput from "@/components/ui/TextInput";
-import Tooltip from "@/components/ui/Tooltip";
 import { useToast } from "@/components/ui/useToast";
 import { invalidateDepartmentCache } from "@/hooks/useDepartments";
 import { getErrorMessage, isAbortError } from "@/services/apiError";
@@ -50,9 +50,6 @@ interface ListState {
   items: DepartmentResponse[];
   error: string;
 }
-
-const ICON_BUTTON =
-  "interactive-tactile flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-surface text-text-secondary shadow-clinical-xs transition-colors hover:border-brand-primary hover:bg-brand-surface hover:text-brand-deep";
 
 export default function DepartmentManagement() {
   const [query, setQuery] = useState("");
@@ -330,44 +327,33 @@ export default function DepartmentManagement() {
                     </span>
                   </td>
                   <td className={`${TD} whitespace-nowrap text-right`}>
-                    <div className="flex items-center justify-end gap-1">
-                      <Tooltip
-                        content={
-                          department.hasBeds
+                    <RowActionMenu
+                      ariaLabel={`Thao tác cho ${department.departmentName}`}
+                      items={[
+                        {
+                          id: "beds",
+                          label: department.hasBeds
                             ? "Xem & thêm giường bệnh"
-                            : "Xem giường bệnh (chưa bật quản lý giường)"
-                        }
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setDialog({ kind: "beds", department })}
-                          aria-label={`Giường bệnh của ${department.departmentName}`}
-                          className={ICON_BUTTON}
-                        >
-                          <Bed className="h-3.5 w-3.5" />
-                        </button>
-                      </Tooltip>
-                      <Tooltip content="Chỉnh sửa khoa/phòng">
-                        <button
-                          type="button"
-                          onClick={() => setDialog({ kind: "edit", department })}
-                          aria-label={`Chỉnh sửa ${department.departmentName}`}
-                          className={ICON_BUTTON}
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                        </button>
-                      </Tooltip>
-                      <Tooltip content="Xóa khoa/phòng">
-                        <button
-                          type="button"
-                          onClick={() => setDialog({ kind: "delete", department })}
-                          aria-label={`Xóa ${department.departmentName}`}
-                          className={`${ICON_BUTTON} hover:border-critical hover:bg-critical-bg hover:text-critical`}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </Tooltip>
-                    </div>
+                            : "Xem giường bệnh",
+                          icon: <Bed className="h-3.5 w-3.5" />,
+                          onClick: () => setDialog({ kind: "beds", department }),
+                        },
+                        {
+                          id: "edit",
+                          label: "Chỉnh sửa khoa/phòng",
+                          icon: <Edit3 className="h-3.5 w-3.5" />,
+                          onClick: () => setDialog({ kind: "edit", department }),
+                        },
+                        {
+                          id: "delete",
+                          label: "Xóa khoa/phòng",
+                          icon: <Trash2 className="h-3.5 w-3.5" />,
+                          tone: "danger",
+                          onClick: () =>
+                            setDialog({ kind: "delete", department }),
+                        },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))

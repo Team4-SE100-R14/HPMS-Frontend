@@ -208,9 +208,16 @@ export const patientIntakeService = {
   async searchPatients(
     payload: SearchPatientRequest,
   ): Promise<PatientSummaryResponse[]> {
+    const sanitized: SearchPatientRequest = {
+      ...payload,
+      citizenId: payload.citizenId?.replace(/\s+/g, ""),
+      phoneNumber: payload.phoneNumber?.replace(/\s+/g, ""),
+      fullName: payload.fullName?.trim(),
+      dateOfBirth: payload.dateOfBirth?.trim(),
+    };
     const data = await httpClient.post<PatientSummaryResponse[]>(
       `${PATIENTS_BASE}/search`,
-      payload,
+      sanitized,
     );
     return Array.isArray(data) ? data : [];
   },
@@ -220,7 +227,7 @@ export const patientIntakeService = {
    */
   getPatientDetail(patientId: string): Promise<PatientDetailResponse> {
     return httpClient.get<PatientDetailResponse>(
-      `${PATIENTS_BASE}/${encodeURIComponent(patientId)}`,
+      `${PATIENTS_BASE}/${encodeURIComponent(patientId.trim())}`,
     );
   },
 
@@ -230,7 +237,20 @@ export const patientIntakeService = {
   registerPatient(
     payload: RegisterPatientRequest,
   ): Promise<PatientRegisteredResponse> {
-    return httpClient.post<PatientRegisteredResponse>(PATIENTS_BASE, payload);
+    const sanitized: RegisterPatientRequest = {
+      ...payload,
+      fullName: payload.fullName.trim(),
+      dateOfBirth: payload.dateOfBirth.trim(),
+      phoneNumber: payload.phoneNumber.replace(/\s+/g, ""),
+      emergencyContactName: payload.emergencyContactName.trim(),
+      emergencyContactPhone: payload.emergencyContactPhone.replace(/\s+/g, ""),
+      citizenId: payload.citizenId ? payload.citizenId.replace(/\s+/g, "") : null,
+      healthInsuranceNumber: payload.healthInsuranceNumber
+        ? payload.healthInsuranceNumber.replace(/\s+/g, "").toUpperCase()
+        : null,
+      address: payload.address ? payload.address.trim() : null,
+    };
+    return httpClient.post<PatientRegisteredResponse>(PATIENTS_BASE, sanitized);
   },
 
   /**
@@ -241,7 +261,7 @@ export const patientIntakeService = {
     attribute: PiiAttribute,
   ): Promise<UnmaskResponse> {
     return httpClient.post<UnmaskResponse>(
-      `${PATIENTS_BASE}/${encodeURIComponent(patientId)}/unmask`,
+      `${PATIENTS_BASE}/${encodeURIComponent(patientId.trim())}/unmask`,
       { attribute },
     );
   },

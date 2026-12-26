@@ -7,7 +7,6 @@ import AccountSecurityPage from "@/pages/account/AccountSecurityPage";
 import { PATHS } from "./paths";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { AccountsPage } from "@/pages/admin/AccountsPage";
-import { StaffMfaPage } from "@/pages/admin/StaffMfaPage";
 import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
 import { InternalLoginPage } from "@/pages/auth/InternalLoginPage";
 import { LoginPage } from "@/pages/auth/LoginPage";
@@ -71,7 +70,10 @@ const adminRoutes: RouteObject[] = [
     path: PATHS.ADMIN.PATIENT_ACCOUNTS,
     element: <AccountsPage initialTab="patient" />,
   },
-  { path: PATHS.ADMIN.STAFF_MFA, element: <StaffMfaPage /> },
+  {
+    path: PATHS.ADMIN.STAFF_MFA,
+    element: <Navigate to={PATHS.ADMIN.STAFF_ACCOUNTS} replace />,
+  },
 ];
 
 export const router = createBrowserRouter([

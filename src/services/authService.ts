@@ -32,17 +32,25 @@ export function clearMfaSetupCache(mfaToken?: string): void {
 
 export const authService = {
   loginStaff(payload: LoginRequest): Promise<LoginResponse> {
-    return httpClient.post<LoginResponse>(`${AUTH_BASE}/staff/login`, payload, {
-      skipAuth: true,
-      skipRefresh: true,
-    });
+    return httpClient.post<LoginResponse>(
+      `${AUTH_BASE}/staff/login`,
+      { ...payload, identifier: payload.identifier.trim() },
+      {
+        skipAuth: true,
+        skipRefresh: true,
+      },
+    );
   },
 
   loginPatient(payload: LoginRequest): Promise<LoginResponse> {
-    return httpClient.post<LoginResponse>(`${AUTH_BASE}/patient/login`, payload, {
-      skipAuth: true,
-      skipRefresh: true,
-    });
+    return httpClient.post<LoginResponse>(
+      `${AUTH_BASE}/patient/login`,
+      { ...payload, identifier: payload.identifier.trim() },
+      {
+        skipAuth: true,
+        skipRefresh: true,
+      },
+    );
   },
 
   beginMfaSetup(mfaToken: string): Promise<MfaSetupResponse> {
@@ -78,7 +86,7 @@ export const authService = {
   ): Promise<AuthTokenResponse> {
     return httpClient.post<AuthTokenResponse>(
       `${AUTH_BASE}/mfa/setup/confirm`,
-      { code },
+      { code: code.replace(/\s+/g, "") },
       {
         token: mfaToken,
         skipRefresh: true,
@@ -89,7 +97,7 @@ export const authService = {
   verifyMfa(mfaToken: string, code: string): Promise<AuthTokenResponse> {
     return httpClient.post<AuthTokenResponse>(
       `${AUTH_BASE}/mfa/verify`,
-      { code },
+      { code: code.replace(/\s+/g, "") },
       {
         token: mfaToken,
         skipRefresh: true,
@@ -103,7 +111,7 @@ export const authService = {
   ): Promise<AuthTokenResponse> {
     return httpClient.post<AuthTokenResponse>(
       `${AUTH_BASE}/mfa/recovery-verify`,
-      { recoveryCode },
+      { recoveryCode: recoveryCode.replace(/\s+/g, "") },
       {
         token: mfaToken,
         skipRefresh: true,

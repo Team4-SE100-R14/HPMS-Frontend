@@ -41,7 +41,7 @@ describe("IdentityManagement", () => {
     }
   });
 
-  it("renders patient account lookup panel when initialTab is patient", () => {
+  it("renders patient account list panel with search and status filter when initialTab is patient", () => {
     const html = renderToStaticMarkup(
       <IdentityManagement
         currentUser={{ id: "usr_admin_001", name: "Admin", role: "admin" }}
@@ -50,9 +50,9 @@ describe("IdentityManagement", () => {
     );
 
     expect(html).toContain("Tài khoản bệnh nhân");
-    expect(html).toContain("Tra cứu theo mã bệnh nhân.");
-    expect(html).toContain("Mã bệnh nhân");
-    expect(html).toContain("Tra cứu");
+    expect(html).toContain("Tìm kiếm bệnh nhân");
+    expect(html).toContain("Trạng thái tài khoản");
+    expect(html).toContain("Chưa có tài khoản");
   });
 });
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import QRCode from "qrcode";
+import { copyTextToClipboard } from "@/utils/clipboard";
 import { NewRecoveryCodesModal } from "./RecoveryCodesModals";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
@@ -174,15 +175,15 @@ export default function MfaModal({
 
   const copySecret = async () => {
     if (!setupData?.secret) return;
-    try {
-      await navigator.clipboard.writeText(setupData.secret);
-      if (mounted.current) setCopied(true);
-    } catch {
-      if (mounted.current) {
-        setError(
-          "Không thể sao chép tự động. Vui lòng chọn và sao chép khóa trong ô bên dưới.",
-        );
-      }
+    const ok = await copyTextToClipboard(setupData.secret);
+    if (!mounted.current) return;
+    if (ok) {
+      setCopied(true);
+      setError("");
+    } else {
+      setError(
+        "Không thể sao chép tự động. Vui lòng chọn và sao chép khóa trong ô bên dưới.",
+      );
     }
   };
 

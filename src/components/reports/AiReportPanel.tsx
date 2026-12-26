@@ -160,6 +160,7 @@ export default function AiReportPanel({
         onChangeCompareMonth={ai.setCompareMonth}
         compareMonthsCount={ai.compareMonthsCount}
         onChangeCompareMonthsCount={ai.setCompareMonthsCount}
+        displayedComparisonPeriod={ai.report?.comparisonPeriod ?? null}
       />
 
       {/* AI Report Status, Insights & Mandatory Disclaimer */}

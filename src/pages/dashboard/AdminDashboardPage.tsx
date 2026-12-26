@@ -8,7 +8,6 @@ import TopNav from "@/components/layout/TopNav"
 import ReportsPage, { type ReportId } from "@/components/reports/ReportsPage"
 import { FileText, Hospital, ShieldCheck } from "@/components/ui/Icon"
 import { useAuth } from "@/hooks/useAuth"
-import { PATHS } from "@/router/paths"
 import { getLoginPathForRole } from "@/utils/session"
 
 type AdminGroupId = "overview" | "governance" | "analytics"
@@ -88,14 +87,7 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-text-primary">
-      <TopNav
-        user={user}
-        onLogout={onLogout}
-        title="Quản trị"
-        securityControls={{
-          openStaffDirectory: () => navigate(PATHS.ADMIN.STAFF_MFA),
-        }}
-      />
+      <TopNav user={user} onLogout={onLogout} title="Quản trị" />
 
       <nav
         aria-label="Điều hướng quản trị"
@@ -119,17 +111,6 @@ export default function AdminDashboardPage() {
                 >
                   <GroupIcon aria-hidden="true" className="size-3.5" />
                   <span>{group.label}</span>
-                  {group.items.length > 1 && (
-                    <span
-                      className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] ${
-                        isActive
-                          ? "bg-brand-primary text-surface"
-                          : "bg-surface text-text-muted"
-                      }`}
-                    >
-                      {group.items.length}
-                    </span>
-                  )}
                 </button>
               )
             })}

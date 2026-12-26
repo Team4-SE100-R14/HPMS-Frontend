@@ -1,6 +1,8 @@
 import type {
   CreateStaffAccountRequest,
   PatientAccountAdminResponse,
+  PatientAccountListQuery,
+  PatientAccountListResult,
   PatientTemporaryPasswordResponse,
   StaffAccountCreatedResponse,
   StaffAccountListQuery,
@@ -190,6 +192,42 @@ export const adminAccountService = {
       `${STAFF_BASE}/${encodeURIComponent(staffId.trim())}/reset-mfa`,
       { reason: reason.trim() },
     );
+  },
+
+  async listPatientAccounts(
+    query: PatientAccountListQuery = {},
+    options?: { signal?: AbortSignal },
+  ): Promise<PatientAccountListResult> {
+    const rawPage = query.page ?? 0;
+    const rawSize = query.size ?? 20;
+    const page = Number.isFinite(rawPage) ? Math.max(0, Math.floor(rawPage)) : 0;
+    const size = Number.isFinite(rawSize)
+      ? Math.min(100, Math.max(1, Math.floor(rawSize)))
+      : 20;
+
+    const envelope = await httpClient.requestEnvelope<
+      PatientAccountAdminResponse[]
+    >(PATIENT_BASE, {
+      method: "GET",
+      query: {
+        status: query.status || undefined,
+        q: query.q?.trim() || undefined,
+        page,
+        size,
+      },
+      signal: options?.signal,
+    });
+
+    const items = Array.isArray(envelope.data) ? envelope.data : [];
+    return {
+      items,
+      pagination: normalizePagination(
+        envelope.pagination,
+        page,
+        size,
+        items.length,
+      ),
+    };
   },
 
   getPatientAccount(

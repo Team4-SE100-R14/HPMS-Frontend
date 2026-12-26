@@ -17,11 +17,9 @@ import {
   FileText,
   FlaskConical,
   HeartPulse,
-  LogOut,
   RefreshCw,
   ShieldCheck,
 } from "@/components/ui/Icon";
-import Tooltip from "@/components/ui/Tooltip";
 import { useAuth } from "@/hooks/useAuth";
 import { PATHS } from "@/router/paths";
 import { getErrorMessage, isAbortError } from "@/services/apiError";
@@ -52,7 +50,6 @@ import type {
   PatientParaclinicalResultSummaryResponse,
   PatientProfileResponse,
 } from "@/types/patient";
-import { getUserInitials } from "@/utils/session";
 
 export interface PatientDashboardPageProps {
   user?: {
@@ -736,7 +733,6 @@ export default function PatientDashboardPage({
     profile?.fullName || effectiveUser?.name || "Bệnh nhân";
   const patientId =
     profile?.patientCode || effectiveUser?.id || "Chưa xác định";
-  const headerInitials = getUserInitials(patientName);
 
   return (
     <div className="min-h-screen bg-canvas text-text-primary">
@@ -757,34 +753,9 @@ export default function PatientDashboardPage({
               }
             }
             controls={sessionControls}
+            onLogout={handleLogout}
+            badgeLabel="Chỉ xem"
           />
-          <div className="hidden items-center gap-3 border-l border-border-subtle pl-3 sm:flex">
-            <div className="heading-card flex h-9 w-9 items-center justify-center rounded-full bg-brand-surface font-bold text-brand-deep">
-              {headerInitials}
-            </div>
-            <div>
-              <p className="caption-meta font-semibold text-text-primary">
-                Bệnh nhân: {patientName}
-              </p>
-              <span className="caption-meta mt-0.5 inline-flex rounded-full bg-normal-bg px-2 py-0.5 font-medium text-normal">
-                Chỉ xem
-              </span>
-            </div>
-          </div>
-          <Tooltip content="Đăng xuất" position="bottom">
-            <button
-              type="button"
-              onClick={handleLogout}
-              aria-label="Đăng xuất"
-              className="interactive-tactile cursor-pointer rounded-lg p-2.5 text-text-muted hover:bg-subsurface hover:text-text-primary"
-            >
-              <LogOut
-                aria-hidden="true"
-                strokeWidth={1.75}
-                className="h-5 w-5"
-              />
-            </button>
-          </Tooltip>
         </div>
         <div className="flex items-center justify-between border-t border-border-subtle px-4 py-2 sm:hidden">
           <span className="caption-meta font-semibold text-text-primary">

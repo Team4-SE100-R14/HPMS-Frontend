@@ -18,7 +18,6 @@ import {
   formatIntegerVi,
   formatReportError,
   GENDER_LABELS,
-  getDefaultReportDateRange,
   getHospitalTodayIso,
   OUTCOME_META,
   validateReportDateRange,
@@ -52,6 +51,41 @@ const GENDER_COLORS: Readonly<Record<ReportGender, string>> = {
   OTHER: "bg-sptt-yellow-border",
 }
 
+function shiftMonthIso(ym: string, deltaMonths: number): string {
+  const [y, m] = ym.split("-").map(Number)
+  const d = new Date(Date.UTC(y, m - 1 + deltaMonths, 1))
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`
+}
+
+function endOfMonthIso(ym: string, todayIso: string): string {
+  const [y, m] = ym.split("-").map(Number)
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  const candidate = `${ym}-${String(lastDay).padStart(2, "0")}`
+  return candidate > todayIso ? todayIso : candidate
+}
+
+function resolvePeriodBounds(
+  mode: PatientVolumeQuery["mode"],
+  fromMonth: string,
+  toMonth: string,
+  fromYear: number,
+  toYear: number,
+  todayIso: string,
+): { from: string; to: string } {
+  if (mode === "YEAR") {
+    const start = `${fromYear}-01-01`
+    const rawEnd = `${toYear}-12-31`
+    return {
+      from: start,
+      to: rawEnd > todayIso ? todayIso : rawEnd,
+    }
+  }
+  return {
+    from: `${fromMonth}-01`,
+    to: endOfMonthIso(toMonth, todayIso),
+  }
+}
+
 export default function PatientVolumeReport({
   onExported,
   onExportError,
@@ -59,13 +93,32 @@ export default function PatientVolumeReport({
   onExported: ReportExportCallback
   onExportError: (message: string) => void
 }) {
-  const initialRange = useMemo(() => getDefaultReportDateRange(30), [])
+  const today = useMemo(() => getHospitalTodayIso(), [])
+  const currentMonth = today.slice(0, 7)
+  const currentYear = Number(today.slice(0, 4))
+  const defaultFromMonth = useMemo(
+    () => shiftMonthIso(currentMonth, -5),
+    [currentMonth],
+  )
+  const yearOptions = useMemo(
+    () => Array.from({ length: 6 }, (_, idx) => currentYear - idx),
+    [currentYear],
+  )
+
   const [mode, setMode] = useState<PatientVolumeQuery["mode"]>("MONTH")
-  const [from, setFrom] = useState(initialRange.from)
-  const [to, setTo] = useState(initialRange.to)
+  const [fromMonth, setFromMonth] = useState(defaultFromMonth)
+  const [toMonth, setToMonth] = useState(currentMonth)
+  const [fromYear, setFromYear] = useState(currentYear - 2)
+  const [toYear, setToYear] = useState(currentYear)
   const [applied, setApplied] = useState<PatientVolumeQuery>(() => ({
-    from: initialRange.from,
-    to: initialRange.to,
+    ...resolvePeriodBounds(
+      "MONTH",
+      defaultFromMonth,
+      currentMonth,
+      currentYear - 2,
+      currentYear,
+      today,
+    ),
     mode: "MONTH",
   }))
   const [validationError, setValidationError] = useState<string | null>(null)
@@ -116,9 +169,46 @@ export default function PatientVolumeReport({
     }
   }, [applied, requestKey])
 
+  const handleModeChange = (nextMode: PatientVolumeQuery["mode"]) => {
+    setMode(nextMode)
+    setValidationError(null)
+    const bounds = resolvePeriodBounds(
+      nextMode,
+      fromMonth,
+      toMonth,
+      fromYear,
+      toYear,
+      today,
+    )
+    if (!validateReportDateRange(bounds.from, bounds.to)) {
+      setPeriodPage(1)
+      setApplied({ ...bounds, mode: nextMode })
+    }
+  }
+
   const submitFilters = (event?: FormEvent) => {
     event?.preventDefault()
-    const error = validateReportDateRange(from, to)
+    if (mode === "MONTH" && (!fromMonth || !toMonth)) {
+      setValidationError("Vui lòng chọn đầy đủ tháng bắt đầu và tháng kết thúc.")
+      return
+    }
+    if (mode === "MONTH" && fromMonth > toMonth) {
+      setValidationError("Tháng bắt đầu phải nhỏ hơn hoặc bằng tháng kết thúc.")
+      return
+    }
+    if (mode === "YEAR" && fromYear > toYear) {
+      setValidationError("Năm bắt đầu phải nhỏ hơn hoặc bằng năm kết thúc.")
+      return
+    }
+    const bounds = resolvePeriodBounds(
+      mode,
+      fromMonth,
+      toMonth,
+      fromYear,
+      toYear,
+      today,
+    )
+    const error = validateReportDateRange(bounds.from, bounds.to)
     if (error) {
       setValidationError(error)
       return
@@ -126,8 +216,8 @@ export default function PatientVolumeReport({
     setValidationError(null)
     setPeriodPage(1)
     const next: PatientVolumeQuery = {
-      from: from.trim(),
-      to: to.trim(),
+      from: bounds.from,
+      to: bounds.to,
       mode,
     }
     if (
@@ -210,7 +300,6 @@ export default function PatientVolumeReport({
     })
   }, [report?.genders])
 
-  const today = getHospitalTodayIso()
   const inputClass = validationError ? FILTER_CONTROL_ERROR : FILTER_CONTROL
   const canExport =
     !loading && !fetchError && !validationError && Boolean(report && !report.empty)
@@ -243,7 +332,7 @@ export default function PatientVolumeReport({
                   <button
                     key={item}
                     type="button"
-                    onClick={() => setMode(item)}
+                    onClick={() => handleModeChange(item)}
                     className={`cursor-pointer rounded-md px-4 py-2 text-xs font-bold transition ${
                       mode === item
                         ? "bg-surface text-brand-deep shadow-clinical-xs"
@@ -256,34 +345,77 @@ export default function PatientVolumeReport({
               </div>
             </div>
             <div className="grid flex-1 gap-4 sm:grid-cols-2 xl:max-w-xl">
-              <div>
-                <FieldLabel htmlFor="rpt01-from">Từ ngày</FieldLabel>
-                <input
-                  id="rpt01-from"
-                  type="date"
-                  max={today}
-                  value={from}
-                  onChange={(event) => {
-                    setFrom(event.target.value)
-                    setValidationError(null)
-                  }}
-                  className={inputClass}
-                />
-              </div>
-              <div>
-                <FieldLabel htmlFor="rpt01-to">Đến ngày</FieldLabel>
-                <input
-                  id="rpt01-to"
-                  type="date"
-                  max={today}
-                  value={to}
-                  onChange={(event) => {
-                    setTo(event.target.value)
-                    setValidationError(null)
-                  }}
-                  className={inputClass}
-                />
-              </div>
+              {mode === "MONTH" ? (
+                <>
+                  <div>
+                    <FieldLabel htmlFor="rpt01-from">Từ tháng</FieldLabel>
+                    <input
+                      id="rpt01-from"
+                      type="month"
+                      max={currentMonth}
+                      value={fromMonth}
+                      onChange={(event) => {
+                        setFromMonth(event.target.value)
+                        setValidationError(null)
+                      }}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div>
+                    <FieldLabel htmlFor="rpt01-to">Đến tháng</FieldLabel>
+                    <input
+                      id="rpt01-to"
+                      type="month"
+                      max={currentMonth}
+                      value={toMonth}
+                      onChange={(event) => {
+                        setToMonth(event.target.value)
+                        setValidationError(null)
+                      }}
+                      className={inputClass}
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <FieldLabel htmlFor="rpt01-from">Từ năm</FieldLabel>
+                    <select
+                      id="rpt01-from"
+                      value={fromYear}
+                      onChange={(event) => {
+                        setFromYear(Number(event.target.value))
+                        setValidationError(null)
+                      }}
+                      className={inputClass}
+                    >
+                      {yearOptions.map((y) => (
+                        <option key={y} value={y}>
+                          Năm {y}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <FieldLabel htmlFor="rpt01-to">Đến năm</FieldLabel>
+                    <select
+                      id="rpt01-to"
+                      value={toYear}
+                      onChange={(event) => {
+                        setToYear(Number(event.target.value))
+                        setValidationError(null)
+                      }}
+                      className={inputClass}
+                    >
+                      {yearOptions.map((y) => (
+                        <option key={y} value={y}>
+                          Năm {y}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </>
+              )}
             </div>
             <Button type="submit" variant="report" disabled={loading}>
               Tạo báo cáo
@@ -298,7 +430,9 @@ export default function PatientVolumeReport({
           >
             {validationError && <NamedIcon name="alert" className="size-4" />}
             {validationError ??
-              "Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc và không vượt quá ngày hôm nay (giờ bệnh viện)."}
+              (mode === "MONTH"
+                ? `Phạm vi tính toán: ${applied.from} đến ${applied.to} (tự động quy đổi theo tháng, không vượt quá hôm nay).`
+                : `Phạm vi tính toán: ${applied.from} đến ${applied.to} (tự động quy đổi theo năm, không vượt quá hôm nay).`)}
           </p>
         </form>
       </ReportFilterBar>

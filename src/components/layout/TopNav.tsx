@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { HeartPulse, LogOut } from "@/components/ui/Icon";
+import { HeartPulse } from "@/components/ui/Icon";
 import NamedIcon, { type IconName } from "@/components/ui/NamedIcon";
 import Tooltip from "@/components/ui/Tooltip";
 import SessionSecurityMenu, {
@@ -151,7 +151,6 @@ export function TopNav({
 
       {/* Right side */}
       <div className="flex flex-shrink-0 items-center gap-3">
-        <SessionSecurityMenu user={user} controls={securityControls} />
         {/* Clock */}
         <div className="hidden text-right md:block">
           <div className="mono-data text-xs font-semibold text-text-secondary">
@@ -170,35 +169,13 @@ export function TopNav({
           </span>
         </Tooltip>
 
-        {/* User avatar */}
-        <div className="flex items-center gap-2 border-l border-border-subtle pl-3">
-          <div className="heading-card flex h-8 w-8 items-center justify-center rounded-full bg-brand-surface text-brand-deep">
-            {user.name.split(" ").pop()?.charAt(0).toUpperCase()}
-          </div>
-          <div className="hidden md:block">
-            <div className="label-ui leading-tight text-text-primary">
-              {user.name}
-            </div>
-            {user.department && (
-              <div className="caption-meta max-w-36 truncate leading-tight text-text-muted">
-                {user.department}
-              </div>
-            )}
-          </div>
-          <Tooltip content="Đăng xuất" position="bottom">
-            <button
-              type="button"
-              onClick={onLogout}
-              aria-label="Đăng xuất"
-              className="interactive-tactile ml-1 cursor-pointer rounded-md p-1.5 text-text-muted hover:bg-subsurface hover:text-text-primary"
-            >
-              <LogOut
-                aria-hidden="true"
-                strokeWidth={1.75}
-                className="h-4 w-4"
-              />
-            </button>
-          </Tooltip>
+        {/* Unified user account & session security menu */}
+        <div className="border-l border-border-subtle pl-2">
+          <SessionSecurityMenu
+            user={user}
+            controls={securityControls}
+            onLogout={onLogout}
+          />
         </div>
       </div>
     </header>

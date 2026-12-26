@@ -55,6 +55,8 @@ export function PatientRegistrationModal({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<PatientRegistrationErrors>({});
+  const [patientCodeValue, setPatientCodeValue] = useState("");
+  const [citizenIdValue, setCitizenIdValue] = useState("");
 
   const clearFieldError = (field: keyof PatientRegistrationRequest) => {
     setFieldErrors((current) => ({ ...current, [field]: undefined }));
@@ -67,9 +69,9 @@ export function PatientRegistrationModal({
 
     const form = new FormData(event.currentTarget);
     const request: PatientRegistrationRequest = {
-      patientCode: String(form.get("patientCode") ?? "").trim(),
-      citizenId: String(form.get("citizenId") ?? "").trim(),
-      dateOfBirth: String(form.get("dateOfBirth") ?? ""),
+      patientCode: patientCodeValue.trim(),
+      citizenId: citizenIdValue.replace(/\s+/g, ""),
+      dateOfBirth: String(form.get("dateOfBirth") ?? "").trim(),
       password: String(form.get("password") ?? ""),
     };
     const validation = validate(request);
@@ -137,8 +139,13 @@ export function PatientRegistrationModal({
           maxLength={50}
           required
           disabled={pending}
+          value={patientCodeValue}
           error={fieldErrors.patientCode}
-          onChange={() => clearFieldError("patientCode")}
+          onChange={(e) => {
+            setPatientCodeValue(e.target.value);
+            clearFieldError("patientCode");
+          }}
+          onBlur={() => setPatientCodeValue((prev) => prev.trim())}
           className="min-h-11"
         />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -146,11 +153,14 @@ export function PatientRegistrationModal({
             name="citizenId"
             label="Số CCCD"
             inputMode="numeric"
-            maxLength={12}
             required
             disabled={pending}
+            value={citizenIdValue}
             error={fieldErrors.citizenId}
-            onChange={() => clearFieldError("citizenId")}
+            onChange={(e) => {
+              setCitizenIdValue(e.target.value.replace(/\D/g, "").slice(0, 12));
+              clearFieldError("citizenId");
+            }}
             className="min-h-11"
           />
           <TextInput

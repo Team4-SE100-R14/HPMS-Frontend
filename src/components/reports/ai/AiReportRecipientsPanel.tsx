@@ -6,6 +6,7 @@ import {
   Plus,
   X,
 } from "@/components/ui/Icon";
+import RowActionMenu from "@/components/ui/RowActionMenu";
 import TextInput from "@/components/ui/TextInput";
 import {
   AI_REPORT_RECIPIENT_DESTINATION_MAX_LENGTH,
@@ -312,27 +313,26 @@ export default function AiReportRecipientsPanel({
                         </Button>
                       </div>
                     ) : (
-                      <div className="flex items-center gap-2">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={isBusy}
-                          onClick={() => onOpenEdit(item)}
-                          className="inline-flex items-center gap-1"
-                        >
-                          <Edit3 aria-hidden="true" className="size-3.5" />
-                          Sửa
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={isBusy}
-                          onClick={() => onRequestDelete(item.recipientId)}
-                          className="text-sptt-red hover:border-sptt-red-border"
-                        >
-                          Xóa
-                        </Button>
-                      </div>
+                      <RowActionMenu
+                        ariaLabel={`Thao tác cho ${item.label || item.destination}`}
+                        disabled={isBusy}
+                        items={[
+                          {
+                            id: "edit",
+                            label: "Chỉnh sửa người nhận",
+                            icon: <Edit3 className="size-3.5" />,
+                            disabled: isBusy,
+                            onClick: () => onOpenEdit(item),
+                          },
+                          {
+                            id: "delete",
+                            label: "Xóa người nhận",
+                            tone: "danger",
+                            disabled: isBusy,
+                            onClick: () => onRequestDelete(item.recipientId),
+                          },
+                        ]}
+                      />
                     )}
                   </td>
                 </tr>
