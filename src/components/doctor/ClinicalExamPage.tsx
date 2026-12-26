@@ -5,6 +5,7 @@ import { Check, Clock, FileCheck, Lock, Plus, Search, X } from "@/components/ui/
 import { Notice } from "@/components/ui/Notice"
 import { TextArea, TextInput } from "@/components/ui/TextInput"
 import Tooltip from "@/components/ui/Tooltip"
+import { useToast } from "@/components/ui/useToast"
 import {
   encounterService,
   formatDepartmentLabel,
@@ -179,7 +180,17 @@ export default function ClinicalExamPage({
     "OUTPATIENT_COMPLETED",
   )
 
-  const [notice, setNotice] = useState("")
+  const { show: showToast, clear: clearToast, node: toastNode } = useToast()
+  const setNotice = useCallback(
+    (msg: string) => {
+      if (msg.trim()) {
+        showToast(msg, "success")
+      } else {
+        clearToast()
+      }
+    },
+    [clearToast, showToast],
+  )
   const [actionError, setActionError] = useState("")
   const [refreshErrorState, setRefreshErrorState] = useState<{
     key: string
@@ -384,7 +395,7 @@ export default function ClinicalExamPage({
       refreshController?.abort()
       subscription.close()
     }
-  }, [encounterId, loadKey])
+  }, [encounterId, loadKey, setNotice])
 
   const editable = Boolean(examination?.editable) && !signedSnapshot
   const locked =
@@ -507,6 +518,7 @@ export default function ClinicalExamPage({
     locked,
     preliminaryDiagnosis,
     savingDraft,
+    setNotice,
     signedSnapshot,
     treatmentConclusion,
   ])
@@ -767,11 +779,6 @@ export default function ClinicalExamPage({
               </Button>
             </div>
 
-            {notice && (
-              <div className="mb-5">
-                <Notice tone="success">{notice}</Notice>
-              </div>
-            )}
             {actionError && (
               <div className="mb-5">
                 <Notice tone="error">{actionError}</Notice>
@@ -1472,6 +1479,8 @@ export default function ClinicalExamPage({
           }}
         />
       )}
+
+      {toastNode}
     </div>
   )
 }

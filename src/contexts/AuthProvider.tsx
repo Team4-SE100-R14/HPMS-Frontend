@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Toast } from "@/components/ui/Toast";
+import { useToast } from "@/components/ui/useToast";
 import WorkstationLockOverlay from "@/components/security/WorkstationLockOverlay";
 import { getErrorMessage } from "@/services/apiError";
 import {
@@ -33,7 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [bootstrapping, setBootstrapping] = useState<boolean>(
     () => !getAccessToken(),
   );
-  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const { show: showToast, clear: clearToast, node: toastNode } = useToast();
   const [, setVersion] = useState(0);
 
   const syncFromStore = useCallback(() => {
@@ -88,27 +88,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const completeAuthSession = useCallback(
     (tokenResponse: AuthTokenResponse, displayHint?: string | null) => {
       setSession(tokenResponse.accessToken, displayHint);
-      setLogoutError(null);
+      clearToast();
       setBootstrapping(false);
       return getSessionUser();
     },
-    [],
+    [clearToast],
   );
 
   const refreshSession = useCallback(() => runSingleFlightRefresh(), []);
 
-  const logout = useCallback(async (options?: { allDevices?: boolean }) => {
-    setLogoutError(null);
-    try {
-      await confirmServerLogout(options);
-    } catch (error) {
-      const detail = getErrorMessage(error);
-      setLogoutError(
-        `Đã xóa phiên trên trình duyệt, nhưng không thể xác nhận thu hồi với máy chủ. (${detail})`,
-      );
-      throw error;
-    }
-  }, []);
+  const logout = useCallback(
+    async (options?: { allDevices?: boolean }) => {
+      clearToast();
+      try {
+        await confirmServerLogout(options);
+      } catch (error) {
+        const detail = getErrorMessage(error);
+        showToast(
+          `Đã xóa phiên trên trình duyệt, nhưng không thể xác nhận thu hồi với máy chủ. (${detail})`,
+          "error",
+        );
+        throw error;
+      }
+    },
+    [clearToast, showToast],
+  );
 
   const status: AuthStatus = bootstrapping
     ? "loading"
@@ -135,13 +139,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={value}>
       {children}
       <WorkstationLockOverlay />
-      {logoutError && (
-        <Toast
-          tone="error"
-          message={logoutError}
-          onClose={() => setLogoutError(null)}
-        />
-      )}
+      {toastNode}
     </AuthContext.Provider>
   );
 }

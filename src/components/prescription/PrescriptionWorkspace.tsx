@@ -22,6 +22,7 @@ import {
 import Modal from "@/components/ui/Modal";
 import { TextArea, TextInput } from "@/components/ui/TextInput";
 import Tooltip from "@/components/ui/Tooltip";
+import { useToast } from "@/components/ui/useToast";
 import {
   countSearchAlphaNumeric,
   createIdempotencyKey,
@@ -428,7 +429,17 @@ export default function PrescriptionWorkspace({
   const [busyAction, setBusyAction] = useState<
     "save" | "safety" | "lock" | "cancel" | "replace" | null
   >(null);
-  const [notice, setNotice] = useState("");
+  const { show: showToast, clear: clearToast, node: toastNode } = useToast();
+  const setNotice = useCallback(
+    (msg: string) => {
+      if (msg.trim()) {
+        showToast(msg, "success");
+      } else {
+        clearToast();
+      }
+    },
+    [clearToast, showToast],
+  );
   const [inlineAlert, setInlineAlert] = useState("");
 
   const nextLocalKeyRef = useRef(1);
@@ -644,12 +655,6 @@ export default function PrescriptionWorkspace({
       controller.abort();
     };
   }, [activeSearchKey]);
-
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(""), 4000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
 
   const displayedPrescription = useMemo<PrescriptionResponse | null>(() => {
     if (cancelledPrescription && !workspace?.draft && !workspace?.effective) {
@@ -947,7 +952,7 @@ export default function PrescriptionWorkspace({
         setBusyAction(null);
       }
     },
-    [canEditDraft, instructions, lines, resolvedEncounterId, workspace],
+    [canEditDraft, instructions, lines, resolvedEncounterId, setNotice, workspace],
   );
 
   useEffect(() => {
@@ -2107,14 +2112,7 @@ export default function PrescriptionWorkspace({
           </Modal>
         )}
 
-        {notice && (
-          <div
-            role="status"
-            className="fixed right-5 top-20 z-50 max-w-md rounded-lg border border-normal/20 bg-normal-bg p-4 text-sm font-semibold text-normal shadow-lg"
-          >
-            {notice}
-          </div>
-        )}
+        {toastNode}
       </div>
 
       {resolvedEncounterId &&

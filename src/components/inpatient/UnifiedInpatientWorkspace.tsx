@@ -160,7 +160,7 @@ export default function UnifiedInpatientWorkspace({
     soundEnabled,
     scopeKey: wardScopeKey,
     onToast: (message, variant) =>
-      show(message, variant === "error" ? "error" : "success"),
+      show(message, variant ?? "success"),
     onBedUpdated: handleBedUpdated,
     onVitalsVoided: handleVitalsVoided,
     onResync: () => {

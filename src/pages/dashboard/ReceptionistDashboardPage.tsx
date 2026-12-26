@@ -35,6 +35,7 @@ import Pagination from "@/components/ui/Pagination";
 import { TextArea } from "@/components/ui/TextArea";
 import { TextInput } from "@/components/ui/TextInput";
 import Tooltip from "@/components/ui/Tooltip";
+import { useToast } from "@/components/ui/useToast";
 import { useAuth } from "@/hooks/useAuth";
 import { usePreserveInputFocus } from "@/hooks/usePreserveInputFocus";
 import useIntakeQueue from "@/hooks/useIntakeQueue";
@@ -451,7 +452,7 @@ export default function ReceptionistDashboardPage({
     useState<QueueItemResponse | null>(null);
   const [notice, setNotice] = useState("");
   const [warningNotice, setWarningNotice] = useState("");
-  const [success, setSuccess] = useState("");
+  const toast = useToast();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
 
@@ -636,7 +637,7 @@ export default function ReceptionistDashboardPage({
       const created = await encounterService.createEncounter(validated.payload);
       const paddedTicket = String(created.queueNumber).padStart(2, "0");
       const departmentLabel = formatDepartmentLabel(created.departmentCode);
-      setSuccess(
+      toast.show(
         `Đã tạo lượt khám ${created.encounterId} · ${activePatient.fullName} (${created.patientId}) – ${departmentLabel} (STT #${paddedTicket}).`,
       );
       setNotice(
@@ -711,7 +712,7 @@ export default function ReceptionistDashboardPage({
       }
 
       if (andProceedToIntake) {
-        setSuccess(
+        toast.show(
           `Đã đăng ký thành công bệnh nhân ${created.fullName} (${created.patientId} · ${created.healthRecordId}).`,
         );
         await loadPatientDetailIntoIntake(
@@ -719,7 +720,7 @@ export default function ReceptionistDashboardPage({
           `Đã tạo hồ sơ ${created.fullName} (${created.patientId} · ${created.healthRecordId}). Vui lòng nhập lý do khám để cấp số.`,
         );
       } else {
-        setSuccess(
+        toast.show(
           `Đã lưu hồ sơ bệnh nhân ${created.fullName} (${created.patientId} · ${created.healthRecordId}).`,
         );
         setNotice(
@@ -2136,24 +2137,7 @@ export default function ReceptionistDashboardPage({
         </section>
       </main>
 
-      {/* Floating Success Toast */}
-      {success && (
-        <div
-          role="status"
-          className="animate-fade-in fixed bottom-5 right-5 z-[var(--z-sse-alert)] flex items-center gap-3 rounded-2xl border border-normal/30 bg-surface px-5 py-3.5 text-sm font-semibold text-normal shadow-clinical-xl"
-        >
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-normal" />
-          <p className="text-xs font-medium text-text-primary">{success}</p>
-          <button
-            type="button"
-            onClick={() => setSuccess("")}
-            className="ml-2 cursor-pointer text-text-muted hover:text-text-primary"
-            aria-label="Đóng thông báo"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+      {toast.node}
 
       {/* Encounter Details Modal */}
       {selectedEncounter && (
