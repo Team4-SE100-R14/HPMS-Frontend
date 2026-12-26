@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import EditPatientProfileModal from "@/components/patient/EditPatientProfileModal";
 import Button from "@/components/ui/Button";
+import { useToast } from "@/components/ui/useToast";
 import {
   AlertCircle,
   AlertTriangle,
@@ -58,6 +59,7 @@ export default function PatientProfileCard({
   const [avatarError, setAvatarError] = useState("");
   const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const toast = useToast();
 
   const displayName = profile?.fullName || fallbackName;
   const displayCode = profile?.patientCode || fallbackId;
@@ -80,8 +82,11 @@ export default function PatientProfileCard({
     try {
       const updated = await patientPortalService.uploadAvatar(file);
       onProfileUpdated(updated);
+      toast.show("Đã cập nhật ảnh đại diện thành công.");
     } catch (err) {
-      setAvatarError(getErrorMessage(err));
+      const msg = getErrorMessage(err);
+      setAvatarError(msg);
+      toast.show(msg, "error");
     } finally {
       setUploadingAvatar(false);
     }
@@ -259,6 +264,7 @@ export default function PatientProfileCard({
           onSaved={(updated) => {
             setEditOpen(false);
             onProfileUpdated(updated);
+            toast.show("Đã cập nhật thông tin cá nhân thành công.");
           }}
         />
       )}
@@ -512,6 +518,7 @@ export default function PatientProfileCard({
           </div>
         )}
       </div>
+      {toast.node}
     </section>
   );
 }

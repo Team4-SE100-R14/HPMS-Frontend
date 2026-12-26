@@ -46,7 +46,7 @@ export default function DoctorEncounterHeader({
           title="Bác sĩ"
         />
       )}
-      <div className="sticky top-14 z-30 border-b border-border-subtle bg-surface px-4 py-3 shadow-sm sm:px-6">
+      <div className="sticky top-14 z-[var(--z-sticky)] border-b border-border-subtle bg-surface px-4 py-3 shadow-sm sm:px-6">
         <div className="flex flex-wrap items-center gap-4">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">

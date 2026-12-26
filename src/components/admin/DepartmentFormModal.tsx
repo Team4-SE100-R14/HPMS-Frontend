@@ -6,6 +6,7 @@ import FieldLabel from "@/components/ui/FieldLabel";
 import { X } from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import TextInput from "@/components/ui/TextInput";
+import { useToast } from "@/components/ui/useToast";
 import { ApiError, getDetailedErrorMessage } from "@/services/apiError";
 import {
   buildDepartmentUpdatePayload,
@@ -43,7 +44,12 @@ export function DepartmentFormModal({
     isActive: department?.isActive ?? true,
   });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setErrorState] = useState("");
+  const toast = useToast();
+  const setError = (msg: string) => {
+    setErrorState(msg);
+    if (msg.trim()) toast.show(msg, "error");
+  };
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const bedsToggleLocked =
@@ -107,8 +113,13 @@ export function DepartmentFormModal({
   };
 
   return (
-    <Modal titleId={titleId} onClose={onClose} dismissible={!busy} widthClass="max-w-xl">
-      <div className="flex items-start justify-between border-b border-border-subtle bg-surface px-6 py-4">
+    <Modal
+      titleId={titleId}
+      onClose={onClose}
+      dismissible={!busy}
+      panelClass="animate-modal-in overscroll-contain flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-clinical-xl"
+    >
+      <div className="flex shrink-0 items-start justify-between border-b border-border-subtle bg-surface px-6 py-4">
         <div>
           <h2
             id={titleId}
@@ -133,8 +144,12 @@ export function DepartmentFormModal({
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate>
-        <div className="grid gap-4 p-6">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+      >
+        <div className="min-h-0 flex-1 grid gap-4 overflow-y-auto p-6">
           {mode === "create" && (
             <div>
               <FieldLabel htmlFor="department-code" required>
@@ -261,7 +276,7 @@ export function DepartmentFormModal({
           {error && <SecurityAlert tone="danger">{error}</SecurityAlert>}
         </div>
 
-        <div className="flex flex-col-reverse gap-2 border-t border-border-subtle bg-canvas px-6 py-4 sm:flex-row sm:justify-end">
+        <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border-subtle bg-canvas px-6 py-4 sm:flex-row sm:justify-end">
           <Button
             variant="ghost"
             className="border border-border-subtle"

@@ -23,13 +23,13 @@ import {
   RotateCcw,
   Search,
   UserCheck,
-  X,
 } from "@/components/ui/Icon";
 import { Notice } from "@/components/ui/Notice";
 import Pagination from "@/components/ui/Pagination";
 import RowActionMenu from "@/components/ui/RowActionMenu";
 import { LoadingState } from "@/components/ui/Spinner";
 import TextInput from "@/components/ui/TextInput";
+import { useToast } from "@/components/ui/useToast";
 import { adminAccountService } from "@/services/adminAccountService";
 import { getErrorMessage, isAbortError } from "@/services/apiError";
 import type {
@@ -80,7 +80,7 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
   const patients = fetchState.items;
   const pagination = fetchState.pagination;
   const error = loading ? "" : fetchState.error;
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
 
   const [lockingPatient, setLockingPatient] =
     useState<PatientAccountAdminResponse | null>(null);
@@ -162,22 +162,6 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
 
   return (
     <section className="space-y-5">
-      {notice && (
-        <Notice tone="success">
-          <div className="flex items-start justify-between gap-4">
-            <span className="font-medium">{notice}</span>
-            <button
-              type="button"
-              aria-label="Đóng thông báo"
-              onClick={() => setNotice(null)}
-              className="cursor-pointer rounded p-0.5 text-normal-deep hover:bg-normal/10"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </Notice>
-      )}
-
       <ReportFilterBar>
         <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px_auto]">
           <div>
@@ -459,7 +443,7 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
             const targetName = lockingPatient.fullName;
             await adminAccountService.lockPatientAccount(targetCode, reason);
             setLockingPatient(null);
-            setNotice(
+            toast.show(
               `Đã khóa tài khoản bệnh nhân ${targetName} (${targetCode}). Toàn bộ phiên đã bị thu hồi.`,
             );
             setReloadNonce((n) => n + 1);
@@ -478,7 +462,7 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
             const targetName = unlockingPatient.fullName;
             await adminAccountService.unlockPatientAccount(targetCode);
             setUnlockingPatient(null);
-            setNotice(
+            toast.show(
               `Đã mở khóa tài khoản bệnh nhân ${targetName} (${targetCode}).`,
             );
             setReloadNonce((n) => n + 1);
@@ -505,7 +489,7 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
               fullName: targetName,
               temporaryPassword: response.temporaryPassword,
             });
-            setNotice(
+            toast.show(
               `Đã cấp mật khẩu tạm thời mới cho bệnh nhân ${targetName} (${targetCode}).`,
             );
             setReloadNonce((n) => n + 1);
@@ -523,7 +507,7 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
             const targetName = mfaResetTarget.fullName;
             await adminAccountService.resetPatientMfa(targetCode, reason);
             setMfaResetTarget(null);
-            setNotice(
+            toast.show(
               `Đã đặt lại xác thực 2 bước (MFA) cho bệnh nhân ${targetName} (${targetCode}). Bệnh nhân sẽ phải thiết lập lại MFA ở lần đăng nhập kế tiếp.`,
             );
             setReloadNonce((n) => n + 1);
@@ -542,6 +526,8 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
           onClose={() => setTempPasswordModal(null)}
         />
       )}
+
+      {toast.node}
     </section>
   );
 }

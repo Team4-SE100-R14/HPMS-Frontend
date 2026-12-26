@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/Icon"
 import { Notice } from "@/components/ui/Notice"
 import { TextArea, TextInput } from "@/components/ui/TextInput"
+import { useToast } from "@/components/ui/useToast"
 import { getDetailedErrorMessage } from "@/services/apiError"
 import { encounterService } from "@/services/encounterService"
 import type {
@@ -101,8 +102,19 @@ export default function PatientHealthRecordPanel({
 }) {
   const [activeTab, setActiveTab] = useState<HealthTab>("history")
   const [encounterIdQuery, setEncounterIdQuery] = useState("")
-  const [panelError, setPanelError] = useState("")
-  const [panelNotice, setPanelNotice] = useState("")
+  const [panelError, setPanelErrorState] = useState("")
+  const toast = useToast()
+  const setPanelError = (msg: string) => {
+    setPanelErrorState(msg)
+    if (msg.trim()) {
+      toast.show(msg, "error")
+    }
+  }
+  const setPanelNotice = (msg: string) => {
+    if (msg.trim()) {
+      toast.show(msg, "success")
+    }
+  }
   const [submitting, setSubmitting] = useState(false)
 
   // Add allergy form
@@ -286,7 +298,7 @@ export default function PatientHealthRecordPanel({
   return (
     <div className="space-y-5">
       {panelError && <Notice tone="error">{panelError}</Notice>}
-      {panelNotice && <Notice tone="success">{panelNotice}</Notice>}
+      {toast.node}
 
       {allergies.length > 0 ? (
         <div

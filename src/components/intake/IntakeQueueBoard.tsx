@@ -4,6 +4,7 @@ import { RefreshCw } from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import Pagination from "@/components/ui/Pagination";
 import { TextInput } from "@/components/ui/TextInput";
+import { useToast } from "@/components/ui/useToast";
 import useIntakeQueue, { type UseIntakeQueueResult } from "@/hooks/useIntakeQueue";
 import { getDetailedErrorMessage } from "@/services/apiError";
 import {
@@ -68,6 +69,7 @@ function QuickIntakeModal({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
+  const toast = useToast();
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -80,7 +82,11 @@ function QuickIntakeModal({
       acuityCategory: form.acuity,
     });
     setErrors(validated.errors);
-    if (!validated.payload) return;
+    if (!validated.payload) {
+      const firstErr = Object.values(validated.errors).find(Boolean);
+      if (firstErr) toast.show(firstErr, "error");
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -92,16 +98,25 @@ function QuickIntakeModal({
         `Đã tạo lượt khám ${queued.encounterId} cho bệnh nhân ${queued.patientId} tại ${formatDepartmentLabel(queued.departmentCode)} (STT #${String(queued.queueNumber).padStart(2, "0")}).${notifyNote}`,
       );
     } catch (err) {
-      setSubmitError(getDetailedErrorMessage(err));
+      const msg = getDetailedErrorMessage(err);
+      setSubmitError(msg);
+      toast.show(msg, "error");
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <Modal titleId="quick-intake-title" onClose={onClose}>
-      <form onSubmit={(event) => void submit(event)}>
-        <div className="border-b border-border-subtle p-5">
+    <Modal
+      titleId="quick-intake-title"
+      onClose={onClose}
+      panelClass="animate-modal-in overscroll-contain flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-clinical-xl"
+    >
+      <form
+        onSubmit={(event) => void submit(event)}
+        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+      >
+        <div className="shrink-0 border-b border-border-subtle p-5">
           <h2
             id="quick-intake-title"
             className="font-display text-lg font-semibold text-text-primary"
@@ -109,7 +124,7 @@ function QuickIntakeModal({
             Tiếp nhận nhanh
           </h2>
         </div>
-        <div className="space-y-4 p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
           {submitError && (
             <p
               role="alert"
@@ -159,7 +174,7 @@ function QuickIntakeModal({
             }
           />
         </div>
-        <div className="flex flex-col-reverse gap-2 border-t border-border-subtle bg-canvas p-4 sm:flex-row sm:justify-end">
+        <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-border-subtle bg-canvas p-4 sm:flex-row sm:justify-end">
           <Button
             type="button"
             variant="ghost"

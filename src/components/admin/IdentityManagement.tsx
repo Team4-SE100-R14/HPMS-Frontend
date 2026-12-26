@@ -32,13 +32,13 @@ import {
   UserCheck,
   UserPlus,
   Users,
-  X,
 } from "@/components/ui/Icon";
 import { Notice } from "@/components/ui/Notice";
 import Pagination from "@/components/ui/Pagination";
 import RowActionMenu from "@/components/ui/RowActionMenu";
 import { LoadingState } from "@/components/ui/Spinner";
 import TextInput from "@/components/ui/TextInput";
+import { useToast } from "@/components/ui/useToast";
 import { useDepartments } from "@/hooks/useDepartments";
 import { adminAccountService } from "@/services/adminAccountService";
 import { getErrorMessage, isAbortError } from "@/services/apiError";
@@ -142,7 +142,7 @@ export default function IdentityManagement({
   });
 
   // Action dialogs & notifications
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useToast();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editingStaff, setEditingStaff] =
     useState<StaffAccountResponse | null>(null);
@@ -392,22 +392,6 @@ export default function IdentityManagement({
             }
             aria-hidden={activeTab !== "staff"}
           >
-            {notice && (
-              <Notice tone="info">
-                <div className="flex items-start justify-between gap-4">
-                  <span className="font-medium">{notice}</span>
-                  <button
-                    type="button"
-                    aria-label="Đóng thông báo"
-                    onClick={() => setNotice(null)}
-                    className="cursor-pointer rounded p-0.5 text-info hover:bg-brand-primary/10"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </Notice>
-            )}
-
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <ReportKpi
                 compact
@@ -817,7 +801,7 @@ export default function IdentityManagement({
           onClose={() => setIsCreateOpen(false)}
           onCreated={(created) => {
             setIsCreateOpen(false);
-            setNotice(
+            toast.show(
               `Đã tạo tài khoản cho ${created.account.fullName} (${created.account.staffId}).`,
             );
             setTempPasswordDialog({
@@ -847,7 +831,7 @@ export default function IdentityManagement({
                 item.staffId === updated.staffId ? updated : item,
               ),
             );
-            setNotice(
+            toast.show(
               `Đã cập nhật hồ sơ và phân công khoa/phòng cho ${updated.fullName} (${updated.staffId}).`,
             );
             triggerReload();
@@ -868,7 +852,7 @@ export default function IdentityManagement({
             );
             const target = lockingStaff;
             setLockingStaff(null);
-            setNotice(
+            toast.show(
               `Đã tạm khóa tài khoản của ${target.fullName} (${target.staffId}). Toàn bộ phiên làm việc đã bị thu hồi.`,
             );
             triggerReload();
@@ -888,7 +872,7 @@ export default function IdentityManagement({
             );
             const target = unlockingStaff;
             setUnlockingStaff(null);
-            setNotice(
+            toast.show(
               `Đã mở khóa tài khoản của ${target.fullName} (${target.staffId}).`,
             );
             triggerReload();
@@ -918,7 +902,7 @@ export default function IdentityManagement({
               description:
                 "Tài khoản đã được mở khóa đăng nhập tạm thời nếu trước đó bị khóa do nhập sai nhiều lần.",
             });
-            setNotice(
+            toast.show(
               `Đã cấp mật khẩu tạm thời mới cho ${target.fullName} (${target.staffId}).`,
             );
             triggerReload();
@@ -938,7 +922,7 @@ export default function IdentityManagement({
             );
             const target = mfaResetTarget;
             setMfaResetTarget(null);
-            setNotice(
+            toast.show(
               `Đã đặt lại xác thực 2 bước (MFA) cho ${target.fullName} (${target.code}). Nhân viên sẽ phải thiết lập lại MFA ở lần đăng nhập tiếp theo.`,
             );
             triggerReload();
@@ -957,6 +941,8 @@ export default function IdentityManagement({
           onClose={() => setTempPasswordDialog(null)}
         />
       )}
+
+      {toast.node}
     </>
   );
 }

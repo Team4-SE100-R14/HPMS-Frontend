@@ -243,54 +243,52 @@ export default function PhysicianDashboardPage({
 
   return (
     <div className="min-h-screen bg-canvas text-text-primary">
-      <div className="print:hidden">
-        <TopNav
-          user={user}
-          onLogout={onLogout}
-          title="Bác sĩ"
-          actions={
-            <div className="ml-auto hidden items-center gap-2 xl:flex">
+      <TopNav
+        user={user}
+        onLogout={onLogout}
+        title="Bác sĩ"
+        actions={
+          <div className="ml-auto hidden items-center gap-2 xl:flex">
+            <span
+              className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+                wardStatus.connectionProblem
+                  ? "border-warning/30 bg-warning-bg text-warning"
+                  : "border-normal/20 bg-normal-bg text-normal"
+              }`}
+            >
               <span
-                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+                className={`h-2 w-2 rounded-full ${
                   wardStatus.connectionProblem
-                    ? "border-warning/30 bg-warning-bg text-warning"
-                    : "border-normal/20 bg-normal-bg text-normal"
+                    ? "bg-warning"
+                    : "animate-pulse bg-normal"
                 }`}
-              >
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    wardStatus.connectionProblem
-                      ? "bg-warning"
-                      : "animate-pulse bg-normal"
-                  }`}
-                />
-                {wardStatus.connectionLabel}
+              />
+              {wardStatus.connectionLabel}
+            </span>
+            <Button
+              variant="ghost"
+              className="flex items-center gap-2 border border-border-subtle px-3 py-1.5"
+              onClick={() => setSoundEnabled((enabled) => !enabled)}
+            >
+              <span className={wardStatus.bellShake ? "animate-bell" : ""}>
+                {soundEnabled ? (
+                  <Volume2 aria-hidden="true" className="h-4 w-4" />
+                ) : (
+                  <Bell aria-hidden="true" className="h-4 w-4" />
+                )}
               </span>
-              <Button
-                variant="ghost"
-                className="flex items-center gap-2 border border-border-subtle px-3 py-1.5"
-                onClick={() => setSoundEnabled((enabled) => !enabled)}
-              >
-                <span className={wardStatus.bellShake ? "animate-bell" : ""}>
-                  {soundEnabled ? (
-                    <Volume2 aria-hidden="true" className="h-4 w-4" />
-                  ) : (
-                    <Bell aria-hidden="true" className="h-4 w-4" />
-                  )}
-                </span>
-                Âm báo: {soundEnabled ? "Bật" : "Tắt"}
-              </Button>
-              <button
-                type="button"
-                onClick={() => openWorkspace("inpatient", "alerts")}
-                className="cursor-pointer rounded-full border border-border-subtle bg-subsurface px-3 py-1.5 text-xs font-semibold text-text-secondary transition-colors hover:border-brand-primary hover:bg-brand-surface hover:text-brand-deep"
-              >
-                Cảnh báo chưa xác nhận: {wardStatus.unread}
-              </button>
-            </div>
-          }
-        />
-      </div>
+              Âm báo: {soundEnabled ? "Bật" : "Tắt"}
+            </Button>
+            <button
+              type="button"
+              onClick={() => openWorkspace("inpatient", "alerts")}
+              className="cursor-pointer rounded-full border border-border-subtle bg-subsurface px-3 py-1.5 text-xs font-semibold text-text-secondary transition-colors hover:border-brand-primary hover:bg-brand-surface hover:text-brand-deep"
+            >
+              Cảnh báo chưa xác nhận: {wardStatus.unread}
+            </button>
+          </div>
+        }
+      />
 
       <div className="flex min-h-[calc(100vh-3.5rem)] print:block print:min-h-0">
         <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 self-start overflow-y-auto border-r border-border-subtle bg-surface p-4 lg:block print:hidden">
@@ -363,6 +361,13 @@ export default function PhysicianDashboardPage({
                     examOpen: false,
                   })
                 }
+                onSignedOff={() => {
+                  setClinicalDirty(false)
+                  applyNavigation({
+                    workspace: "clinical",
+                    examOpen: false,
+                  })
+                }}
                 onOpenPrescription={() =>
                   requestNavigation({ workspace: "prescription" })
                 }

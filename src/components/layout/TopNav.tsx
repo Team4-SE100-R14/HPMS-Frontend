@@ -117,7 +117,7 @@ export function TopNav({
   });
 
   return (
-    <header className="sticky top-0 z-[var(--z-nav)] flex h-14 flex-shrink-0 items-center gap-4 border-b border-border-subtle bg-surface px-4">
+    <header className="sticky top-0 z-[var(--z-nav)] flex h-14 flex-shrink-0 items-center gap-4 border-b border-border-subtle bg-surface px-4 print:hidden">
       {/* Logo */}
       <div className="flex min-w-0 items-center gap-2.5">
         <Favicon size={32} className="shadow-clinical-xs" />

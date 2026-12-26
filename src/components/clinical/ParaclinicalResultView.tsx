@@ -12,6 +12,7 @@ import {
 import { Notice } from "@/components/ui/Notice";
 import { TextArea } from "@/components/ui/TextArea";
 import { TextInput } from "@/components/ui/TextInput";
+import { useToast } from "@/components/ui/useToast";
 import {
   getDetailedErrorMessage,
   isAbortError,
@@ -136,8 +137,21 @@ export function ParaclinicalResultView({
     progress: UploadProgress;
   } | null>(null);
   const [busyAttachmentId, setBusyAttachmentId] = useState<string | null>(null);
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
+  const toast = useToast();
+  const setNotice = (msg: string) => {
+    if (msg.trim()) {
+      toast.show(msg, "success");
+    } else {
+      toast.clear();
+    }
+  };
+  const [error, setErrorState] = useState("");
+  const setError = (msg: string) => {
+    setErrorState(msg);
+    if (msg.trim()) {
+      toast.show(msg, "error");
+    }
+  };
   const [downloadFallback, setDownloadFallback] = useState<{
     fileName: string;
     url: string;
@@ -402,15 +416,6 @@ export function ParaclinicalResultView({
             <strong>{detail.technicianName || "KTV khác"}</strong>. Bạn chỉ có
             thể xem thông tin chỉ định từ hàng đợi.
           </p>
-        </div>
-      )}
-
-      {notice && (
-        <div
-          role="status"
-          className="body-clinical mb-5 rounded-xl border border-normal/20 bg-normal-bg p-4 font-semibold text-normal"
-        >
-          {notice}
         </div>
       )}
 
@@ -791,6 +796,8 @@ export function ParaclinicalResultView({
           )}
         </div>
       </div>
+
+      {toast.node}
     </main>
   );
 }

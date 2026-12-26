@@ -26,9 +26,9 @@ export default function DialogShell({
       titleId={`${id}-title`}
       onClose={onClose}
       dismissible={dismissible}
-      widthClass={wide ? "max-w-3xl" : "max-w-xl"}
+      panelClass={`animate-modal-in overscroll-contain flex max-h-[90vh] w-full ${wide ? "max-w-3xl" : "max-w-xl"} flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-clinical-xl`}
     >
-      <div className="flex items-center justify-between border-b border-border-subtle px-6 py-5">
+      <div className="flex shrink-0 items-center justify-between border-b border-border-subtle px-6 py-5">
         <div>
           {eyebrow && (
             <div className="mb-1 font-heading text-xs font-medium text-brand-deep">
@@ -54,8 +54,8 @@ export default function DialogShell({
           <NamedIcon name="close" />
         </button>
       </div>
-      <div className="p-6">{children}</div>
-      <div className="flex justify-end gap-3 border-t border-border-subtle bg-canvas px-6 py-4">
+      <div className="min-h-0 flex-1 overflow-y-auto p-6">{children}</div>
+      <div className="flex shrink-0 justify-end gap-3 border-t border-border-subtle bg-canvas px-6 py-4">
         {footer}
       </div>
     </Modal>
