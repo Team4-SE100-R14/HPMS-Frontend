@@ -17,9 +17,7 @@ import {
 import type { AuthUser } from "@/types/account";
 import AiReportControls from "./ai/AiReportControls";
 import AiReportHistoryTable from "./ai/AiReportHistoryTable";
-import AiReportInsightCard, {
-  VerifiedBadgeNote,
-} from "./ai/AiReportInsightCard";
+import AiReportInsightCard from "./ai/AiReportInsightCard";
 import AiReportMonthlyMetrics from "./ai/AiReportMonthlyMetrics";
 import AiReportRecipientsPanel from "./ai/AiReportRecipientsPanel";
 
@@ -40,19 +38,12 @@ export default function AiReportPanel({
       {/* Header + Primary Trigger CTA */}
       <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-primary/30 bg-brand-surface px-2.5 py-0.5 font-heading text-xs font-semibold text-brand-deep">
-              <Sparkles aria-hidden="true" className="size-3.5" />
-              <span>Chỉ dành cho Quản trị viên</span>
-            </span>
-            <VerifiedBadgeNote />
-          </div>
-          <h1 className="mt-2 font-heading text-xl font-bold tracking-tight text-text-primary sm:text-2xl">
+          <h1 className="font-heading text-xl font-bold tracking-tight text-text-primary sm:text-2xl">
             Báo cáo AI điều hành hàng tháng
           </h1>
           <p className="mt-1.5 max-w-3xl text-sm leading-6 text-text-muted">
-            Tổng hợp phân tích vận hành từ số liệu đã khử định danh, theo dõi
-            kiểm chứng và quản lý danh sách nhận báo cáo.
+            Tổng hợp phân tích vận hành từ số liệu đã khử định danh và quản lý
+            danh sách nhận báo cáo.
           </p>
         </div>
 
@@ -169,8 +160,6 @@ export default function AiReportPanel({
         report={ai.report}
         loading={ai.loadingReport}
         error={ai.reportError}
-        viewMode={ai.viewMode}
-        onChangeViewMode={ai.setViewMode}
         parsedFull={ai.parsedFull}
         effectiveSummary={ai.effectiveSummary}
         disclaimerText={ai.disclaimerText}

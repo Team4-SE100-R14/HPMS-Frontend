@@ -9,12 +9,8 @@ import {
   MessageSquareText,
   RefreshCw,
   ShieldAlert,
-  ShieldCheck,
 } from "@/components/ui/Icon";
-import type {
-  AiReportDownloadFallback,
-  AiReportViewMode,
-} from "@/hooks/useAiReport";
+import type { AiReportDownloadFallback } from "@/hooks/useAiReport";
 import { formatMonthLabelVi } from "@/services/aiReportService";
 import type {
   AiReportDetailResponse,
@@ -30,8 +26,6 @@ interface AiReportInsightCardProps {
   report: AiReportDetailResponse | null;
   loading: boolean;
   error: string | null;
-  viewMode: AiReportViewMode;
-  onChangeViewMode: (mode: AiReportViewMode) => void;
   parsedFull: ParsedAiInsightFull;
   effectiveSummary: string | null;
   disclaimerText: string;
@@ -50,8 +44,6 @@ export default function AiReportInsightCard({
   report,
   loading,
   error,
-  viewMode,
-  onChangeViewMode,
   parsedFull,
   effectiveSummary,
   disclaimerText,
@@ -112,6 +104,7 @@ export default function AiReportInsightCard({
     parsedFull.alerts.length > 0;
   const hasAnyInsight =
     Boolean(effectiveSummary) || hasStructuredFull || Boolean(parsedFull.rawText);
+  const showStatusBanner = report.factCheckStatus !== "VERIFIED";
 
   return (
     <ReportPanel
@@ -141,42 +134,44 @@ export default function AiReportInsightCard({
       }
     >
       <div className="space-y-5 p-5">
-        {/* Status Banner */}
-        <div
-          role="status"
-          aria-live="polite"
-          className={`flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-start sm:justify-between ${statusMeta.bannerClass}`}
-        >
-          <div className="flex items-start gap-3">
-            <div className="mt-0.5">
-              <StatusIcon tone={statusMeta.tone} />
+        {/* Status Banner (shown only for non-verified / actionable states) */}
+        {showStatusBanner && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-start sm:justify-between ${statusMeta.bannerClass}`}
+          >
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5">
+                <StatusIcon tone={statusMeta.tone} />
+              </div>
+              <div>
+                <p className="font-heading text-sm font-bold">
+                  {statusMeta.label}
+                </p>
+                <p className="mt-1 text-xs leading-5 opacity-90">
+                  {statusMeta.description}
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="font-heading text-sm font-bold">
-                {statusMeta.label}
-              </p>
-              <p className="mt-1 text-xs leading-5 opacity-90">
-                {statusMeta.description}
-              </p>
-            </div>
-          </div>
 
-          {pollTimedOut && report.factCheckStatus === "PENDING" && (
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={checkingStatus}
-              onClick={onCheckPendingStatus ?? onRefresh}
-              className="inline-flex shrink-0 items-center gap-1.5"
-            >
-              <RefreshCw
-                aria-hidden="true"
-                className={`size-3.5 ${checkingStatus ? "animate-spin" : ""}`}
-              />
-              {checkingStatus ? "Đang kiểm tra..." : "Kiểm tra lại ngay"}
-            </Button>
-          )}
-        </div>
+            {pollTimedOut && report.factCheckStatus === "PENDING" && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={checkingStatus}
+                onClick={onCheckPendingStatus ?? onRefresh}
+                className="inline-flex shrink-0 items-center gap-1.5"
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={`size-3.5 ${checkingStatus ? "animate-spin" : ""}`}
+                />
+                {checkingStatus ? "Đang kiểm tra..." : "Kiểm tra lại ngay"}
+              </Button>
+            )}
+          </div>
+        )}
 
         {downloadFallback && downloadFallback.reportId === report.reportId && (
           <div
@@ -226,40 +221,11 @@ export default function AiReportInsightCard({
           </div>
         )}
 
-        {/* View Mode Toggle & Dispatch Metadata */}
+        {/* Dispatch Metadata */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-4">
-          <div
-            className="inline-flex rounded-lg border border-border-strong bg-subsurface p-0.5"
-            role="tablist"
-            aria-label="Chế độ xem nội dung báo cáo AI"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === "full"}
-              onClick={() => onChangeViewMode("full")}
-              className={`cursor-pointer rounded-md px-3 py-1.5 font-heading text-xs font-semibold transition-colors ${
-                viewMode === "full"
-                  ? "bg-surface text-brand-deep shadow-clinical-xs"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              Báo cáo đầy đủ
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={viewMode === "summary"}
-              onClick={() => onChangeViewMode("summary")}
-              className={`cursor-pointer rounded-md px-3 py-1.5 font-heading text-xs font-semibold transition-colors ${
-                viewMode === "summary"
-                  ? "bg-surface text-brand-deep shadow-clinical-xs"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              Tóm tắt điều hành
-            </button>
-          </div>
+          <span className="font-heading text-xs font-semibold text-text-secondary">
+            Báo cáo đầy đủ
+          </span>
 
           <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
             <span className="inline-flex items-center gap-1 rounded-full border border-border-subtle bg-subsurface px-2.5 py-1">
@@ -283,28 +249,19 @@ export default function AiReportInsightCard({
           </div>
         </div>
 
-        {/* Insight Content */}
+        {/* Full Insight Content */}
         {!hasAnyInsight ? (
           <div className="rounded-xl border border-dashed border-border-strong bg-subsurface/40 px-5 py-8 text-center text-sm text-text-muted">
             {report.factCheckStatus === "PENDING"
               ? "Nội dung phân tích AI sẽ hiển thị tại đây ngay khi đường ống hoàn tất kiểm chứng số liệu."
               : "Không có nội dung phân tích AI khả dụng cho lượt chạy này. Vui lòng tham khảo bảng số liệu chuẩn bên dưới."}
           </div>
-        ) : viewMode === "summary" ? (
-          <div className="rounded-xl border border-border-subtle bg-subsurface/35 p-4">
-            <h3 className="font-heading text-xs font-semibold text-text-secondary">
-              Tóm tắt điều hành
-            </h3>
-            <p className="mt-2 whitespace-pre-line text-sm leading-6 text-text-primary">
-              {effectiveSummary ?? parsedFull.rawText}
-            </p>
-          </div>
         ) : (
           <div className="space-y-4">
             {effectiveSummary && (
               <div className="rounded-xl border border-border-subtle bg-subsurface/35 p-4">
                 <h3 className="font-heading text-xs font-semibold text-text-secondary">
-                  Tóm tắt điều hành
+                  Tổng quan điều hành
                 </h3>
                 <p className="mt-2 whitespace-pre-line text-sm leading-6 text-text-primary">
                   {effectiveSummary}
@@ -374,14 +331,5 @@ function DisclaimerBox({ text }: { text: string }) {
       />
       <p>{text}</p>
     </div>
-  );
-}
-
-export function VerifiedBadgeNote() {
-  return (
-    <span className="inline-flex items-center gap-1 text-xs text-sptt-stable">
-      <ShieldCheck aria-hidden="true" className="size-3.5" />
-      <span>Dữ liệu đã khử định danh</span>
-    </span>
   );
 }

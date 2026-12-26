@@ -677,12 +677,12 @@ export function useAiReport({
         }
         if (latest.factCheckStatus === "VERIFIED") {
           onNotify(
-            `Báo cáo AI tháng ${latest.reportMonth} đã vượt qua bước fact-check và sẵn sàng xem.`,
+            `Báo cáo AI tháng ${latest.reportMonth} đã hoàn tất và sẵn sàng xem.`,
             "success",
           );
         } else if (latest.factCheckStatus === "FAILED") {
           onNotify(
-            `Báo cáo AI tháng ${latest.reportMonth} không đạt kiểm tra fact-check.`,
+            `Báo cáo AI tháng ${latest.reportMonth} không đạt kiểm tra độ chính xác số liệu.`,
             "error",
           );
         }
@@ -787,12 +787,12 @@ export function useAiReport({
         setPollTimedOut(false);
         if (latest?.factCheckStatus === "VERIFIED") {
           onNotify(
-            `Báo cáo AI tháng ${latest.reportMonth} đã vượt qua bước fact-check và sẵn sàng xem.`,
+            `Báo cáo AI tháng ${latest.reportMonth} đã hoàn tất và sẵn sàng xem.`,
             "success",
           );
         } else if (latest?.factCheckStatus === "FAILED") {
           onNotify(
-            `Báo cáo AI tháng ${latest.reportMonth} không đạt kiểm tra fact-check.`,
+            `Báo cáo AI tháng ${latest.reportMonth} không đạt kiểm tra độ chính xác số liệu.`,
             "error",
           );
         } else {
