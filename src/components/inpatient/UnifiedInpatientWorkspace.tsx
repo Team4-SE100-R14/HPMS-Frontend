@@ -20,6 +20,7 @@ import {
 import type { AuthUser } from "@/types/account"
 import type {
   BedCardResponse,
+  BedDetailResponse,
   BedFilterStatus,
   DischargeRequest,
   InpatientQueueItemResponse,
@@ -79,7 +80,11 @@ type Dialog =
       currentBedId: string
       currentBedLabel: string
     }
-  | { kind: "discharge" }
+  | {
+      kind: "discharge"
+      inpatientId: string
+      detail: BedDetailResponse
+    }
 
 const SELECT =
   "h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-cyan-600"
@@ -139,7 +144,8 @@ export default function UnifiedInpatientWorkspace({
     onQueuePageClamp: setQueuePage,
   })
 
-  const { handleBedUpdated, refreshCareData, closeRecord } = care
+  const { handleBedUpdated, handleVitalsVoided, refreshCareData, closeRecord } =
+    care
 
   const monitoring = useWardMonitoring({
     enabled: canMonitor,
@@ -147,6 +153,7 @@ export default function UnifiedInpatientWorkspace({
     onToast: (message, variant) =>
       show(message, variant === "error" ? "error" : "success"),
     onBedUpdated: handleBedUpdated,
+    onVitalsVoided: handleVitalsVoided,
     onResync: () => {
       void refreshCareData()
     },
@@ -410,11 +417,17 @@ export default function UnifiedInpatientWorkspace({
   }
 
   const handleDischarge = async (payload: DischargeRequest) => {
-    if (dialog?.kind !== "discharge" || !care.bedDetail?.inpatientId || dialogSubmitting) {
+    if (dialog?.kind !== "discharge" || dialogSubmitting) {
       return
     }
-    const targetId = care.bedDetail.inpatientId
-    const targetBed = care.bedDetail.bedLabel || care.bedDetail.bedId
+    if (care.bedOccupantChange) {
+      setDialogError(
+        "Giường bệnh đã thay đổi bệnh nhân. Không thể hoàn tất xuất viện để tránh ghi nhầm bệnh án.",
+      )
+      return
+    }
+    const targetId = dialog.inpatientId
+    const targetBed = dialog.detail.bedLabel || dialog.detail.bedId
     setDialogSubmitting(true)
     setDialogError("")
     try {
@@ -434,11 +447,34 @@ export default function UnifiedInpatientWorkspace({
   const handleAddNote = async (
     payload: RecordProgressNoteRequest,
     idempotencyKey: string,
+    targetInpatientId?: string,
   ): Promise<boolean> => {
-    const inpatientId = care.bedDetail?.inpatientId
-    if (!inpatientId) return false
+    if (care.bedOccupantChange) {
+      show(
+        "Giường bệnh đã thay đổi bệnh nhân. Biểu mẫu đã bị khóa để tránh ghi nhầm bệnh án.",
+        "error",
+      )
+      return false
+    }
+    const pinnedInpatientId =
+      targetInpatientId ??
+      (care.selectedTarget?.kind === "bed"
+        ? care.selectedTarget.inpatientId
+        : care.selectedTarget?.item.inpatientId) ??
+      care.bedDetail?.inpatientId
+    if (
+      !pinnedInpatientId ||
+      (care.bedDetail?.inpatientId &&
+        care.bedDetail.inpatientId !== pinnedInpatientId)
+    ) {
+      show(
+        "Mã bệnh án không khớp với giường đang xem. Vui lòng tải lại trước khi lưu diễn biến.",
+        "error",
+      )
+      return false
+    }
     try {
-      await care.recordProgressNote(inpatientId, payload, idempotencyKey)
+      await care.recordProgressNote(pinnedInpatientId, payload, idempotencyKey)
       show("Đã ghi nhận diễn biến điều trị thành công.")
       return true
     } catch (err) {
@@ -500,12 +536,13 @@ export default function UnifiedInpatientWorkspace({
         <InpatientRecordPage
           key={
             care.selectedTarget.kind === "bed"
-              ? `bed-${care.selectedTarget.bedId}`
+              ? `bed-${care.selectedTarget.bedId}-${care.selectedTarget.inpatientId ?? "empty"}`
               : `queue-${care.selectedTarget.item.inpatientId}`
           }
           detail={care.bedDetail}
           detailLoading={care.bedDetailLoading}
           detailError={care.bedDetailError}
+          occupantChange={care.bedOccupantChange}
           onRetryDetail={() => {
             if (care.selectedTarget?.kind === "bed") {
               void care.loadBedDetail(care.selectedTarget.bedId)
@@ -561,7 +598,14 @@ export default function UnifiedInpatientWorkspace({
               currentBedLabel: care.bedDetail.bedLabel || care.bedDetail.bedId,
             })
           }}
-          onDischarge={() => openDialog({ kind: "discharge" })}
+          onDischarge={() => {
+            if (care.bedOccupantChange || !care.bedDetail?.inpatientId) return
+            openDialog({
+              kind: "discharge",
+              inpatientId: care.bedDetail.inpatientId,
+              detail: care.bedDetail,
+            })
+          }}
           onAddNote={handleAddNote}
           vitalSection={
             matchedDetailInpatient ? (
@@ -1392,9 +1436,11 @@ export default function UnifiedInpatientWorkspace({
           onConfirm={(payload) => void handleTransfer(payload)}
         />
       )}
-      {dialog?.kind === "discharge" && care.bedDetail && (
+      {dialog?.kind === "discharge" && (
         <DischargeModal
-          detail={care.bedDetail}
+          key={dialog.inpatientId}
+          detail={dialog.detail}
+          occupantChange={care.bedOccupantChange}
           error={dialogError}
           submitting={dialogSubmitting}
           onClose={() => openDialog(null)}

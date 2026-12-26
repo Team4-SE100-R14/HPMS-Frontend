@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bedReadingsToSnapshot } from "@/components/inpatient/inpatientVitals";
-import { buildDetailFromQueueItem } from "@/hooks/useInpatientCare";
+import {
+  applyVitalsVoidedToBeds,
+  buildDetailFromQueueItem,
+  detectBedOccupantChange,
+} from "@/hooks/useInpatientCare";
 import type { BedCardResponse } from "@/types/inpatient";
 import {
   applyBedUpdatedEvent,
@@ -568,5 +572,139 @@ describe("inpatientCareService validators & SSE reconciliation", () => {
     expect(isMaintenanceBedStatus("OCCUPIED")).toBe(false);
     expect(formatWaitingDuration(75)).toBe("1 giờ 15 phút");
     expect(formatInpatientDateTime(null)).toBe("—");
+  });
+
+  it("includes trimmed sourceBedId in transferBed payload when provided (CL-03)", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      jsonResponse({
+        status: 201,
+        success: true,
+        data: {
+          bedId: "BED-302-B",
+          bedLabel: "P.302 - G2",
+          bedStatus: "OCCUPIED",
+          cardStatus: "INCOMPLETE",
+          roomNumber: "302",
+          departmentCode: "DEP_INPATIENT",
+          departmentName: "Khoa Nội trú",
+          inpatientId: "BA-26-0010",
+          patientCode: "BN-26-0010",
+          patientName: "Lê Thị C",
+          attendingDoctor: null,
+          admissionDiagnosis: null,
+          admittedAt: null,
+          daysInHospital: 1,
+          bedOccupiedSince: null,
+          measuredAt: null,
+          readings: [],
+        },
+      }),
+    );
+    globalThis.fetch = fetchMock as typeof fetch;
+
+    await inpatientCareService.transferBed("BA-26-0010", {
+      sourceBedId: " BED-302-A ",
+      targetBedId: " BED-302-B ",
+      reason: "  Chuyển sang phòng yên tĩnh  ",
+    });
+
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toEqual({
+      sourceBedId: "BED-302-A",
+      targetBedId: "BED-302-B",
+      reason: "Chuyển sang phòng yên tĩnh",
+    });
+  });
+
+  it("detects when a live BED_UPDATED event swaps a bed's occupant (CL-01)", () => {
+    const pinnedTarget = {
+      kind: "bed" as const,
+      bedId: "BED-302-A",
+      inpatientId: "BA-26-0101",
+    };
+
+    // Same occupant: no mismatch
+    expect(
+      detectBedOccupantChange(pinnedTarget, {
+        bedId: "BED-302-A",
+        inpatientId: "BA-26-0101",
+        patientName: "Patient A",
+        bedStatus: "OCCUPIED",
+      }),
+    ).toBeNull();
+
+    // Unrelated bed: no mismatch
+    expect(
+      detectBedOccupantChange(pinnedTarget, {
+        bedId: "BED-302-B",
+        inpatientId: "BA-26-0202",
+        patientName: "Patient B",
+        bedStatus: "OCCUPIED",
+      }),
+    ).toBeNull();
+
+    // Bed vacated (MAINTENANCE) after Patient A transferred out: mismatch detected
+    expect(
+      detectBedOccupantChange(pinnedTarget, {
+        bedId: "BED-302-A",
+        inpatientId: null,
+        patientName: null,
+        bedStatus: "MAINTENANCE",
+      }),
+    ).toEqual({
+      bedId: "BED-302-A",
+      previousInpatientId: "BA-26-0101",
+      currentInpatientId: null,
+      currentPatientName: null,
+      currentBedStatus: "MAINTENANCE",
+    });
+
+    // Bed reassigned to Patient B: mismatch detected with Patient B info
+    expect(
+      detectBedOccupantChange(pinnedTarget, {
+        bedId: "BED-302-A",
+        inpatientId: "BA-26-0202",
+        patientName: "Patient B",
+        bedStatus: "OCCUPIED",
+      }),
+    ).toEqual({
+      bedId: "BED-302-A",
+      previousInpatientId: "BA-26-0101",
+      currentInpatientId: "BA-26-0202",
+      currentPatientName: "Patient B",
+      currentBedStatus: "OCCUPIED",
+    });
+  });
+
+  it("clears stale bed card readings immediately when last valid vitals sheet is voided (IF-03)", () => {
+    const occupiedWithAlert: BedCardResponse = {
+      bedId: "BED-302-A",
+      bedLabel: "P.302 - G1",
+      bedStatus: "OCCUPIED",
+      cardStatus: "CRITICAL",
+      inpatientId: "BA-26-0101",
+      patientCode: "BN-26-0101",
+      patientName: "Patient A",
+      measuredAt: "2026-12-16T08:00:00Z",
+      readings: [
+        { parameter: "SPO2", value: "88", level: "RED" },
+        { parameter: "PULSE_RATE", value: "82", level: "NORMAL" },
+      ],
+    };
+
+    const cleared = applyVitalsVoidedToBeds([occupiedWithAlert], {
+      vitalsId: "VS-1",
+      inpatientId: "BA-26-0101",
+      department: "DEP_INPATIENT",
+      room: "302",
+      bed: "BED-302-A",
+      voidedAt: "2026-12-16T08:05:00Z",
+      alertIds: ["ALT-1"],
+      current: null,
+    });
+
+    expect(cleared[0]?.measuredAt).toBeNull();
+    expect(cleared[0]?.readings).toEqual([]);
+    expect(cleared[0]?.cardStatus).toBe("INCOMPLETE");
   });
 });

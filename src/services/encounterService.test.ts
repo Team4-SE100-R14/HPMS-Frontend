@@ -681,8 +681,14 @@ describe("encounterService HTTP and SSE contracts", () => {
     const signed = await encounterService.signOffEncounter("PK-26-0100", {
       treatmentConclusion: "Theo dõi ngoại trú",
       disposition: "OUTPATIENT_COMPLETED",
+      expectedFinalIcd10Code: "I10",
     });
     expect(signed.locked).toBe(true);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      treatmentConclusion: "Theo dõi ngoại trú",
+      disposition: "OUTPATIENT_COMPLETED",
+      expectedFinalIcd10Code: "I10",
+    });
 
     const fresh = await encounterService.createAddendum(
       "PK-26-0100",

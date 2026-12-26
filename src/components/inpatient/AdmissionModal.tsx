@@ -44,6 +44,7 @@ export default function AdmissionModal({
   defaultDiagnosis = "",
   departmentsOverride,
   doctorsOverride,
+  onBeforeSubmit,
   onClose,
   onSuccess,
 }: {
@@ -53,6 +54,7 @@ export default function AdmissionModal({
   defaultDiagnosis?: string
   departmentsOverride?: InpatientDepartmentResponse[]
   doctorsOverride?: DoctorSummaryDto[]
+  onBeforeSubmit?: () => Promise<boolean>
   onClose: () => void
   onSuccess: (record: AdmissionResponse) => void
 }) {
@@ -152,6 +154,15 @@ export default function AdmissionModal({
     setSubmitting(true)
     setError("")
     try {
+      if (onBeforeSubmit) {
+        const saved = await onBeforeSubmit()
+        if (!saved) {
+          setError(
+            "Không thể lưu thay đổi trên phiếu khám trước khi nhập viện. Vui lòng kiểm tra lại triệu chứng và chẩn đoán.",
+          )
+          return
+        }
+      }
       const created = await inpatientCareService.admitPatient(
         patient.encounterId,
         validation.payload,

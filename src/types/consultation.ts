@@ -325,6 +325,7 @@ export interface Icd10SuggestionResponse {
 export interface SignOffRequest {
   treatmentConclusion: string;
   disposition?: EncounterDisposition | null;
+  expectedFinalIcd10Code?: string;
 }
 
 export interface SignedEncounterResponse {

@@ -21,6 +21,7 @@ import type {
   RecordVitalsRequest,
   VitalParameterName,
   VitalSignsResponse,
+  VitalsVoidedEvent,
 } from "@/types/monitoring";
 
 export interface UseWardMonitoringOptions {
@@ -28,6 +29,7 @@ export interface UseWardMonitoringOptions {
   soundEnabled: boolean;
   onToast?: (message: string, variant?: "success" | "info" | "error") => void;
   onBedUpdated?: (event: BedUpdatedEvent) => void;
+  onVitalsVoided?: (event: VitalsVoidedEvent) => void;
   onResync?: () => void;
 }
 
@@ -106,6 +108,7 @@ export function useWardMonitoring({
   soundEnabled,
   onToast,
   onBedUpdated,
+  onVitalsVoided,
   onResync,
 }: UseWardMonitoringOptions) {
   const [inpatients, setInpatients] = useState<AdmittedPatientResponse[]>([]);
@@ -158,6 +161,7 @@ export function useWardMonitoring({
   const soundEnabledRef = useRef(soundEnabled);
   const onToastRef = useRef(onToast);
   const onBedUpdatedRef = useRef(onBedUpdated);
+  const onVitalsVoidedRef = useRef(onVitalsVoided);
   const onResyncRef = useRef(onResync);
   const prevSseStateRef = useRef<SseConnectionState>(sseState);
   const subscriptionRef = useRef<SseSubscription | null>(null);
@@ -196,6 +200,10 @@ export function useWardMonitoring({
   useEffect(() => {
     onBedUpdatedRef.current = onBedUpdated;
   }, [onBedUpdated]);
+
+  useEffect(() => {
+    onVitalsVoidedRef.current = onVitalsVoided;
+  }, [onVitalsVoided]);
 
   useEffect(() => {
     onResyncRef.current = onResync;
@@ -575,6 +583,7 @@ export function useWardMonitoring({
             }
             return next;
           });
+          onVitalsVoidedRef.current?.(event.payload);
           if (alertIds.length > 0) {
             const affected = new Set(alertIds);
             setAlerts((prev) =>

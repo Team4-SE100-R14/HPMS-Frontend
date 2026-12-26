@@ -40,10 +40,10 @@ import PatientHealthRecordPanel, {
   type RecentSignedEncounterSummary,
 } from "./PatientHealthRecordPanel"
 
-type SignOffDisposition = "OUTPATIENT_COMPLETED"
+type SignOffDisposition = "OUTPATIENT_COMPLETED" | "INPATIENT_ADMISSION"
 
 const DISPOSITION_OPTIONS: ReadonlyArray<{
-  value: SignOffDisposition
+  value: "OUTPATIENT_COMPLETED"
   label: string
 }> = [
   { value: "OUTPATIENT_COMPLETED", label: "Khám xong, cho về kê đơn" },
@@ -395,7 +395,8 @@ export default function ClinicalExamPage({
   )
 
   const draftDirty =
-    editable &&
+    Boolean(examination) &&
+    !locked &&
     (examPatch !== null ||
       (treatmentConclusion.trim().length > 0 && !signedSnapshot))
 
@@ -404,7 +405,20 @@ export default function ClinicalExamPage({
   }, [draftDirty, onDirtyChange])
 
   const saveDraft = useCallback(async () => {
-    if (!encounterId || !editable) return true
+    if (!encounterId) return true
+    if (!editable) {
+      if (
+        !locked &&
+        (examPatch !== null ||
+          (treatmentConclusion.trim().length > 0 && !signedSnapshot))
+      ) {
+        setActionError(
+          "Phiếu khám đang chờ kết quả cận lâm sàng nên chưa thể lưu nháp lên máy chủ. Vui lòng giữ nguyên trang hoặc xác nhận rời mà không lưu.",
+        )
+        return false
+      }
+      return true
+    }
     if (savingDraft) return false
     const cleanComplaint = chiefComplaint.trim()
     if (cleanComplaint.length < 3 || cleanComplaint.length > 255) {
@@ -417,9 +431,20 @@ export default function ClinicalExamPage({
       return false
     }
     if (!examPatch) {
+      if (treatmentConclusion.trim().length > 0 && !signedSnapshot) {
+        setActionError(
+          "Kết luận điều trị chỉ được lưu khi bấm 'Ký duyệt & Hoàn tất khám'. Hãy ký duyệt hoặc chọn rời mà không lưu.",
+        )
+        return false
+      }
       setNotice("Thông tin khám hiện tại đã được đồng bộ với máy chủ.")
       return true
     }
+
+    const sentComplaint = chiefComplaint
+    const sentSymptoms = clinicalSymptoms
+    const sentPrelimCode = preliminaryDiagnosis?.icd10Code ?? ""
+    const sentFinalCode = finalDiagnosis?.icd10Code ?? ""
 
     setActionError("")
     setSavingDraft(true)
@@ -429,10 +454,20 @@ export default function ClinicalExamPage({
         examPatch,
       )
       setExamState((prev) => ({ ...prev, examination: saved }))
-      setChiefComplaint(saved.chiefComplaint ?? "")
-      setClinicalSymptoms(saved.clinicalSymptoms ?? "")
-      setPreliminaryDiagnosis(saved.preliminaryDiagnosis)
-      setFinalDiagnosis(saved.finalDiagnosis)
+      setChiefComplaint((curr) =>
+        curr === sentComplaint ? (saved.chiefComplaint ?? "") : curr,
+      )
+      setClinicalSymptoms((curr) =>
+        curr === sentSymptoms ? (saved.clinicalSymptoms ?? "") : curr,
+      )
+      setPreliminaryDiagnosis((curr) =>
+        (curr?.icd10Code ?? "") === sentPrelimCode
+          ? saved.preliminaryDiagnosis
+          : curr,
+      )
+      setFinalDiagnosis((curr) =>
+        (curr?.icd10Code ?? "") === sentFinalCode ? saved.finalDiagnosis : curr,
+      )
       setNotice(
         saved.savedAt
           ? `Đã lưu bản nháp lúc ${formatAuditTimestamp(saved.savedAt)}.`
@@ -453,7 +488,12 @@ export default function ClinicalExamPage({
     editable,
     examPatch,
     encounterId,
+    finalDiagnosis,
+    locked,
+    preliminaryDiagnosis,
     savingDraft,
+    signedSnapshot,
+    treatmentConclusion,
   ])
 
   useEffect(() => {
@@ -523,7 +563,11 @@ export default function ClinicalExamPage({
       }
       const signed = await encounterService.signOffEncounter(encounterId, {
         treatmentConclusion: treatmentConclusion.trim(),
-        disposition,
+        disposition:
+          disposition === "INPATIENT_ADMISSION"
+            ? "OUTPATIENT_COMPLETED"
+            : disposition,
+        expectedFinalIcd10Code: finalDiagnosis.icd10Code,
       })
       setSignedSnapshot({
         completedAt: signed.completedAt,
@@ -1009,6 +1053,11 @@ export default function ClinicalExamPage({
                         {opt.label}
                       </option>
                     ))}
+                    {disposition === "INPATIENT_ADMISSION" && (
+                      <option value="INPATIENT_ADMISSION">
+                        Nhập viện điều trị nội trú
+                      </option>
+                    )}
                   </select>
                   <div className="mt-2 text-xs text-text-muted">
                     Nếu bệnh nhân cần điều trị nội trú, vui lòng dùng nút{" "}
@@ -1285,12 +1334,23 @@ export default function ClinicalExamPage({
           defaultDiagnosis={
             (finalDiagnosis ?? preliminaryDiagnosis)?.diseaseName ?? ""
           }
+          onBeforeSubmit={examPatch ? saveDraft : undefined}
           onClose={() => setAdmissionOpen(false)}
           onSuccess={(record) => {
+            const admissionConclusion =
+              record.sourceEncounter?.treatmentConclusion?.trim() ||
+              `Nhập viện điều trị nội trú (${record.inpatientId}) tại khoa ${record.treatmentDepartmentCode}`
             setAdmissionOpen(false)
             setAdmittedRecord({
               encounterId: examination.encounterId,
               inpatientId: record.inpatientId,
+            })
+            setDisposition("INPATIENT_ADMISSION")
+            setTreatmentConclusion(admissionConclusion)
+            setSignedSnapshot({
+              completedAt:
+                record.sourceEncounter?.completedAt ?? record.indicatedAt,
+              conclusion: admissionConclusion,
             })
             setExamState((prev) => ({
               ...prev,
