@@ -220,11 +220,19 @@ export interface ExaminationDiagnosis {
   diseaseName: string;
 }
 
+export interface ExaminationPatient extends MyEncounterPatient {
+  citizenIdMasked?: string | null;
+  phoneNumberMasked?: string | null;
+  healthInsuranceNumber?: string | null;
+  emergencyContactName?: string | null;
+  emergencyContactPhoneMasked?: string | null;
+}
+
 export interface ExaminationResponse {
   encounterId: string;
   status: EncounterStatus | string;
   editable: boolean;
-  patient: MyEncounterPatient | null;
+  patient: ExaminationPatient | null;
   queueNumber: number | null;
   departmentCode: string | null;
   startedAt: ISODateTimeString | null;

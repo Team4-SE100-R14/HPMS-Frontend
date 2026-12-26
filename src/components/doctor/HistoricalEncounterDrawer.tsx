@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 import Button from "@/components/ui/Button"
 import { Calendar, Lock, Plus, Stethoscope, User, X } from "@/components/ui/Icon"
+import { PatientIdentityStrip } from "@/components/ui/MaskedPiiBadge"
 import Modal from "@/components/ui/Modal"
 import { formatDepartmentLabel } from "@/services"
 import type { AddendumResponse, ExaminationResponse } from "@/types/consultation"
@@ -60,6 +61,19 @@ export default function HistoricalEncounterDrawer({
             {patientName} (<span className="font-mono">{patientId}</span>) ·{" "}
             {departmentName}
           </p>
+          {examination.patient && (
+            <PatientIdentityStrip
+              patientId={examination.patient.patientId}
+              citizenIdMasked={examination.patient.citizenIdMasked}
+              phoneNumberMasked={examination.patient.phoneNumberMasked}
+              healthInsuranceNumber={examination.patient.healthInsuranceNumber}
+              emergencyContactName={examination.patient.emergencyContactName}
+              emergencyContactPhoneMasked={
+                examination.patient.emergencyContactPhoneMasked
+              }
+              canUnmask={false}
+            />
+          )}
         </div>
         <Button
           variant="ghost"

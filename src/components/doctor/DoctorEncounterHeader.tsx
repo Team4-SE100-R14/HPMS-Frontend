@@ -1,5 +1,6 @@
 import type { AuthUser } from "@/components/layout/TopNav"
 import { TopNav } from "@/components/layout/TopNav"
+import { PatientIdentityStrip } from "@/components/ui/MaskedPiiBadge"
 
 export interface EncounterHeaderPatient {
   id: string
@@ -7,6 +8,11 @@ export interface EncounterHeaderPatient {
   age: number
   gender: string
   allergy?: string | null
+  citizenIdMasked?: string | null
+  phoneNumberMasked?: string | null
+  healthInsuranceNumber?: string | null
+  emergencyContactName?: string | null
+  emergencyContactPhoneMasked?: string | null
 }
 
 const DEFAULT_HEADER_PATIENT: EncounterHeaderPatient = {
@@ -21,12 +27,14 @@ export default function DoctorEncounterHeader({
   onLogout,
   status,
   patient = DEFAULT_HEADER_PATIENT,
+  canUnmaskPii = false,
   embedded = false,
 }: {
   user: AuthUser
   onLogout: () => void
   status: string
   patient?: EncounterHeaderPatient
+  canUnmaskPii?: boolean
   embedded?: boolean
 }) {
   return (
@@ -66,6 +74,16 @@ export default function DoctorEncounterHeader({
                 </span>
               )}
             </div>
+
+            <PatientIdentityStrip
+              patientId={patient.id}
+              citizenIdMasked={patient.citizenIdMasked}
+              phoneNumberMasked={patient.phoneNumberMasked}
+              healthInsuranceNumber={patient.healthInsuranceNumber}
+              emergencyContactName={patient.emergencyContactName}
+              emergencyContactPhoneMasked={patient.emergencyContactPhoneMasked}
+              canUnmask={canUnmaskPii}
+            />
           </div>
 
           <span className="rounded-full bg-brand-surface px-3 py-1.5 text-xs font-semibold text-brand-deep">
