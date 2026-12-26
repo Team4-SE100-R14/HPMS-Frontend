@@ -24,6 +24,7 @@ export type AuditActionType =
   | "EXPORT"
   | "UNMASK"
   | "RESET_MFA"
+  | "TRIGGER_AI_REPORT"
   | "SYSTEM_WARNING";
 
 /**

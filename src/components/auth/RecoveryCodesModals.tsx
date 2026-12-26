@@ -6,6 +6,7 @@ import {
   SecurityAlert,
   SecurityDialogHeader,
 } from "@/components/security/SecurityDialog";
+import { copyTextToClipboard } from "@/utils/clipboard";
 
 export interface NewRecoveryCodesModalProps {
   codes: string[];
@@ -47,11 +48,12 @@ export function NewRecoveryCodesModal({
   const text = `HPMS - Mã khôi phục (${username})\nMỗi mã chỉ sử dụng một lần. Lưu tệp ở nơi bảo mật.\n\n${codes.map((code, index) => `${index + 1}. ${code}`).join("\n")}\n`;
 
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(codes.join("\n"));
+    const ok = await copyTextToClipboard(codes.join("\n"));
+    if (ok) {
       setNotice(`Đã sao chép tất cả ${codeCount} mã.`);
       setError("");
-    } catch {
+    } else {
+      setNotice("");
       setError(
         "Không thể sao chép tự động. Vui lòng tải tệp văn bản hoặc lưu các mã thủ công.",
       );

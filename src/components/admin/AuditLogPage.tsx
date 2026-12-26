@@ -39,7 +39,7 @@ import type {
 import type { PaginationMeta } from "@/types/common";
 import {
   AUDIT_ACTION_OPTIONS,
-  AUDIT_ENTITY_OPTIONS,
+  AUDIT_ENTITY_GROUPS,
   extractStructuredDiff,
   formatAuditActor,
   formatAuditError,
@@ -728,7 +728,7 @@ export default function AuditLogPage() {
             </div>
 
             <div>
-              <FieldLabel htmlFor="audit-entity">Phân hệ / Đối tượng</FieldLabel>
+              <FieldLabel htmlFor="audit-entity">Phân hệ / Loại dữ liệu</FieldLabel>
               <select
                 id="audit-entity"
                 className={FILTER_CONTROL}
@@ -737,11 +737,15 @@ export default function AuditLogPage() {
                 }
                 value={draftFilters.dataEntity}
               >
-                <option value="">Tất cả phân hệ</option>
-                {AUDIT_ENTITY_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label} ({opt.value})
-                  </option>
+                <option value="">Tất cả phân hệ / loại dữ liệu</option>
+                {AUDIT_ENTITY_GROUPS.map((group) => (
+                  <optgroup key={group.label} label={group.label}>
+                    {group.options.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </div>
@@ -788,7 +792,7 @@ export default function AuditLogPage() {
 
               <div>
                 <FieldLabel htmlFor="audit-target-id">
-                  Mã đối tượng (chính xác)
+                  Mã bản ghi (chính xác)
                 </FieldLabel>
                 <TextInput
                   id="audit-target-id"
@@ -889,8 +893,8 @@ export default function AuditLogPage() {
                   "Thời gian ghi nhận",
                   "Người thực hiện",
                   "Hành động",
-                  "Phân hệ / Đối tượng",
-                  "Mã đối tượng",
+                  "Phân hệ / Loại dữ liệu",
+                  "Mã bản ghi",
                   "Kết quả",
                   "Chi tiết",
                 ].map((heading) => (
@@ -972,11 +976,6 @@ export default function AuditLogPage() {
                         <div className="text-xs font-medium text-text-primary">
                           {entityLabel}
                         </div>
-                        {entityLabel !== entry.dataEntity && (
-                          <div className="font-mono text-[11px] text-text-muted">
-                            {entry.dataEntity}
-                          </div>
-                        )}
                       </td>
                       <td
                         className={`${TD} font-mono text-xs text-text-secondary`}

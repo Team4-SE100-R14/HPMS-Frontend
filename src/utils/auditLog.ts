@@ -117,6 +117,7 @@ export const AUDIT_ACTION_META: Readonly<Record<AuditActionType, AuditActionMeta
   UPDATE: { label: "Cập nhật", tone: "brand", sensitive: false },
   VIEW: { label: "Xem dữ liệu", tone: "info", sensitive: false },
   EXPORT: { label: "Xuất báo cáo", tone: "info", sensitive: false },
+  TRIGGER_AI_REPORT: { label: "Kích hoạt báo cáo AI", tone: "brand", sensitive: false },
   LOGIN: { label: "Đăng nhập", tone: "neutral", sensitive: false },
   LOGOUT: { label: "Đăng xuất", tone: "neutral", sensitive: false },
 };
@@ -141,53 +142,86 @@ export function getAuditActionMeta(actionType: string): AuditActionMeta {
 }
 
 /**
- * Entity options aligned with Backend `AuditConstants` and `ReportConstants`.
+ * Entity options aligned with Backend `AuditConstants` and `ReportConstants`,
+ * grouped by clinical/admin module for clear filtering in the Audit Log UI.
  */
+export const AUDIT_ENTITY_GROUPS: ReadonlyArray<{
+  label: string;
+  options: ReadonlyArray<{ value: string; label: string }>;
+}> = [
+  {
+    label: "Tài khoản, Khoa & Bệnh nhân",
+    options: [
+      { value: "staff_account", label: "Tài khoản nhân viên" },
+      { value: "patient_account", label: "Tài khoản bệnh nhân" },
+      { value: "department", label: "Khoa / Phòng" },
+      { value: "patient", label: "Hồ sơ bệnh nhân" },
+      { value: "patient.search", label: "Tra cứu bệnh nhân" },
+      { value: "patient.portal", label: "Cổng bệnh nhân" },
+      { value: "health_record", label: "Sổ sức khỏe" },
+      { value: "drug_allergy_history", label: "Tiền sử dị ứng thuốc" },
+      { value: "medical_history", label: "Tiền sử bệnh lý" },
+    ],
+  },
+  {
+    label: "Khám bệnh & Nội trú",
+    options: [
+      { value: "clinical_encounter", label: "Lượt khám lâm sàng" },
+      { value: "clinical_encounter.queue", label: "Hàng đợi khám" },
+      { value: "clinical_encounter.mine", label: "Lượt khám của bác sĩ" },
+      { value: "clinical_addendum", label: "Phụ lục lâm sàng" },
+      { value: "hospital_transfer", label: "Chuyển viện" },
+      { value: "inpatient_record", label: "Hồ sơ nội trú" },
+      { value: "inpatient_record.queue", label: "Hàng đợi nội trú" },
+      { value: "inpatient_progress_note", label: "Diễn tiến nội trú" },
+      { value: "bed", label: "Giường bệnh" },
+      { value: "bed_usage_history", label: "Lịch sử sử dụng giường" },
+    ],
+  },
+  {
+    label: "Đơn thuốc, Sinh hiệu & Cận lâm sàng",
+    options: [
+      { value: "prescription", label: "Đơn thuốc" },
+      { value: "medication_safety_check", label: "Kiểm tra an toàn thuốc" },
+      { value: "vital_signs_record", label: "Dấu hiệu sinh tồn" },
+      { value: "vital_signs_evaluation", label: "Đánh giá sinh hiệu" },
+      { value: "medical_alert", label: "Cảnh báo y tế" },
+      { value: "paraclinical_order", label: "Phiếu chỉ định CLS" },
+      { value: "paraclinical_order_detail", label: "Chi tiết chỉ định CLS" },
+      { value: "media_attachment", label: "Tệp đính kèm CLS" },
+    ],
+  },
+  {
+    label: "Báo cáo & Phân tích",
+    options: [
+      { value: "report.export", label: "Xuất báo cáo" },
+      { value: "report.ai", label: "Báo cáo AI điều hành" },
+      { value: "report.icd_frequency", label: "Báo cáo tần suất ICD-10" },
+      { value: "report.vital_trends", label: "Báo cáo diễn tiến sinh hiệu" },
+    ],
+  },
+  {
+    label: "Xác thực & Phiên làm việc",
+    options: [
+      { value: "auth.password", label: "Mật khẩu" },
+      { value: "auth.password.change", label: "Đổi mật khẩu" },
+      { value: "auth.mfa.enrollment", label: "Đăng ký MFA" },
+      { value: "auth.mfa.totp", label: "Xác thực TOTP" },
+      { value: "auth.mfa.recovery", label: "Khôi phục MFA" },
+      { value: "auth.mfa.recovery-codes", label: "Mã khôi phục MFA" },
+      { value: "auth.refresh.reuse", label: "Tái sử dụng refresh token" },
+      { value: "auth.workstation.lock", label: "Khóa máy trạm tạm thời" },
+      { value: "auth.workstation.unlock", label: "Mở khóa máy trạm" },
+      { value: "auth.logout", label: "Đăng xuất" },
+      { value: "auth.logout.all", label: "Đăng xuất tất cả thiết bị" },
+    ],
+  },
+];
+
 export const AUDIT_ENTITY_OPTIONS: ReadonlyArray<{
   value: string;
   label: string;
-}> = [
-  // Account & Patient
-  { value: "staff_account", label: "Tài khoản nhân viên" },
-  { value: "patient_account", label: "Tài khoản bệnh nhân" },
-  { value: "patient", label: "Hồ sơ bệnh nhân" },
-  { value: "patient.search", label: "Tra cứu bệnh nhân" },
-  { value: "patient.portal", label: "Cổng bệnh nhân" },
-  { value: "health_record", label: "Sổ sức khỏe" },
-  // Clinical & Inpatient
-  { value: "clinical_encounter", label: "Lượt khám lâm sàng" },
-  { value: "clinical_encounter.queue", label: "Hàng đợi khám" },
-  { value: "clinical_encounter.mine", label: "Lượt khám của bác sĩ" },
-  { value: "clinical_addendum", label: "Phụ lục lâm sàng" },
-  { value: "inpatient_record", label: "Hồ sơ nội trú" },
-  { value: "inpatient_record.queue", label: "Hàng đợi nội trú" },
-  { value: "inpatient_progress_note", label: "Diễn tiến nội trú" },
-  { value: "bed", label: "Giường bệnh" },
-  { value: "bed_usage_history", label: "Lịch sử sử dụng giường" },
-  // Prescription, Vitals, Paraclinical
-  { value: "prescription", label: "Đơn thuốc" },
-  { value: "medication_safety_check", label: "Kiểm tra an toàn thuốc" },
-  { value: "vital_signs_record", label: "Dấu hiệu sinh tồn" },
-  { value: "vital_signs_evaluation", label: "Đánh giá sinh hiệu" },
-  { value: "medical_alert", label: "Cảnh báo y tế" },
-  { value: "paraclinical_order", label: "Phiếu chỉ định CLS" },
-  { value: "paraclinical_order_detail", label: "Chi tiết chỉ định CLS" },
-  { value: "media_attachment", label: "Tệp đính kèm CLS" },
-  // Reports
-  { value: "report.export", label: "Xuất báo cáo" },
-  { value: "report.icd_frequency", label: "Báo cáo tần suất ICD-10" },
-  { value: "report.vital_trends", label: "Báo cáo diễn tiến sinh hiệu" },
-  // Authentication
-  { value: "auth.password", label: "Mật khẩu" },
-  { value: "auth.password.change", label: "Đổi mật khẩu" },
-  { value: "auth.mfa.enrollment", label: "Đăng ký MFA" },
-  { value: "auth.mfa.totp", label: "Xác thực TOTP" },
-  { value: "auth.mfa.recovery", label: "Khôi phục MFA" },
-  { value: "auth.mfa.recovery-codes", label: "Mã khôi phục MFA" },
-  { value: "auth.refresh.reuse", label: "Tái sử dụng refresh token" },
-  { value: "auth.logout", label: "Đăng xuất" },
-  { value: "auth.logout.all", label: "Đăng xuất tất cả thiết bị" },
-];
+}> = AUDIT_ENTITY_GROUPS.flatMap((group) => group.options);
 
 const AUDIT_ENTITY_LABELS = new Map(
   AUDIT_ENTITY_OPTIONS.map((item) => [item.value, item.label]),

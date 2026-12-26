@@ -76,7 +76,8 @@ describe("PatientDashboardPage", () => {
 
     expect(html).toContain("Trần Thị B");
     expect(html).toContain("PAT-REAL-99");
-    expect(html).toContain("Chưa đồng bộ");
+    expect(html).toContain("Đang tải...");
+    expect(html).not.toContain("Chưa đồng bộ");
 
     for (const sample of FORBIDDEN_SAMPLE_STRINGS) {
       expect(html).not.toContain(sample);

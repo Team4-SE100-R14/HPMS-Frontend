@@ -842,11 +842,10 @@ export default function ReceptionistDashboardPage({
                   <input
                     type="text"
                     inputMode="numeric"
-                    maxLength={12}
                     value={searchCccd}
                     aria-label="Tra cứu theo số CCCD"
                     onChange={(event) => {
-                      setSearchCccd(event.target.value.replace(/\D/g, ""));
+                      setSearchCccd(event.target.value.replace(/\D/g, "").slice(0, 12));
                       setSearchError("");
                     }}
                     onKeyDown={(event) => {
@@ -882,11 +881,10 @@ export default function ReceptionistDashboardPage({
                   <input
                     type="text"
                     inputMode="numeric"
-                    maxLength={10}
                     value={searchPhone}
                     aria-label="Tra cứu theo số điện thoại"
                     onChange={(event) => {
-                      setSearchPhone(event.target.value.replace(/\D/g, ""));
+                      setSearchPhone(event.target.value.replace(/\D/g, "").slice(0, 10));
                       setSearchError("");
                     }}
                     onKeyDown={(event) => {
@@ -1133,42 +1131,34 @@ export default function ReceptionistDashboardPage({
         <div className="min-w-0 space-y-5">
           {mode === "intake" ? (
             <div className="overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-clinical-xs">
-              <div className="border-b border-border-subtle bg-brand-surface/40 p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3.5">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-deep font-heading text-base font-bold text-surface shadow-clinical-xs">
-                      {activePatient?.fullName
-                        ? activePatient.fullName.slice(0, 1)
-                        : "?"}
-                    </div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-display text-lg font-bold text-text-primary">
-                          {activePatient?.fullName || "Chưa chọn bệnh nhân"}
-                        </h2>
-                        {activePatient && (
+              {activePatient && (
+                <div className="border-b border-border-subtle bg-brand-surface/40 p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3.5">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-deep font-heading text-base font-bold text-surface shadow-clinical-xs">
+                        {activePatient.fullName.slice(0, 1)}
+                      </div>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="font-display text-lg font-bold text-text-primary">
+                            {activePatient.fullName}
+                          </h2>
                           <span className="whitespace-nowrap rounded-full border border-brand-primary/30 bg-surface px-2.5 py-0.5 font-mono text-xs font-bold text-brand-deep">
                             {activePatient.patientId}
                           </span>
-                        )}
-                        {activePatient && (
                           <span className="whitespace-nowrap rounded-full border border-border-subtle bg-canvas px-2.5 py-0.5 font-mono text-[11px] font-semibold text-text-secondary">
                             {activePatient.healthRecordId}
                           </span>
-                        )}
-                      </div>
-                      {activePatient && (
+                        </div>
                         <p className="mt-1 text-xs text-text-secondary">
                           {formatPatientGender(activePatient.gender)} ·{" "}
                           {calculateAge(activePatient.dateOfBirth)} tuổi (Sinh{" "}
                           {activePatient.dateOfBirth}) · Đăng ký{" "}
                           {activePatient.registrationDate}
                         </p>
-                      )}
+                      </div>
                     </div>
-                  </div>
 
-                  {activePatient && (
                     <Tooltip content="Đổi sang bệnh nhân khác để tiếp nhận">
                       <Button
                         type="button"
@@ -1183,11 +1173,9 @@ export default function ReceptionistDashboardPage({
                         Đổi
                       </Button>
                     </Tooltip>
-                  )}
-                </div>
+                  </div>
 
-                {/* Masked Identity Summary with Audited Unmask */}
-                {activePatient && (
+                  {/* Masked Identity Summary with Audited Unmask */}
                   <div className="mt-4 space-y-2.5 border-t border-border-subtle/80 pt-3.5">
                     {unmaskError && (
                       <p
@@ -1248,8 +1236,8 @@ export default function ReceptionistDashboardPage({
                       </div>
                     </div>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
 
               {!activePatient ? (
                 <div className="p-8 text-center">
@@ -1620,7 +1608,6 @@ export default function ReceptionistDashboardPage({
                           }));
                         }}
                         placeholder="079xxxxxxxxx"
-                        maxLength={12}
                         aria-invalid={!!registerErrors.citizenId}
                         className={`font-mono ${
                           registerErrors.citizenId
@@ -1659,7 +1646,6 @@ export default function ReceptionistDashboardPage({
                           }));
                         }}
                         placeholder="090xxxxxxx"
-                        maxLength={10}
                         aria-invalid={!!registerErrors.phoneNumber}
                         className={`font-mono ${
                           registerErrors.phoneNumber
@@ -1680,8 +1666,10 @@ export default function ReceptionistDashboardPage({
                         onChange={(event) => {
                           setNewPatient({
                             ...newPatient,
-                            healthInsuranceNumber:
-                              event.target.value.toUpperCase(),
+                            healthInsuranceNumber: event.target.value
+                              .replace(/\s+/g, "")
+                              .toUpperCase()
+                              .slice(0, 20),
                           });
                           setRegisterErrors((prev) => ({
                             ...prev,
@@ -1689,7 +1677,6 @@ export default function ReceptionistDashboardPage({
                           }));
                         }}
                         placeholder="DN4791234567890"
-                        maxLength={20}
                         aria-invalid={!!registerErrors.healthInsuranceNumber}
                         className={`font-mono uppercase ${
                           registerErrors.healthInsuranceNumber
@@ -1790,7 +1777,6 @@ export default function ReceptionistDashboardPage({
                             }));
                           }}
                           placeholder="091xxxxxxx"
-                          maxLength={10}
                           aria-invalid={!!registerErrors.emergencyContactPhone}
                           className={`font-mono ${
                             registerErrors.emergencyContactPhone

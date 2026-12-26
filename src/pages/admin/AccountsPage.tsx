@@ -45,9 +45,6 @@ export function AccountsPage({
             ? "Quản lý tài khoản bệnh nhân"
             : "Quản lý tài khoản nhân viên"
         }
-        securityControls={{
-          openStaffDirectory: () => navigate(PATHS.ADMIN.STAFF_MFA),
-        }}
       />
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 p-4 lg:p-6">
         <div className="flex justify-end">

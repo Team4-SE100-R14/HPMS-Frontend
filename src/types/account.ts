@@ -113,6 +113,20 @@ export interface PatientAccountAdminResponse {
   mustChangePassword: boolean;
   lastLoginAt: ISODateTimeString | null;
   accountCreatedAt: ISODateTimeString | null;
+  phoneNumberMasked?: string | null;
+  citizenIdMasked?: string | null;
+}
+
+export interface PatientAccountListQuery {
+  status?: AdminAccountStatus;
+  q?: string;
+  page?: number;
+  size?: number;
+}
+
+export interface PatientAccountListResult {
+  items: PatientAccountAdminResponse[];
+  pagination: PaginationMeta;
 }
 
 export interface PatientTemporaryPasswordResponse {

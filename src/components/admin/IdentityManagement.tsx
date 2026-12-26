@@ -36,8 +36,8 @@ import {
 } from "@/components/ui/Icon";
 import { Notice } from "@/components/ui/Notice";
 import Pagination from "@/components/ui/Pagination";
+import RowActionMenu from "@/components/ui/RowActionMenu";
 import TextInput from "@/components/ui/TextInput";
-import Tooltip from "@/components/ui/Tooltip";
 import { useDepartments } from "@/hooks/useDepartments";
 import { adminAccountService } from "@/services/adminAccountService";
 import { getErrorMessage, isAbortError } from "@/services/apiError";
@@ -692,91 +692,62 @@ export default function IdentityManagement({
                           </td>
 
                           <td className={`${TD} whitespace-nowrap text-right`}>
-                            <div className="flex items-center justify-end gap-1">
-                              <Tooltip content="Xem & sửa hồ sơ nhân viên">
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingStaff(account)}
-                                  aria-label={`Xem và sửa hồ sơ ${account.fullName}`}
-                                  className="interactive-tactile flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-surface text-text-secondary shadow-clinical-xs transition-colors hover:border-brand-primary hover:bg-brand-surface hover:text-brand-deep"
-                                >
-                                  <Edit3 className="h-3.5 w-3.5" />
-                                </button>
-                              </Tooltip>
-
-                              <Tooltip
-                                content={
-                                  self
+                            <RowActionMenu
+                              ariaLabel={`Thao tác cho ${account.fullName}`}
+                              items={[
+                                {
+                                  id: "edit",
+                                  label: "Xem & sửa hồ sơ",
+                                  icon: <Edit3 className="h-3.5 w-3.5" />,
+                                  onClick: () => setEditingStaff(account),
+                                },
+                                {
+                                  id: "toggle-lock",
+                                  label:
+                                    account.status === "LOCKED"
+                                      ? "Mở khóa tài khoản"
+                                      : "Khóa tài khoản",
+                                  icon:
+                                    account.status === "LOCKED" ? (
+                                      <LockOpen className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <Lock className="h-3.5 w-3.5" />
+                                    ),
+                                  tone:
+                                    account.status === "LOCKED"
+                                      ? "default"
+                                      : "danger",
+                                  disabled: disableSecurityActions,
+                                  disabledReason: self
                                     ? "Không thể tự khóa tài khoản đang đăng nhập"
-                                    : !hasAccount
-                                      ? "Nhân viên chưa có tài khoản đăng nhập"
-                                      : account.status === "LOCKED"
-                                        ? "Mở khóa tài khoản"
-                                        : "Khóa tài khoản"
-                                }
-                              >
-                                <button
-                                  type="button"
-                                  disabled={disableSecurityActions}
-                                  onClick={() => {
+                                    : "Nhân viên chưa có tài khoản đăng nhập",
+                                  onClick: () => {
                                     if (account.status === "LOCKED") {
                                       setUnlockingStaff(account);
                                     } else {
                                       setLockingStaff(account);
                                     }
-                                  }}
-                                  aria-label={`${
-                                    account.status === "LOCKED"
-                                      ? "Mở khóa"
-                                      : "Khóa"
-                                  } tài khoản ${account.fullName}`}
-                                  className={`interactive-tactile flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border shadow-clinical-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                                    account.status === "LOCKED"
-                                      ? "border-normal/30 bg-normal-bg text-normal hover:bg-normal-bg/80"
-                                      : "border-border-subtle bg-surface text-text-secondary hover:border-critical-border hover:bg-critical-bg hover:text-critical"
-                                  }`}
-                                >
-                                  {account.status === "LOCKED" ? (
-                                    <LockOpen className="h-3.5 w-3.5" />
-                                  ) : (
-                                    <Lock className="h-3.5 w-3.5" />
-                                  )}
-                                </button>
-                              </Tooltip>
-
-                              <Tooltip
-                                content={
-                                  self
+                                  },
+                                },
+                                {
+                                  id: "reset-password",
+                                  label: "Đặt lại mật khẩu tạm thời",
+                                  icon: <RotateCcw className="h-3.5 w-3.5" />,
+                                  disabled: disableSecurityActions,
+                                  disabledReason: self
                                     ? "Không thể tự đặt lại mật khẩu từ màn hình quản trị"
-                                    : !hasAccount
-                                      ? "Nhân viên chưa có tài khoản đăng nhập"
-                                      : "Đặt lại mật khẩu tạm thời"
-                                }
-                              >
-                                <button
-                                  type="button"
-                                  disabled={disableSecurityActions}
-                                  onClick={() => setResetPasswordStaff(account)}
-                                  aria-label={`Đặt lại mật khẩu cho ${account.fullName}`}
-                                  className="interactive-tactile flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-surface text-text-secondary shadow-clinical-xs transition-colors hover:border-warning hover:bg-warning-bg hover:text-warning disabled:cursor-not-allowed disabled:opacity-40"
-                                >
-                                  <RotateCcw className="h-3.5 w-3.5" />
-                                </button>
-                              </Tooltip>
-
-                              <Tooltip
-                                content={
-                                  self
+                                    : "Nhân viên chưa có tài khoản đăng nhập",
+                                  onClick: () => setResetPasswordStaff(account),
+                                },
+                                {
+                                  id: "reset-mfa",
+                                  label: "Đặt lại xác thực 2 bước (MFA)",
+                                  icon: <KeyRound className="h-3.5 w-3.5" />,
+                                  disabled: disableSecurityActions,
+                                  disabledReason: self
                                     ? "Không thể tự đặt lại MFA cho chính mình"
-                                    : !hasAccount
-                                      ? "Nhân viên chưa có tài khoản đăng nhập"
-                                      : "Đặt lại xác thực 2 bước (MFA)"
-                                }
-                              >
-                                <button
-                                  type="button"
-                                  disabled={disableSecurityActions}
-                                  onClick={() =>
+                                    : "Nhân viên chưa có tài khoản đăng nhập",
+                                  onClick: () =>
                                     setMfaResetTarget({
                                       type: "staff",
                                       code: account.staffId,
@@ -789,15 +760,10 @@ export default function IdentityManagement({
                                       recoveryCodesRemaining:
                                         account.recoveryCodesRemaining,
                                       isSelf: self,
-                                    })
-                                  }
-                                  aria-label={`Đặt lại MFA cho ${account.fullName}`}
-                                  className="interactive-tactile flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border border-border-subtle bg-surface text-text-secondary shadow-clinical-xs transition-colors hover:border-role-paraclinical-border hover:bg-role-paraclinical-bg hover:text-role-paraclinical disabled:cursor-not-allowed disabled:opacity-40"
-                                >
-                                  <KeyRound className="h-3.5 w-3.5" />
-                                </button>
-                              </Tooltip>
-                            </div>
+                                    }),
+                                },
+                              ]}
+                            />
                           </td>
                         </tr>
                       );

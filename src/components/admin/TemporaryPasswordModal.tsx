@@ -3,6 +3,7 @@ import { SecurityAlert } from "@/components/security/SecurityDialog";
 import Button from "@/components/ui/Button";
 import { Check, Copy, KeyRound } from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
+import { copyTextToClipboard } from "@/utils/clipboard";
 
 export interface TemporaryPasswordModalProps {
   title: string;
@@ -29,14 +30,11 @@ export function TemporaryPasswordModal({
 
   const handleCopy = async () => {
     setCopyError("");
-    try {
-      if (!navigator.clipboard?.writeText) {
-        setCopyError("Trình duyệt không hỗ trợ sao chép tự động. Vui lòng bôi đen và sao chép thủ công.");
-        return;
-      }
-      await navigator.clipboard.writeText(temporaryPassword);
+    const ok = await copyTextToClipboard(temporaryPassword);
+    if (ok) {
       setCopied(true);
-    } catch {
+    } else {
+      setCopied(false);
       setCopyError("Không thể sao chép tự động. Vui lòng bôi đen mật khẩu và sao chép thủ công.");
     }
   };

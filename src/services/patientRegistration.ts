@@ -44,10 +44,16 @@ function mapRegistrationFieldErrors(
 export async function registerPatientAccount(
   request: PatientRegistrationRequest,
 ): Promise<PatientRegistrationResult> {
+  const sanitizedRequest: PatientRegistrationRequest = {
+    patientCode: request.patientCode.trim(),
+    citizenId: request.citizenId.replace(/\s+/g, ""),
+    dateOfBirth: request.dateOfBirth.trim(),
+    password: request.password,
+  };
   try {
     const data = await httpClient.post<PatientAccountResponse>(
       "/v1/public/patient-accounts",
-      request,
+      sanitizedRequest,
       {
         skipAuth: true,
         skipRefresh: true,

@@ -17,6 +17,13 @@ interface AiReportMonthlyMetricsProps {
   onRetry?: () => void;
 }
 
+function formatMoMDelta(current: number, previous: number | undefined): string | null {
+  if (previous === undefined || previous === 0) return null;
+  const pct = ((current - previous) / previous) * 100;
+  const sign = pct > 0 ? "+" : "";
+  return `${sign}${pct.toFixed(1).replace(".", ",")}%`;
+}
+
 export default function AiReportMonthlyMetrics({
   selectedMonth,
   monthlyMetrics,
@@ -131,38 +138,79 @@ export default function AiReportMonthlyMetrics({
                     </tr>
                   </thead>
                   <tbody>
-                    {months.map((m) => (
-                      <tr key={m.reportMonth} className={TR_HOVER}>
-                        <td
-                          className={`${TD} font-heading font-semibold text-text-primary`}
+                    {months.map((m, idx) => {
+                      const prev = months[idx + 1];
+                      const isPrimary = m.reportMonth === selectedMonth || idx === 0;
+                      const outpatientDelta = formatMoMDelta(
+                        m.totalOutpatientVisits,
+                        prev?.totalOutpatientVisits,
+                      );
+                      const admissionDelta = formatMoMDelta(
+                        m.totalInpatientAdmissions,
+                        prev?.totalInpatientAdmissions,
+                      );
+                      const rxDelta = formatMoMDelta(
+                        m.totalLockedPrescriptions,
+                        prev?.totalLockedPrescriptions,
+                      );
+                      return (
+                        <tr
+                          key={m.reportMonth}
+                          className={`${TR_HOVER} ${isPrimary ? "bg-brand-surface/35" : ""}`}
                         >
-                          {formatMonthLabelVi(m.reportMonth)}
-                        </td>
-                        <td className={`${TD} font-mono`}>
-                          {formatIntegerVi(m.totalOutpatientVisits)}
-                        </td>
-                        <td className={`${TD} font-mono`}>
-                          {formatIntegerVi(m.emergencyVisits)}
-                        </td>
-                        <td className={`${TD} font-mono`}>
-                          {formatIntegerVi(m.totalInpatientAdmissions)}
-                        </td>
-                        <td className={`${TD} font-mono`}>
-                          {formatIntegerVi(m.totalInpatientDischarges)}
-                        </td>
-                        <td className={`${TD} font-mono`}>
-                          {m.bedOccupancyRate != null
-                            ? formatPercentVi(m.bedOccupancyRate)
-                            : "—"}
-                        </td>
-                        <td className={`${TD} font-mono`}>
-                          {formatIntegerVi(m.totalLockedPrescriptions)}
-                        </td>
-                        <td className={`${TD} font-mono`}>
-                          {formatIntegerVi(m.safetyOverrideCount)}
-                        </td>
-                      </tr>
-                    ))}
+                          <td
+                            className={`${TD} font-heading font-semibold text-text-primary`}
+                          >
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span>{formatMonthLabelVi(m.reportMonth)}</span>
+                              {isPrimary && (
+                                <span className="rounded-full bg-brand-surface px-2 py-0.5 text-[10px] font-bold text-brand-deep">
+                                  Tháng chính
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className={`${TD} font-mono`}>
+                            <div>{formatIntegerVi(m.totalOutpatientVisits)}</div>
+                            {outpatientDelta && (
+                              <div className="text-[11px] text-text-muted">
+                                {outpatientDelta}
+                              </div>
+                            )}
+                          </td>
+                          <td className={`${TD} font-mono`}>
+                            {formatIntegerVi(m.emergencyVisits)}
+                          </td>
+                          <td className={`${TD} font-mono`}>
+                            <div>{formatIntegerVi(m.totalInpatientAdmissions)}</div>
+                            {admissionDelta && (
+                              <div className="text-[11px] text-text-muted">
+                                {admissionDelta}
+                              </div>
+                            )}
+                          </td>
+                          <td className={`${TD} font-mono`}>
+                            {formatIntegerVi(m.totalInpatientDischarges)}
+                          </td>
+                          <td className={`${TD} font-mono`}>
+                            {m.bedOccupancyRate != null
+                              ? formatPercentVi(m.bedOccupancyRate)
+                              : "—"}
+                          </td>
+                          <td className={`${TD} font-mono`}>
+                            <div>{formatIntegerVi(m.totalLockedPrescriptions)}</div>
+                            {rxDelta && (
+                              <div className="text-[11px] text-text-muted">
+                                {rxDelta}
+                              </div>
+                            )}
+                          </td>
+                          <td className={`${TD} font-mono`}>
+                            {formatIntegerVi(m.safetyOverrideCount)}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

@@ -73,6 +73,8 @@ export const CheckCircle2 = createIcon([
   ["path", { d: "m9 12 2 2 4-4" }],
 ]);
 
+export const ChevronDown = createIcon([["path", { d: "m6 9 6 6 6-6" }]]);
+
 export const ChevronLeft = createIcon([["path", { d: "m15 18-6-6 6-6" }]]);
 
 export const ChevronRight = createIcon([["path", { d: "m9 18 6-6-6-6" }]]);
