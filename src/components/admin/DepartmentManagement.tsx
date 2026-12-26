@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/Icon";
 import { Notice } from "@/components/ui/Notice";
 import RowActionMenu from "@/components/ui/RowActionMenu";
+import { LoadingState } from "@/components/ui/Spinner";
 import TextInput from "@/components/ui/TextInput";
 import { useToast } from "@/components/ui/useToast";
 import { invalidateDepartmentCache } from "@/hooks/useDepartments";
@@ -256,11 +257,12 @@ export default function DepartmentManagement() {
           <tbody>
             {loading ? (
               <tr>
-                <td
-                  colSpan={7}
-                  className="px-4 py-12 text-center text-xs text-text-muted"
-                >
-                  Đang tải danh sách khoa/phòng…
+                <td colSpan={7} className="px-4">
+                  <LoadingState
+                    compact
+                    size="sm"
+                    label="Đang tải danh sách khoa/phòng…"
+                  />
                 </td>
               </tr>
             ) : list.items.length === 0 ? (
@@ -297,8 +299,7 @@ export default function DepartmentManagement() {
                   </td>
                   <td className={`${TD} whitespace-nowrap`}>
                     {department.hasBeds ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-surface px-2.5 py-0.5 text-[11px] font-semibold text-brand-deep">
-                        <Bed className="h-3 w-3" />
+                      <span className="inline-flex rounded-full bg-brand-surface px-2.5 py-0.5 text-[11px] font-semibold text-brand-deep">
                         Có · {department.bedCount} giường
                       </span>
                     ) : (

@@ -5,6 +5,7 @@ import Button from "@/components/ui/Button";
 import FieldLabel from "@/components/ui/FieldLabel";
 import { Bed, RefreshCw, X } from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
+import { LoadingState } from "@/components/ui/Spinner";
 import TextInput from "@/components/ui/TextInput";
 import {
   ApiError,
@@ -233,11 +234,12 @@ export function DepartmentBedsModal({
               <tbody>
                 {loading ? (
                   <tr>
-                    <td
-                      colSpan={4}
-                      className="px-4 py-10 text-center text-xs text-text-muted"
-                    >
-                      Đang tải danh sách giường bệnh…
+                    <td colSpan={4} className="px-4">
+                      <LoadingState
+                        compact
+                        size="sm"
+                        label="Đang tải danh sách giường bệnh…"
+                      />
                     </td>
                   </tr>
                 ) : list.beds.length === 0 ? (

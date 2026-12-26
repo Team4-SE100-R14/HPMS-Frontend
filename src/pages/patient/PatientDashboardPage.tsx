@@ -9,6 +9,7 @@ import {
   type SessionSecurityControls,
 } from "@/components/layout/SessionSecurityMenu";
 import Button from "@/components/ui/Button";
+import { LoadingState } from "@/components/ui/Spinner";
 import {
   AlertCircle,
   Bed,
@@ -227,16 +228,7 @@ function PortalSectionShell({
 }
 
 function ListSkeleton() {
-  return (
-    <div className="space-y-3" aria-busy="true">
-      {[0, 1, 2].map((item) => (
-        <div
-          key={item}
-          className="h-20 animate-pulse rounded-xl bg-subsurface"
-        />
-      ))}
-    </div>
-  );
+  return <LoadingState compact size="md" label="Đang tải dữ liệu…" />;
 }
 
 function EmptyMessage({ message }: { message: string }) {

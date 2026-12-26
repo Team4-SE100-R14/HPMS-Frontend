@@ -15,6 +15,7 @@ import {
   Users,
 } from "@/components/ui/Icon"
 import { Notice } from "@/components/ui/Notice"
+import { LoadingState } from "@/components/ui/Spinner"
 import {
   adminAccountService,
   ALL_DEPARTMENTS_SCOPE,
@@ -23,6 +24,7 @@ import {
   isAbortError,
   reportService,
 } from "@/services"
+import { clearApiCache } from "@/services/apiCache"
 import type { StaffRole } from "@/types/account"
 import type {
   AuditLogItem,
@@ -261,7 +263,10 @@ export default function AdminOverviewPanel({
           size="sm"
           variant="secondary"
           disabled={anyLoading}
-          onClick={() => setReloadNonce((n) => n + 1)}
+          onClick={() => {
+            clearApiCache()
+            setReloadNonce((n) => n + 1)
+          }}
         >
           <RefreshCw
             aria-hidden="true"
@@ -421,11 +426,12 @@ export default function AdminOverviewPanel({
             <tbody>
               {bedLoading ? (
                 <tr>
-                  <td
-                    colSpan={6}
-                    className="px-5 py-8 text-center text-sm text-text-muted"
-                  >
-                    Đang tải công suất giường…
+                  <td colSpan={6} className="px-5">
+                    <LoadingState
+                      compact
+                      size="sm"
+                      label="Đang tải công suất giường…"
+                    />
                   </td>
                 </tr>
               ) : !bedReport ||
@@ -525,9 +531,11 @@ export default function AdminOverviewPanel({
               </Notice>
             </div>
           ) : staffLoading ? (
-            <div className="px-5 py-8 text-center text-sm text-text-muted">
-              Đang tải thống kê nhân sự…
-            </div>
+            <LoadingState
+              compact
+              size="sm"
+              label="Đang tải thống kê nhân sự…"
+            />
           ) : (
             <div className="divide-y divide-border-subtle">
               {ROLE_BREAKDOWN_META.map(({ role, label }) => {
@@ -582,9 +590,11 @@ export default function AdminOverviewPanel({
               </Notice>
             </div>
           ) : auditLoading ? (
-            <div className="px-5 py-8 text-center text-sm text-text-muted">
-              Đang tải nhật ký hôm nay…
-            </div>
+            <LoadingState
+              compact
+              size="sm"
+              label="Đang tải nhật ký hôm nay…"
+            />
           ) : !audit || audit.items.length === 0 ? (
             <div className="px-5 py-8 text-center text-sm text-text-muted">
               Chưa có hoạt động nào được ghi nhận hôm nay.

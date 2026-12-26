@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react"
 import Button from "@/components/ui/Button"
 import NamedIcon, { type IconName } from "@/components/ui/NamedIcon"
+import { LoadingState } from "@/components/ui/Spinner"
 import Tooltip from "@/components/ui/Tooltip"
 import type { ReportFormat } from "@/types/analytics"
 import { formatIntegerVi, formatPercentVi } from "@/utils/reports"
@@ -67,13 +68,8 @@ export function ReportLoadingState({
   message?: string
 }) {
   return (
-    <section
-      className="rounded-xl border border-border-subtle bg-surface px-6 py-16 text-center shadow-clinical-xs"
-      role="status"
-      aria-live="polite"
-    >
-      <div className="mx-auto size-8 animate-spin rounded-full border-3 border-brand-primary/25 border-t-brand-primary" />
-      <p className="mt-3 text-sm font-medium text-text-secondary">{message}</p>
+    <section className="rounded-xl border border-border-subtle bg-surface px-6 py-10 shadow-clinical-xs">
+      <LoadingState label={message} size="lg" />
     </section>
   )
 }
@@ -129,17 +125,17 @@ export function ReportKpi({
           {label}
         </div>
         {icon ? (
-          <span className="shrink-0 rounded-lg bg-subsurface p-1.5 text-text-muted transition-all duration-200 group-hover:scale-110 group-hover:bg-brand-surface group-hover:text-brand-deep">
+          <span className="shrink-0 rounded-lg bg-subsurface p-1.5 text-text-muted transition-colors duration-200 group-hover:bg-brand-surface group-hover:text-brand-deep">
             {icon}
           </span>
         ) : (
           <span
-            className={`mt-1 size-2.5 shrink-0 rounded-full transition-transform duration-200 group-hover:scale-125 ${toneBar}`}
+            className={`mt-1 size-2.5 shrink-0 rounded-full ${toneBar}`}
           />
         )}
       </div>
       <div
-        className={`mt-2 origin-left font-heading text-[26px] font-bold leading-[1.2] tracking-tight tabular-nums transition-transform duration-200 group-hover:scale-105 ${valueColor}`}
+        className={`mt-2 font-heading text-[26px] font-bold leading-[1.2] tracking-tight tabular-nums ${valueColor}`}
       >
         {value}
       </div>
@@ -335,9 +331,9 @@ export function OutcomeChart({
                 type="button"
                 onMouseEnter={() => setActiveIdx(idx)}
                 onMouseLeave={() => setActiveIdx(null)}
-                className={`grid w-full grid-cols-[auto_1fr_auto] items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-all duration-200 ${
+                className={`grid w-full grid-cols-[auto_1fr_auto] items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors duration-150 ${
                   isActive
-                    ? "scale-[1.03] border-brand-primary/40 bg-brand-surface/70 shadow-clinical-xs"
+                    ? "border-brand-primary/40 bg-brand-surface/70 shadow-clinical-xs"
                     : activeIdx !== null
                       ? "border-transparent opacity-60"
                       : "border-transparent hover:bg-canvas"
@@ -402,9 +398,9 @@ export function BarList({
               key={row.label}
               onMouseEnter={() => setHoveredIndex(index)}
               onMouseLeave={() => setHoveredIndex(null)}
-              className={`-mx-2 cursor-pointer rounded-xl border px-3 py-2.5 transition-all duration-200 ${
+              className={`cursor-pointer rounded-xl border px-3 py-2.5 transition-colors duration-150 ${
                 isHovered
-                  ? "scale-[1.02] border-brand-primary/35 bg-brand-surface/45 shadow-clinical-xs"
+                  ? "border-brand-primary/35 bg-brand-surface/45 shadow-clinical-xs"
                   : isDimmed
                     ? "border-transparent opacity-65"
                     : "border-transparent hover:bg-canvas"
@@ -419,9 +415,9 @@ export function BarList({
                   {row.label}
                 </span>
                 <strong
-                  className={`origin-right font-mono tabular-nums transition-transform duration-200 ${
+                  className={`font-mono tabular-nums transition-colors duration-150 ${
                     isHovered
-                      ? "scale-110 text-brand-deep"
+                      ? "text-brand-deep"
                       : "text-text-primary"
                   }`}
                 >
@@ -431,7 +427,7 @@ export function BarList({
               <div className="h-3 overflow-hidden rounded-full bg-subsurface">
                 <div
                   className={`admin-bar-fill h-full rounded-full ${row.color} ${
-                    isHovered ? "scale-y-125 brightness-110 shadow-sm" : ""
+                    isHovered ? "brightness-105" : ""
                   }`}
                   style={{
                     width: `${Math.min(100, Math.max(0, row.percent))}%`,

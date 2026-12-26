@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Favicon from "@/components/ui/Favicon";
-import NamedIcon, { type IconName } from "@/components/ui/NamedIcon";
 import Tooltip from "@/components/ui/Tooltip";
 import SessionSecurityMenu, {
   type SessionSecurityControls,
@@ -19,89 +18,76 @@ export interface TopNavProps {
 
 const ROLE_META: Record<
   string,
-  { label: string; badge: string; icon: IconName; desc: string }
+  { label: string; badge: string; desc: string }
 > = {
   admin: {
     label: "Quản trị",
     badge: "bg-role-admin-bg text-role-admin border-role-admin-border",
-    icon: "shield-check",
     desc: "Quản lý tài khoản, xem báo cáo và nhật ký kiểm toán.",
   },
   Admin: {
     label: "Quản trị",
     badge: "bg-role-admin-bg text-role-admin border-role-admin-border",
-    icon: "shield-check",
     desc: "Quản lý tài khoản, xem báo cáo và nhật ký kiểm toán.",
   },
   physician: {
     label: "Bác sĩ",
     badge: "bg-role-doctor-bg text-role-doctor border-role-doctor-border",
-    icon: "stethoscope",
     desc: "Vai trò Bác sĩ: Khám bệnh, chẩn đoán ICD-10, ra y lệnh CLS và kê đơn thuốc.",
   },
   BacSi: {
     label: "Bác sĩ",
     badge: "bg-role-doctor-bg text-role-doctor border-role-doctor-border",
-    icon: "stethoscope",
     desc: "Vai trò Bác sĩ: Khám bệnh, chẩn đoán ICD-10, ra y lệnh CLS và kê đơn thuốc.",
   },
   nurse: {
     label: "Điều dưỡng",
     badge: "bg-role-nurse-bg text-role-nurse border-role-nurse-border",
-    icon: "heart-pulse",
     desc: "Vai trò Điều dưỡng: Nhập và theo dõi sinh hiệu tại giường, quản lý giường bệnh.",
   },
   DieuDuong: {
     label: "Điều dưỡng",
     badge: "bg-role-nurse-bg text-role-nurse border-role-nurse-border",
-    icon: "heart-pulse",
     desc: "Vai trò Điều dưỡng: Nhập và theo dõi sinh hiệu tại giường, quản lý giường bệnh.",
   },
   paraclinical_tech: {
     label: "KTV Cận lâm sàng",
     badge:
       "bg-role-paraclinical-bg text-role-paraclinical border-role-paraclinical-border",
-    icon: "flask",
     desc: "Vai trò KTV: Tiếp nhận mẫu, phân tích xét nghiệm, tải ảnh chẩn đoán và trả kết quả.",
   },
   KyThuatVienCLS: {
     label: "KTV Cận lâm sàng",
     badge:
       "bg-role-paraclinical-bg text-role-paraclinical border-role-paraclinical-border",
-    icon: "flask",
     desc: "Vai trò KTV: Tiếp nhận mẫu, phân tích xét nghiệm, tải ảnh chẩn đoán và trả kết quả.",
   },
   receptionist: {
     label: "Tiếp đón",
     badge:
       "bg-role-receptionist-bg text-role-receptionist border-role-receptionist-border",
-    icon: "id-card",
     desc: "Vai trò Tiếp đón: Tiếp nhận bệnh nhân, phân loại ưu tiên cấp cứu và điều phối hàng đợi.",
   },
   TiepDon: {
     label: "Tiếp đón",
     badge:
       "bg-role-receptionist-bg text-role-receptionist border-role-receptionist-border",
-    icon: "id-card",
     desc: "Vai trò Tiếp đón: Tiếp nhận bệnh nhân, phân loại ưu tiên cấp cứu và điều phối hàng đợi.",
   },
   NhanVienTiepDon: {
     label: "Tiếp đón",
     badge:
       "bg-role-receptionist-bg text-role-receptionist border-role-receptionist-border",
-    icon: "id-card",
     desc: "Vai trò Tiếp đón: Tiếp nhận bệnh nhân, phân loại ưu tiên cấp cứu và điều phối hàng đợi.",
   },
   patient: {
     label: "Bệnh nhân",
     badge: "bg-role-patient-bg text-role-patient border-role-patient-border",
-    icon: "user-check",
     desc: "Cổng Bệnh nhân: Xem hồ sơ sức khỏe, kết quả khám và cập nhật thông tin cá nhân.",
   },
   Patient: {
     label: "Bệnh nhân",
     badge: "bg-role-patient-bg text-role-patient border-role-patient-border",
-    icon: "user-check",
     desc: "Cổng Bệnh nhân: Xem hồ sơ sức khỏe, kết quả khám và cập nhật thông tin cá nhân.",
   },
 };
@@ -167,9 +153,8 @@ export function TopNav({
         {/* Role badge */}
         <Tooltip content={meta.desc} position="bottom">
           <span
-            className={`label-ui hidden cursor-help items-center gap-1.5 rounded-full border px-2.5 py-1 sm:inline-flex ${meta.badge}`}
+            className={`label-ui hidden cursor-help items-center rounded-full border px-2.5 py-1 sm:inline-flex ${meta.badge}`}
           >
-            <NamedIcon name={meta.icon} className="size-3.5" />
             {meta.label}
           </span>
         </Tooltip>

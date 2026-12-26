@@ -4,6 +4,7 @@ import FieldLabel from "@/components/ui/FieldLabel"
 import NamedIcon from "@/components/ui/NamedIcon"
 import { Notice } from "@/components/ui/Notice"
 import Pagination from "@/components/ui/Pagination"
+import { LoadingState } from "@/components/ui/Spinner"
 import { useReportExport, type ReportExportCallback } from "@/hooks/useReportExport"
 import {
   ALL_DEPARTMENTS_SCOPE,
@@ -372,11 +373,12 @@ export default function BedCapacityReport({
                   <tbody>
                     {historyLoading ? (
                       <tr>
-                        <td
-                          className="px-5 py-8 text-center text-sm text-text-muted"
-                          colSpan={8}
-                        >
-                          Đang tải lịch sử sử dụng giường...
+                        <td className="px-5" colSpan={8}>
+                          <LoadingState
+                            compact
+                            size="sm"
+                            label="Đang tải lịch sử sử dụng giường…"
+                          />
                         </td>
                       </tr>
                     ) : historyItems.length === 0 ? (

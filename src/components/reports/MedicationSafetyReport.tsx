@@ -5,6 +5,7 @@ import NamedIcon from "@/components/ui/NamedIcon"
 import { Notice } from "@/components/ui/Notice"
 import Pagination from "@/components/ui/Pagination"
 import TextInput from "@/components/ui/TextInput"
+import { usePreserveInputFocus } from "@/hooks/usePreserveInputFocus"
 import { useReportExport, type ReportExportCallback } from "@/hooks/useReportExport"
 import {
   isAbortError,
@@ -83,6 +84,11 @@ export default function MedicationSafetyReport({
     medication: "",
   }))
   const [validationError, setValidationError] = useState<string | null>(null)
+  const {
+    onFocusCapture: handleFilterFocusCapture,
+    preserveOnMouseDown: preserveFilterFocusOnMouseDown,
+    restoreFocus: restoreFilterFocus,
+  } = usePreserveInputFocus()
   const [reloadNonce, setReloadNonce] = useState(0)
 
   const requestKey = `${applied.from}|${applied.to}|${(applied.severity ?? []).join(",")}|${applied.doctorId ?? ""}|${applied.medication ?? ""}|${reloadNonce}`
@@ -144,6 +150,7 @@ export default function MedicationSafetyReport({
 
   const submitFilters = (event?: FormEvent) => {
     event?.preventDefault()
+    restoreFilterFocus()
     const error = validateReportDateRange(from, to)
     if (error) {
       setValidationError(error)
@@ -288,7 +295,11 @@ export default function MedicationSafetyReport({
       />
 
       <ReportFilterBar>
-        <form onSubmit={submitFilters} className="space-y-4">
+        <form
+          onSubmit={submitFilters}
+          onFocusCapture={handleFilterFocusCapture}
+          className="space-y-4"
+        >
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
             <div>
               <FieldLabel htmlFor="rpt06-from">Từ ngày</FieldLabel>
@@ -344,7 +355,12 @@ export default function MedicationSafetyReport({
                 placeholder="VD: Warfarin, Amoxicillin..."
               />
             </div>
-            <Button type="submit" variant="report" disabled={loading}>
+            <Button
+              type="submit"
+              variant="report"
+              onMouseDown={preserveFilterFocusOnMouseDown}
+              disabled={loading}
+            >
               Tạo báo cáo
             </Button>
           </div>
@@ -528,13 +544,16 @@ export default function MedicationSafetyReport({
               />
             </ReportPanel>
 
-            <ReportPanel title="Tuân thủ theo bác sĩ">
+            <ReportPanel
+              title="Tuân thủ theo bác sĩ"
+              subtitle="Tỷ lệ bác sĩ thực hiện kiểm tra an toàn thuốc trước khi khóa đơn"
+            >
               <table className="w-full min-w-[600px]">
                 <thead>
                   <tr className="bg-subsurface">
                     <th className={TH}>Bác sĩ</th>
                     <th className={`${TH} text-right`}>Đơn khóa</th>
-                    <th className={`${TH} text-right`}>Thiếu KT</th>
+                    <th className={`${TH} text-right`}>Thiếu kiểm tra</th>
                     <th className={`${TH} text-right`}>Ghi đè</th>
                     <th className={`${TH} text-right`}>Tuân thủ</th>
                   </tr>

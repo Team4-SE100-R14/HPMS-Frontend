@@ -85,7 +85,7 @@ export default function AiReportMonthlyMetrics({
               label="Nhập viện / Xuất viện"
               value={`${formatIntegerVi(primary.totalInpatientAdmissions)} / ${formatIntegerVi(primary.totalInpatientDischarges)}`}
               tone="green"
-              note={`LOS TB: ${primary.averageLengthOfStayDays != null ? formatDaysVi(primary.averageLengthOfStayDays) : "—"}`}
+              note={`Nằm viện TB: ${primary.averageLengthOfStayDays != null ? formatDaysVi(primary.averageLengthOfStayDays) : "—"}`}
               icon={<Bed aria-hidden="true" className="size-4" />}
             />
             <ReportKpi

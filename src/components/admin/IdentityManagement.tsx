@@ -37,6 +37,7 @@ import {
 import { Notice } from "@/components/ui/Notice";
 import Pagination from "@/components/ui/Pagination";
 import RowActionMenu from "@/components/ui/RowActionMenu";
+import { LoadingState } from "@/components/ui/Spinner";
 import TextInput from "@/components/ui/TextInput";
 import { useDepartments } from "@/hooks/useDepartments";
 import { adminAccountService } from "@/services/adminAccountService";
@@ -88,12 +89,20 @@ export default function IdentityManagement({
 }: IdentityManagementProps) {
   const [internalTab, setInternalTab] = useState<IdentityTab>(initialTab);
   const activeTab = onTabChange ? initialTab : internalTab;
+  const [visitedSubTabs, setVisitedSubTabs] = useState<ReadonlySet<IdentityTab>>(
+    () => new Set<IdentityTab>([activeTab]),
+  );
+  const effectiveSubTabs = visitedSubTabs.has(activeTab)
+    ? visitedSubTabs
+    : new Set<IdentityTab>([...visitedSubTabs, activeTab]);
 
   const handleTabSwitch = (nextTab: IdentityTab) => {
-    if (nextTab === "staff" && activeTab !== "staff") {
-      setLoading(true);
-      setListError("");
-    }
+    setVisitedSubTabs((prev) => {
+      if (prev.has(nextTab)) return prev;
+      const next = new Set(prev);
+      next.add(nextTab);
+      return next;
+    });
     if (!onTabChange) {
       setInternalTab(nextTab);
     }
@@ -368,10 +377,21 @@ export default function IdentityManagement({
           </button>
         </div>
 
-        {activeTab === "patient" ? (
-          <PatientAccountPanel currentUser={actor} />
-        ) : (
-          <div className="space-y-6">
+        {effectiveSubTabs.has("patient") && (
+          <div
+            className={activeTab === "patient" ? "animate-fade-in" : "hidden"}
+            aria-hidden={activeTab !== "patient"}
+          >
+            <PatientAccountPanel currentUser={actor} />
+          </div>
+        )}
+        {effectiveSubTabs.has("staff") && (
+          <div
+            className={
+              activeTab === "staff" ? "animate-fade-in space-y-6" : "hidden"
+            }
+            aria-hidden={activeTab !== "staff"}
+          >
             {notice && (
               <Notice tone="info">
                 <div className="flex items-start justify-between gap-4">
@@ -547,13 +567,14 @@ export default function IdentityManagement({
                   </tr>
                 </thead>
                 <tbody>
-                  {loading ? (
+                  {loading && accountsList.length === 0 ? (
                     <tr>
-                      <td
-                        colSpan={8}
-                        className="px-4 py-12 text-center text-xs text-text-muted"
-                      >
-                        Đang tải danh sách tài khoản nhân viên…
+                      <td colSpan={8} className="px-4">
+                        <LoadingState
+                          compact
+                          size="sm"
+                          label="Đang tải danh sách tài khoản nhân viên…"
+                        />
                       </td>
                     </tr>
                   ) : accountsList.length === 0 ? (
@@ -569,7 +590,6 @@ export default function IdentityManagement({
                   ) : (
                     accountsList.map((account) => {
                       const roleMeta = STAFF_ROLE_META[account.role];
-                      const RoleIcon = roleMeta.icon;
                       const statusMeta = ACCOUNT_STATUS_META[account.status];
                       const self = isSelfAccount(account);
                       const hasAccount = account.status !== "NO_ACCOUNT";
@@ -619,9 +639,8 @@ export default function IdentityManagement({
 
                           <td className={`${TD} whitespace-nowrap`}>
                             <span
-                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${roleMeta.badgeClass}`}
+                              className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${roleMeta.badgeClass}`}
                             >
-                              <RoleIcon className="h-3.5 w-3.5 shrink-0" />
                               {roleMeta.label}
                             </span>
                           </td>

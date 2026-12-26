@@ -363,6 +363,173 @@ export function formatDiffScalar(value: unknown): string {
   return JSON.stringify(value);
 }
 
+const AUDIT_FIELD_LABELS: Readonly<Record<string, string>> = {
+  status: "Trạng thái",
+  encounterId: "Mã lượt khám",
+  safetyCheckId: "Mã kiểm tra an toàn thuốc",
+  prescriptionId: "Mã đơn thuốc",
+  patientId: "Mã bệnh nhân",
+  patientCode: "Mã bệnh nhân",
+  staffId: "Mã nhân viên",
+  userId: "Mã tài khoản",
+  username: "Tên đăng nhập",
+  fullName: "Họ và tên",
+  role: "Vai trò",
+  departmentCode: "Mã khoa / phòng",
+  departmentCodes: "Khoa / Phòng phụ trách",
+  departmentName: "Tên khoa / phòng",
+  departmentType: "Loại khoa / phòng",
+  hasBeds: "Quản lý giường bệnh",
+  isActive: "Trạng thái hoạt động",
+  active: "Trạng thái hoạt động",
+  bedId: "Mã giường",
+  roomNumber: "Số phòng",
+  bedStatus: "Trạng thái giường",
+  inpatientId: "Mã bệnh án nội trú",
+  orderId: "Mã phiếu chỉ định CLS",
+  detailId: "Mã chi tiết CLS",
+  attachmentId: "Mã tệp đính kèm",
+  phoneNumber: "Số điện thoại",
+  address: "Địa chỉ",
+  citizenId: "Số CCCD",
+  cccd: "Số CCCD",
+  healthInsuranceNumber: "Số thẻ BHYT",
+  emergencyContactName: "Người liên hệ khẩn cấp",
+  emergencyContactPhone: "SĐT liên hệ khẩn cấp",
+  attributes: "Thông tin đã mở xem",
+  attribute: "Thông tin đã mở xem",
+  reason: "Lý do",
+  note: "Ghi chú",
+  clinicalJustification: "Giải trình lâm sàng",
+  format: "Định dạng xuất",
+  reportCode: "Loại báo cáo",
+  sha256: "Mã kiểm chứng SHA-256",
+  mfaEnabled: "Bật xác thực 2 bước (MFA)",
+  mfaEnrolled: "Đã thiết lập MFA",
+  mustChangePassword: "Yêu cầu đổi mật khẩu",
+  avatarKey: "Ảnh đại diện",
+  systemDecision: "Kết quả kiểm tra an toàn",
+  transferId: "Mã phiếu chuyển viện",
+  vitalsId: "Mã bản ghi sinh hiệu",
+  alertId: "Mã cảnh báo y tế",
+};
+
+const AUDIT_VALUE_LABELS: Readonly<Record<string, string>> = {
+  DRAFT: "Nháp",
+  LOCKED: "Đã khóa",
+  ACTIVE: "Đang hoạt động",
+  INACTIVE: "Ngừng hoạt động",
+  COMPLETED: "Hoàn tất",
+  CANCELLED: "Đã hủy",
+  IN_PROGRESS: "Đang thực hiện",
+  WAITING: "Đang chờ",
+  AVAILABLE: "Sẵn sàng",
+  OCCUPIED: "Đang sử dụng",
+  PENDING_DISINFECTION: "Chờ khử khuẩn",
+  MAINTENANCE: "Đang bảo trì",
+  ALLOW: "An toàn",
+  SAFE: "An toàn",
+  WARNING: "Cảnh báo",
+  BLOCK: "Chặn kê đơn",
+  BLOCKED: "Chặn kê đơn",
+  CITIZEN_ID: "Số CCCD",
+  PHONE_NUMBER: "Số điện thoại",
+  EMERGENCY_CONTACT_PHONE: "SĐT liên hệ khẩn cấp",
+  MASKED: "Đang che (MASKED)",
+  UNMASKED: "Đã mở xem (UNMASKED)",
+  SUCCESS: "Thành công",
+  FAILURE: "Thất bại",
+};
+
+export function formatAuditFieldLabel(fieldPath: string): string {
+  if (AUDIT_FIELD_LABELS[fieldPath]) {
+    return AUDIT_FIELD_LABELS[fieldPath];
+  }
+  const leaf = fieldPath.split(".").pop() ?? fieldPath;
+  if (AUDIT_FIELD_LABELS[leaf]) {
+    return AUDIT_FIELD_LABELS[leaf];
+  }
+  return fieldPath;
+}
+
+export function formatHumanAuditValue(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "Không có";
+  if (typeof value === "boolean") return value ? "Có" : "Không";
+  if (typeof value === "number") return value.toLocaleString("vi-VN");
+  if (typeof value === "string") {
+    return AUDIT_VALUE_LABELS[value] ?? value;
+  }
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "Không có";
+    return value.map((item) => formatHumanAuditValue(item)).join(", ");
+  }
+  return JSON.stringify(value);
+}
+
+export interface HumanAuditFieldRow {
+  key: string;
+  label: string;
+  value: string;
+}
+
+export function flattenAuditRecord(
+  input: unknown,
+  omitPaths?: ReadonlySet<string>,
+): HumanAuditFieldRow[] {
+  const rows: HumanAuditFieldRow[] = [];
+
+  const visit = (value: unknown, prefix: string) => {
+    if (omitPaths && prefix && omitPaths.has(prefix)) return;
+    if (value === null || value === undefined) {
+      if (prefix) {
+        rows.push({
+          key: prefix,
+          label: formatAuditFieldLabel(prefix),
+          value: "Không có",
+        });
+      }
+      return;
+    }
+    if (Array.isArray(value)) {
+      rows.push({
+        key: prefix || "items",
+        label: formatAuditFieldLabel(prefix || "Danh sách"),
+        value: formatHumanAuditValue(value),
+      });
+      return;
+    }
+    if (isPlainObject(value)) {
+      if (
+        prefix &&
+        Object.prototype.hasOwnProperty.call(value, "from") &&
+        Object.prototype.hasOwnProperty.call(value, "to")
+      ) {
+        if (omitPaths?.has(prefix)) return;
+        rows.push({
+          key: prefix,
+          label: formatAuditFieldLabel(prefix),
+          value: `${formatHumanAuditValue(value.from)} → ${formatHumanAuditValue(value.to)}`,
+        });
+        return;
+      }
+      for (const [k, v] of Object.entries(value)) {
+        const nextPath = prefix ? `${prefix}.${k}` : k;
+        if (omitPaths?.has(nextPath)) continue;
+        visit(v, nextPath);
+      }
+      return;
+    }
+    rows.push({
+      key: prefix || "value",
+      label: formatAuditFieldLabel(prefix || "Giá trị"),
+      value: formatHumanAuditValue(value),
+    });
+  };
+
+  visit(input, "");
+  return rows;
+}
+
 /**
  * Translate API errors into Vietnamese clinical admin UI messages.
  */
