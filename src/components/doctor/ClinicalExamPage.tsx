@@ -324,44 +324,59 @@ export default function ClinicalExamPage({
     let active = true
     let refreshController: AbortController | null = null
 
+    let prevSseState: string | null = null
+    const refreshOrdersAndExam = (noticeMessage: string | null) => {
+      refreshController?.abort()
+      const controller = new AbortController()
+      refreshController = controller
+      Promise.all([
+        paraclinicalService.listOrders(encounterId, {
+          signal: controller.signal,
+        }),
+        encounterService.getExamination(encounterId, {
+          signal: controller.signal,
+        }),
+      ])
+        .then(([nextOrders, nextExam]) => {
+          if (!active || controller.signal.aborted) return
+          setExamState((prev) => ({
+            ...prev,
+            orders: nextOrders,
+            examination: nextExam,
+          }))
+          setRefreshErrorState(null)
+          if (noticeMessage) {
+            setNotice(noticeMessage)
+          }
+        })
+        .catch((err) => {
+          if (!active || controller.signal.aborted || isAbortError(err)) {
+            return
+          }
+          setRefreshErrorState({
+            key: loadKey,
+            message: getDetailedErrorMessage(
+              err,
+              "Đã có kết quả CLS mới nhưng không thể đồng bộ lại phiếu khám. Vui lòng tải lại.",
+            ),
+          })
+        })
+    }
+
     const subscription = paraclinicalService.subscribeOrderCompletedEvents({
       onOrderCompleted: (notification) => {
         if (!active || notification.encounterId !== encounterId) return
-        refreshController?.abort()
-        const controller = new AbortController()
-        refreshController = controller
-        Promise.all([
-          paraclinicalService.listOrders(encounterId, {
-            signal: controller.signal,
-          }),
-          encounterService.getExamination(encounterId, {
-            signal: controller.signal,
-          }),
-        ])
-          .then(([nextOrders, nextExam]) => {
-            if (!active || controller.signal.aborted) return
-            setExamState((prev) => ({
-              ...prev,
-              orders: nextOrders,
-              examination: nextExam,
-            }))
-            setRefreshErrorState(null)
-            setNotice(
-              `Đã nhận đủ kết quả phiếu ${notification.orderId}. Mở xem và xác nhận kết quả trước khi ký duyệt.`,
-            )
-          })
-          .catch((err) => {
-            if (!active || controller.signal.aborted || isAbortError(err)) {
-              return
-            }
-            setRefreshErrorState({
-              key: loadKey,
-              message: getDetailedErrorMessage(
-                err,
-                "Đã có kết quả CLS mới nhưng không thể đồng bộ lại phiếu khám. Vui lòng tải lại.",
-              ),
-            })
-          })
+        refreshOrdersAndExam(
+          `Đã nhận đủ kết quả phiếu ${notification.orderId}. Mở xem và xác nhận kết quả trước khi ký duyệt.`,
+        )
+      },
+      onStateChange: (nextState) => {
+        const previous = prevSseState
+        prevSseState = nextState
+        // Recover any order completion missed while the paraclinical SSE stream was disconnected (IF-09).
+        if (active && previous === "reconnecting" && nextState === "open") {
+          refreshOrdersAndExam(null)
+        }
       },
     })
     return () => {

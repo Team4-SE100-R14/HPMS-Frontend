@@ -49,6 +49,8 @@ const TAB_ID =
 let currentAccessToken: string | null = null;
 let currentClaims: AccessTokenClaims | null = null;
 let currentDisplayHint: string | null = null;
+let sessionEpoch = 0;
+let lastSessionClearedAt = 0;
 
 let refreshHandler: RefreshHandler | null = null;
 let activeRefreshPromise: Promise<RefreshResult> | null = null;
@@ -86,6 +88,20 @@ function handleSyncMessage(raw: unknown): void {
   switch (msg.type) {
     case "REFRESH_SUCCESS": {
       if (typeof msg.accessToken !== "string" || !msg.accessToken) return;
+      const msgStartedAt =
+        typeof (msg as { startedAt?: unknown }).startedAt === "number"
+          ? ((msg as { startedAt: number }).startedAt)
+          : timestamp;
+      // Discard delayed refreshes from before a logout (PO-03).
+      if (lastSessionClearedAt > 0 && msgStartedAt <= lastSessionClearedAt) {
+        return;
+      }
+      const incomingClaims = decodeAccessToken(msg.accessToken);
+      if (!incomingClaims) return;
+      // Never overwrite an active switched account with a delayed refresh from a different subject.
+      if (currentClaims && currentClaims.sub !== incomingClaims.sub) {
+        return;
+      }
       const decoded = setSession(msg.accessToken);
       if (decoded) {
         lastRemoteSync = {
@@ -302,6 +318,10 @@ export function notifySessionExpired(): void {
   sessionExpiredCallback?.();
 }
 
+export function getSessionEpoch(): number {
+  return sessionEpoch;
+}
+
 export function setSession(
   accessToken: string,
   displayHint?: string | null,
@@ -312,10 +332,18 @@ export function setSession(
     return null;
   }
 
+  const previousSub = currentClaims?.sub ?? null;
+  const accountChanged = previousSub !== null && previousSub !== decoded.sub;
+  if (accountChanged) {
+    sessionEpoch += 1;
+  }
+
   currentAccessToken = accessToken;
   currentClaims = decoded;
   if (displayHint !== undefined) {
     currentDisplayHint = displayHint?.trim() || null;
+  } else if (accountChanged) {
+    currentDisplayHint = null;
   }
   bootstrapPromise = null;
   emitChange();
@@ -328,6 +356,8 @@ export function clearSession(options?: { broadcast?: boolean }): void {
     currentClaims !== null ||
     currentDisplayHint !== null;
 
+  sessionEpoch += 1;
+  lastSessionClearedAt = Date.now();
   currentAccessToken = null;
   currentClaims = null;
   currentDisplayHint = null;
@@ -341,7 +371,7 @@ export function clearSession(options?: { broadcast?: boolean }): void {
     postSyncMessage({
       type: "SESSION_CLEARED",
       senderId: TAB_ID,
-      timestamp: Date.now(),
+      timestamp: lastSessionClearedAt,
     });
   }
 }
@@ -396,17 +426,32 @@ export async function runSingleFlightRefreshWithResult(
 
   const handler = refreshHandler;
   const startedAt = Date.now();
+  const epochAtStart = sessionEpoch;
   const tokenBeforeWait = currentAccessToken;
 
   activeRefreshPromise = (async (): Promise<RefreshResult> => {
     try {
       return await withCrossTabRefreshLock(async () => {
+        if (sessionEpoch !== epochAtStart) {
+          return {
+            accessToken: null,
+            error: null,
+            terminal: true,
+          };
+        }
         if (
           Date.now() > startedAt &&
           channel &&
           (!lastRemoteSync || lastRemoteSync.timestamp < startedAt)
         ) {
           await sleep(0);
+        }
+        if (sessionEpoch !== epochAtStart) {
+          return {
+            accessToken: null,
+            error: null,
+            terminal: true,
+          };
         }
 
         if (
@@ -434,13 +479,22 @@ export async function runSingleFlightRefreshWithResult(
 
         try {
           const token = await handler();
+          // If the user logged out or switched accounts while refresh was in flight, discard the stale token (PO-03).
+          if (sessionEpoch !== epochAtStart) {
+            return {
+              accessToken: null,
+              error: null,
+              terminal: true,
+            };
+          }
           if (token) {
             postSyncMessage({
               type: "REFRESH_SUCCESS",
               senderId: TAB_ID,
               accessToken: token,
+              startedAt,
               timestamp: Date.now(),
-            });
+            } as SyncMessage);
             return {
               accessToken: token,
               error: null,
@@ -453,6 +507,13 @@ export async function runSingleFlightRefreshWithResult(
             terminal: true,
           };
         } catch (error) {
+          if (sessionEpoch !== epochAtStart) {
+            return {
+              accessToken: null,
+              error: null,
+              terminal: true,
+            };
+          }
           const apiError = toApiError(error);
           const terminal = isTerminalRefreshError(apiError);
           postSyncMessage({
@@ -514,6 +575,8 @@ export function resetTokenStoreForTests(): void {
   currentAccessToken = null;
   currentClaims = null;
   currentDisplayHint = null;
+  sessionEpoch = 0;
+  lastSessionClearedAt = 0;
   refreshHandler = null;
   activeRefreshPromise = null;
   bootstrapPromise = null;

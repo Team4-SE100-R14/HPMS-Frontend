@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import Button from "@/components/ui/Button"
 import { ChevronLeft, ChevronRight, RefreshCw } from "@/components/ui/Icon"
 import NamedIcon from "@/components/ui/NamedIcon"
 import { useToast } from "@/components/ui/useToast"
+import { AuthContext } from "@/contexts/authContext"
 import { useInpatientCare } from "@/hooks/useInpatientCare"
 import { useWardMonitoring } from "@/hooks/useWardMonitoring"
 import { getDetailedErrorMessage, getErrorMessage } from "@/services/apiError"
@@ -118,8 +119,14 @@ export default function UnifiedInpatientWorkspace({
   onStatusChange,
 }: UnifiedInpatientWorkspaceProps) {
   const { show, node } = useToast()
+  const auth = useContext(AuthContext)
+  const claims = auth?.claims ?? null
 
   const canMonitor = canRecordVitals(user.role)
+  const wardScopeKey = useMemo(() => {
+    const ids = claims?.khoaPhongIds ?? []
+    return [...ids].sort().join(",")
+  }, [claims?.khoaPhongIds])
 
   const [localTab, setLocalTab] = useState<UnifiedWorkspaceTab>(initialTab)
   const activeTab = controlledTab ?? localTab
@@ -136,6 +143,7 @@ export default function UnifiedInpatientWorkspace({
 
   const care = useInpatientCare({
     enabled: canMonitor,
+    scopeKey: wardScopeKey,
     department,
     room,
     status: bedStatusFilter,
@@ -150,6 +158,7 @@ export default function UnifiedInpatientWorkspace({
   const monitoring = useWardMonitoring({
     enabled: canMonitor,
     soundEnabled,
+    scopeKey: wardScopeKey,
     onToast: (message, variant) =>
       show(message, variant === "error" ? "error" : "success"),
     onBedUpdated: handleBedUpdated,
