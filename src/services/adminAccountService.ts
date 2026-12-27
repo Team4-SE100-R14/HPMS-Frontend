@@ -267,6 +267,16 @@ export const adminAccountService = {
       { reason: reason.trim() },
     );
   },
+
+  lockPatientHealthRecord(
+    patientCode: string,
+    reason: string,
+  ): Promise<PatientAccountAdminResponse> {
+    return httpClient.post<PatientAccountAdminResponse>(
+      `${PATIENT_BASE}/${encodeURIComponent(patientCode.trim())}/health-record/lock`,
+      { reason: reason.trim() },
+    );
+  },
 };
 
 export default adminAccountService;

@@ -115,6 +115,10 @@ export interface PatientAccountAdminResponse {
   accountCreatedAt: ISODateTimeString | null;
   phoneNumberMasked?: string | null;
   citizenIdMasked?: string | null;
+  healthRecordId?: string | null;
+  healthRecordStatus?: "ACTIVE" | "LOCKED" | null;
+  healthRecordLockReason?: string | null;
+  healthRecordLockedAt?: ISODateTimeString | null;
 }
 
 export interface PatientAccountListQuery {

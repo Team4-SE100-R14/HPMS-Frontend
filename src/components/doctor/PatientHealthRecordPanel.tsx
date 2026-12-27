@@ -295,8 +295,21 @@ export default function PatientHealthRecordPanel({
     }
   }
 
+  const isHealthRecordLocked = healthRecord?.healthRecordStatus === "LOCKED"
+  const canEdit = editable && !isHealthRecordLocked
+
   return (
     <div className="space-y-5">
+      {isHealthRecordLocked && (
+        <Notice tone="warning">
+          Hồ sơ sức khỏe ({healthRecord.healthRecordId}) đang ở trạng thái{" "}
+          <strong>Đã khóa</strong> (chỉ đọc) — không thể thêm/chỉnh sửa dị ứng
+          hoặc tiền sử bệnh lý.
+          {healthRecord.healthRecordLockReason
+            ? ` Lý do: ${healthRecord.healthRecordLockReason}`
+            : ""}
+        </Notice>
+      )}
       {panelError && <Notice tone="error">{panelError}</Notice>}
       {toast.node}
 
@@ -342,7 +355,7 @@ export default function PatientHealthRecordPanel({
                             — {allergy.manifestation}
                           </span>
                         )}
-                        {editable && allergy.allergyId && (
+                        {canEdit && allergy.allergyId && (
                           <button
                             type="button"
                             onClick={() => {
@@ -360,7 +373,7 @@ export default function PatientHealthRecordPanel({
                 </div>
               </div>
             </div>
-            {editable && (
+            {canEdit && (
               <Button
                 size="sm"
                 variant="secondary"
@@ -411,7 +424,7 @@ export default function PatientHealthRecordPanel({
             <Check aria-hidden="true" strokeWidth={2} className="h-4 w-4" />
             <span>Chưa ghi nhận tiền sử dị ứng thuốc trong hồ sơ sức khỏe.</span>
           </div>
-          {editable && (
+          {canEdit && (
             <Button
               size="sm"
               variant="secondary"
@@ -424,7 +437,7 @@ export default function PatientHealthRecordPanel({
         </div>
       )}
 
-      {editable && showAllergyForm && (
+      {canEdit && showAllergyForm && (
         <form
           onSubmit={(e) => void handleRecordAllergy(e)}
           className="grid gap-3 rounded-xl border border-border-subtle bg-subsurface/50 p-4 sm:grid-cols-2"
@@ -532,7 +545,7 @@ export default function PatientHealthRecordPanel({
                 />
                 Hồ sơ {healthRecord.healthRecordId}
               </span>
-              {editable && (
+              {canEdit && (
                 <Button
                   size="sm"
                   variant="secondary"
@@ -545,7 +558,7 @@ export default function PatientHealthRecordPanel({
             </div>
           </div>
 
-          {editable && showHistoryForm && (
+          {canEdit && showHistoryForm && (
             <form
               onSubmit={(e) => void handleRecordHistory(e)}
               className="grid gap-3 rounded-xl border border-border-subtle bg-subsurface/50 p-4 sm:grid-cols-2"
@@ -670,7 +683,7 @@ export default function PatientHealthRecordPanel({
                         >
                           {statusMeta.label}
                         </span>
-                        {editable && item.historyId && !isEditing && (
+                        {canEdit && item.historyId && !isEditing && (
                           <Button
                             size="sm"
                             variant="ghost"

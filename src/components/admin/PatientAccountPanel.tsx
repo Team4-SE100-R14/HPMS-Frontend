@@ -4,6 +4,7 @@ import AdminMfaResetModal, {
   type MfaResetTarget,
 } from "@/components/admin/AdminMfaResetModal";
 import ConfirmAccountActionModal from "@/components/admin/ConfirmAccountActionModal";
+import HealthRecordLockModal from "@/components/admin/HealthRecordLockModal";
 import TemporaryPasswordModal from "@/components/admin/TemporaryPasswordModal";
 import {
   FILTER_CONTROL,
@@ -22,6 +23,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  ShieldAlert,
   UserCheck,
 } from "@/components/ui/Icon";
 import { Notice } from "@/components/ui/Notice";
@@ -83,6 +85,8 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
   const toast = useToast();
 
   const [lockingPatient, setLockingPatient] =
+    useState<PatientAccountAdminResponse | null>(null);
+  const [lockingHealthRecord, setLockingHealthRecord] =
     useState<PatientAccountAdminResponse | null>(null);
   const [unlockingPatient, setUnlockingPatient] =
     useState<PatientAccountAdminResponse | null>(null);
@@ -239,21 +243,22 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
         title="Tài khoản bệnh nhân"
         subtitle={`Hiển thị ${patients.length} / ${pagination.totalElements} bệnh nhân.`}
       >
-        <table className="w-full min-w-[820px] text-left">
+        <table className="w-full min-w-[960px] text-left">
           <thead>
             <tr className="border-b border-border-subtle bg-subsurface/60">
               <th className={TH}>Bệnh nhân</th>
               <th className={TH}>Liên hệ / CCCD</th>
               <th className={TH}>Xác thực 2 bước (MFA)</th>
               <th className={TH}>Đăng nhập gần nhất</th>
-              <th className={TH}>Trạng thái</th>
+              <th className={TH}>Tài khoản</th>
+              <th className={TH}>Hồ sơ sức khỏe</th>
               <th className={`${TH} text-right`}>Thao tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-subtle">
             {loading && patients.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-5">
+                <td colSpan={7} className="px-5">
                   <LoadingState
                     compact
                     size="sm"
@@ -263,7 +268,7 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
               </tr>
             ) : patients.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-5 py-12 text-center">
+                <td colSpan={7} className="px-5 py-12 text-center">
                   <UserCheck className="mx-auto h-8 w-8 text-text-muted" />
                   <p className="mt-2 text-sm font-medium text-text-primary">
                     Không tìm thấy bệnh nhân phù hợp
@@ -277,6 +282,10 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
               patients.map((patient) => {
                 const hasLoginAccount = patient.status !== "NO_ACCOUNT";
                 const statusMeta = ACCOUNT_STATUS_META[patient.status];
+                const isHealthRecordLocked =
+                  patient.healthRecordStatus === "LOCKED";
+                const canLockHealthRecord =
+                  patient.healthRecordStatus === "ACTIVE";
                 return (
                   <tr key={patient.patientCode} className={TR_HOVER}>
                     <td className={TD}>
@@ -347,10 +356,64 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
                       </span>
                     </td>
 
+                    <td className={TD}>
+                      {patient.healthRecordStatus ? (
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-heading text-xs font-semibold ${
+                                isHealthRecordLocked
+                                  ? "border-critical-border bg-critical-bg text-critical"
+                                  : "border-normal/25 bg-normal-bg text-normal"
+                              }`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                  isHealthRecordLocked
+                                    ? "bg-critical"
+                                    : "bg-normal"
+                                }`}
+                              />
+                              {isHealthRecordLocked ? "Đã khóa" : "Đang hoạt động"}
+                            </span>
+                            {patient.healthRecordId && (
+                              <span className="font-mono text-[11px] text-text-muted">
+                                {patient.healthRecordId}
+                              </span>
+                            )}
+                          </div>
+                          {isHealthRecordLocked &&
+                            patient.healthRecordLockReason && (
+                              <p
+                                title={patient.healthRecordLockReason}
+                                className="max-w-[220px] truncate text-[11px] text-text-secondary"
+                              >
+                                Lý do: {patient.healthRecordLockReason}
+                              </p>
+                            )}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-text-muted">
+                          Chưa khởi tạo
+                        </span>
+                      )}
+                    </td>
+
                     <td className={`${TD} whitespace-nowrap text-right`}>
                       <RowActionMenu
                         ariaLabel={`Thao tác cho ${patient.fullName}`}
                         items={[
+                          {
+                            id: "lock-health-record",
+                            label: "Khóa hồ sơ sức khỏe",
+                            icon: <ShieldAlert className="h-3.5 w-3.5" />,
+                            tone: "danger",
+                            disabled: !canLockHealthRecord,
+                            disabledReason: isHealthRecordLocked
+                              ? "Hồ sơ sức khỏe đã bị khóa vĩnh viễn"
+                              : "Bệnh nhân chưa có hồ sơ sức khỏe",
+                            onClick: () => setLockingHealthRecord(patient),
+                          },
                           {
                             id: "toggle-lock",
                             label:
@@ -431,6 +494,28 @@ export function PatientAccountPanel({ currentUser }: PatientAccountPanelProps) {
           </div>
         )}
       </ReportPanel>
+
+      {lockingHealthRecord && (
+        <HealthRecordLockModal
+          patientCode={lockingHealthRecord.patientCode}
+          fullName={lockingHealthRecord.fullName}
+          healthRecordId={lockingHealthRecord.healthRecordId}
+          onClose={() => setLockingHealthRecord(null)}
+          onConfirm={async (reason) => {
+            const targetCode = lockingHealthRecord.patientCode;
+            const targetName = lockingHealthRecord.fullName;
+            await adminAccountService.lockPatientHealthRecord(
+              targetCode,
+              reason,
+            );
+            setLockingHealthRecord(null);
+            toast.show(
+              `Đã khóa vĩnh viễn hồ sơ sức khỏe của bệnh nhân ${targetName} (${targetCode}).`,
+            );
+            setReloadNonce((n) => n + 1);
+          }}
+        />
+      )}
 
       {lockingPatient && (
         <AccountLockModal
