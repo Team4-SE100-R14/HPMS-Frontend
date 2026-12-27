@@ -187,6 +187,7 @@ export const AUDIT_ENTITY_GROUPS: ReadonlyArray<{
       { value: "vital_signs_evaluation", label: "Đánh giá sinh hiệu" },
       { value: "medical_alert", label: "Cảnh báo y tế" },
       { value: "monitoring_config", label: "Cấu hình ngưỡng SPTT" },
+      { value: "paraclinical_service", label: "Danh mục dịch vụ CLS" },
       { value: "paraclinical_order", label: "Phiếu chỉ định CLS" },
       { value: "paraclinical_order_detail", label: "Chi tiết chỉ định CLS" },
       { value: "media_attachment", label: "Tệp đính kèm CLS" },
@@ -435,6 +436,11 @@ const AUDIT_FIELD_LABELS: Readonly<Record<string, string>> = {
   changedParameters: "Thông số ngưỡng đã thay đổi",
   YELLOW_PARAMETER_COUNT: "Số chỉ số mức Vàng kích hoạt cảnh báo",
   ALERT_SUPPRESSION_MINUTES: "Thời gian nén cảnh báo lặp (phút)",
+  serviceCode: "Mã dịch vụ CLS",
+  serviceName: "Tên dịch vụ CLS",
+  serviceType: "Nhóm dịch vụ CLS",
+  description: "Mô tả dịch vụ",
+  requiresMediaAttachment: "Khuyến nghị đính kèm ảnh/PDF",
 };
 
 const AUDIT_VALUE_LABELS: Readonly<Record<string, string>> = {
@@ -462,6 +468,8 @@ const AUDIT_VALUE_LABELS: Readonly<Record<string, string>> = {
   UNMASKED: "Đã mở xem (UNMASKED)",
   SUCCESS: "Thành công",
   FAILURE: "Thất bại",
+  LABORATORY: "Xét nghiệm",
+  IMAGING: "CĐHA & TDCN",
   true: "Có",
   false: "Không",
 };

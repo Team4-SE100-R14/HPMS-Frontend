@@ -104,6 +104,8 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
     "Khóa Idempotency-Key này đã được dùng cho một yêu cầu chỉ định khác.",
   CLS_023:
     "Phiếu chỉ định chưa có đủ kết quả nên chưa thể xác nhận đã xem kết quả.",
+  CLS_024: "Mã dịch vụ cận lâm sàng đã tồn tại.",
+  CLS_025: "Không tìm thấy dịch vụ cận lâm sàng.",
 
   // PatientErrorCode
   PAT_001: "Không tìm thấy hồ sơ bệnh nhân.",

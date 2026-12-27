@@ -1,11 +1,13 @@
 import type { PaginationMeta } from "@/types/common";
 import type {
   AbortUploadRequest,
+  AdminParaclinicalServiceResponse,
   AttachmentDownloadResponse,
   BackendParaclinicalServiceType,
   BackendParaclinicalStatus,
   CompleteUploadRequest,
   CreateParaclinicalOrderRequest,
+  CreateParaclinicalServiceRequest,
   InitiateUploadRequest,
   InitiateUploadResponse,
   MediaAttachmentResponse,
@@ -14,6 +16,7 @@ import type {
   ParaclinicalOrderResponse,
   ParaclinicalServiceResponse,
   SaveResultRequest,
+  UpdateParaclinicalServiceRequest,
   UploadedPartRequest,
   WorklistItemResponse,
 } from "@/types/paraclinical";
@@ -22,6 +25,7 @@ import type {
   MetricEvaluationFlag,
 } from "@/utils/paraclinicalCatalog";
 import { evaluateMetricFlag } from "@/utils/paraclinicalCatalog";
+import { invalidateApiCachePrefix } from "./apiCache";
 import { ApiError } from "./apiError";
 import { httpClient } from "./httpClient";
 import {
@@ -31,6 +35,60 @@ import {
 } from "./sseClient";
 
 const PARACLINICAL_BASE = "/v1/paraclinical";
+const ADMIN_PARACLINICAL_SERVICES_BASE = "/v1/admin/paraclinical-services";
+
+const SERVICE_CODE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{1,49}$/;
+export const SERVICE_CODE_MAX_LENGTH = 50;
+export const SERVICE_NAME_MAX_LENGTH = 255;
+export const SERVICE_DESCRIPTION_MAX_LENGTH = 2000;
+
+export interface AdminParaclinicalServiceFilter {
+  activeOnly?: boolean;
+  type?: BackendParaclinicalServiceType;
+  q?: string;
+}
+
+export function validateAdminParaclinicalServiceForm(
+  input: {
+    serviceCode?: string;
+    serviceName: string;
+    serviceType: string;
+    description?: string;
+  },
+  mode: "create" | "edit",
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (mode === "create") {
+    const code = (input.serviceCode ?? "").trim();
+    if (!code) {
+      errors.serviceCode = "Mã dịch vụ không được để trống.";
+    } else if (code.length < 2 || code.length > SERVICE_CODE_MAX_LENGTH) {
+      errors.serviceCode = `Mã dịch vụ phải từ 2 đến ${SERVICE_CODE_MAX_LENGTH} ký tự.`;
+    } else if (!SERVICE_CODE_RE.test(code)) {
+      errors.serviceCode =
+        "Mã dịch vụ chỉ được chứa chữ cái, số và các ký tự '.', '_', '-'.";
+    }
+  }
+
+  const name = input.serviceName.trim();
+  if (!name) {
+    errors.serviceName = "Tên dịch vụ không được để trống.";
+  } else if (name.length < 2 || name.length > SERVICE_NAME_MAX_LENGTH) {
+    errors.serviceName = `Tên dịch vụ phải từ 2 đến ${SERVICE_NAME_MAX_LENGTH} ký tự.`;
+  }
+
+  if (input.serviceType !== "LABORATORY" && input.serviceType !== "IMAGING") {
+    errors.serviceType =
+      "Vui lòng chọn loại dịch vụ: Xét nghiệm hoặc Chẩn đoán hình ảnh.";
+  }
+
+  const description = (input.description ?? "").trim();
+  if (description.length > SERVICE_DESCRIPTION_MAX_LENGTH) {
+    errors.description = `Mô tả dịch vụ tối đa ${SERVICE_DESCRIPTION_MAX_LENGTH} ký tự.`;
+  }
+
+  return errors;
+}
 
 export function formatParaclinicalStatusLabel(
   status: BackendParaclinicalStatus,
@@ -262,6 +320,52 @@ export const paraclinicalService = {
       `${PARACLINICAL_BASE}/services`,
       { signal: options?.signal },
     );
+  },
+
+  listAdminServices(
+    params: AdminParaclinicalServiceFilter = {},
+    options?: { signal?: AbortSignal },
+  ): Promise<AdminParaclinicalServiceResponse[]> {
+    return httpClient.get<AdminParaclinicalServiceResponse[]>(
+      ADMIN_PARACLINICAL_SERVICES_BASE,
+      {
+        query: {
+          activeOnly: params.activeOnly ? "true" : undefined,
+          type: params.type,
+          q: params.q?.trim() || undefined,
+        },
+        signal: options?.signal,
+        cache: "no-store",
+      },
+    );
+  },
+
+  async createAdminService(
+    payload: CreateParaclinicalServiceRequest,
+  ): Promise<AdminParaclinicalServiceResponse> {
+    const created = await httpClient.post<AdminParaclinicalServiceResponse>(
+      ADMIN_PARACLINICAL_SERVICES_BASE,
+      {
+        ...payload,
+        serviceCode: payload.serviceCode.trim().toUpperCase(),
+        serviceName: payload.serviceName.trim(),
+        description: payload.description?.trim() || null,
+      },
+    );
+    invalidateApiCachePrefix(`${PARACLINICAL_BASE}/services`);
+    return created;
+  },
+
+  async updateAdminService(
+    serviceCode: string,
+    payload: UpdateParaclinicalServiceRequest,
+  ): Promise<AdminParaclinicalServiceResponse> {
+    const updated = await httpClient.patch<AdminParaclinicalServiceResponse>(
+      `${ADMIN_PARACLINICAL_SERVICES_BASE}/${encodeURIComponent(serviceCode.trim())}`,
+      payload,
+    );
+    invalidateApiCachePrefix(`${PARACLINICAL_BASE}/services`);
+    return updated;
   },
 
   createOrder(
