@@ -4,6 +4,7 @@ import type {
   AddendumRequest,
   AddendumResponse,
   AddendumSubmitResult,
+  BloodProfileResponse,
   CalledEncounterResponse,
   CreateEncounterRequest,
   DeactivateAllergyRequest,
@@ -23,6 +24,7 @@ import type {
   SaveExaminationRequest,
   SignedEncounterResponse,
   SignOffRequest,
+  UpdateBloodProfileRequest,
   UpdateMedicalHistoryRequest,
 } from "@/types/consultation";
 import { getDepartmentName } from "@/utils/departments";
@@ -606,6 +608,16 @@ export const encounterService = {
   ): Promise<ExaminationMedicalHistoryItem> {
     return httpClient.patch<ExaminationMedicalHistoryItem>(
       `${ENCOUNTERS_BASE}/${encodeURIComponent(encounterId.trim())}/health-record/medical-histories/${encodeURIComponent(historyId.trim())}`,
+      payload,
+    );
+  },
+
+  updateBloodProfile(
+    encounterId: string,
+    payload: UpdateBloodProfileRequest,
+  ): Promise<BloodProfileResponse> {
+    return httpClient.patch<BloodProfileResponse>(
+      `${ENCOUNTERS_BASE}/${encodeURIComponent(encounterId.trim())}/health-record/blood-profile`,
       payload,
     );
   },

@@ -7,7 +7,7 @@
 
 import type { ISODateTimeString } from "./common";
 import type { MedicalStaff } from "./auth";
-import type { HealthRecord, Patient } from "./patient";
+import type { BloodType, HealthRecord, Patient, RhFactor } from "./patient";
 
 /**
  * Encounter workflow status.
@@ -282,8 +282,21 @@ export interface ExaminationHealthRecordResponse {
   healthRecordId: string;
   healthRecordStatus?: "ACTIVE" | "LOCKED" | string | null;
   healthRecordLockReason?: string | null;
+  bloodType?: BloodType | string | null;
+  rhFactor?: RhFactor | string | null;
   allergies: ExaminationAllergy[];
   medicalHistory: ExaminationMedicalHistoryItem[];
+}
+
+export interface UpdateBloodProfileRequest {
+  bloodType: BloodType | null;
+  rhFactor: RhFactor | null;
+}
+
+export interface BloodProfileResponse {
+  healthRecordId: string;
+  bloodType: BloodType | string | null;
+  rhFactor: RhFactor | string | null;
 }
 
 export interface RecordAllergyRequest {

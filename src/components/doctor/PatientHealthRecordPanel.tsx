@@ -22,6 +22,7 @@ import type {
   ExaminationMedicalHistoryItem,
   ExaminationMedicalHistoryStatus,
 } from "@/types/consultation"
+import type { BloodType, RhFactor } from "@/types/patient"
 
 type HealthTab = "history" | "encounters"
 
@@ -78,6 +79,19 @@ const HISTORY_STATUS_OPTIONS: ReadonlyArray<{
   { value: "PAST", label: "Tiền sử" },
   { value: "TREATED", label: "Đã điều trị" },
 ]
+
+const BLOOD_TYPE_OPTIONS: ReadonlyArray<BloodType> = ["A", "B", "AB", "O"]
+const RH_FACTOR_OPTIONS: ReadonlyArray<RhFactor> = ["Rh+", "Rh-"]
+
+function formatBloodProfileLabel(
+  bloodType?: string | null,
+  rhFactor?: string | null,
+): string {
+  const parts = [bloodType, rhFactor].filter(
+    (v): v is string => Boolean(v && v.trim()),
+  )
+  return parts.length > 0 ? parts.join(" ") : "Chưa ghi nhận"
+}
 
 export default function PatientHealthRecordPanel({
   healthRecord,
@@ -145,6 +159,11 @@ export default function PatientHealthRecordPanel({
   const [editStatus, setEditStatus] =
     useState<ExaminationMedicalHistoryStatus>("ONGOING")
   const [editDescription, setEditDescription] = useState("")
+
+  // Edit blood type / Rh state
+  const [editingBlood, setEditingBlood] = useState(false)
+  const [bloodTypeDraft, setBloodTypeDraft] = useState<"" | BloodType>("")
+  const [rhFactorDraft, setRhFactorDraft] = useState<"" | RhFactor>("")
 
   if (loading) {
     return (
@@ -295,16 +314,40 @@ export default function PatientHealthRecordPanel({
     }
   }
 
+  const handleUpdateBloodProfile = async (event: FormEvent) => {
+    event.preventDefault()
+    if (!healthRecord || submitting) return
+    setSubmitting(true)
+    setPanelError("")
+    try {
+      await encounterService.updateBloodProfile(healthRecord.encounterId, {
+        bloodType: bloodTypeDraft || null,
+        rhFactor: rhFactorDraft || null,
+      })
+      setEditingBlood(false)
+      setPanelNotice("Đã cập nhật nhóm máu và yếu tố Rh trong hồ sơ sức khỏe.")
+      onHealthRecordUpdated?.()
+    } catch (err) {
+      setPanelError(getDetailedErrorMessage(err))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   const isHealthRecordLocked = healthRecord?.healthRecordStatus === "LOCKED"
   const canEdit = editable && !isHealthRecordLocked
+  const bloodProfileLabel = formatBloodProfileLabel(
+    healthRecord.bloodType,
+    healthRecord.rhFactor,
+  )
 
   return (
     <div className="space-y-5">
       {isHealthRecordLocked && (
         <Notice tone="warning">
           Hồ sơ sức khỏe ({healthRecord.healthRecordId}) đang ở trạng thái{" "}
-          <strong>Đã khóa</strong> (chỉ đọc) — không thể thêm/chỉnh sửa dị ứng
-          hoặc tiền sử bệnh lý.
+          <strong>Đã khóa</strong> (chỉ đọc) — không thể thêm/chỉnh sửa dị ứng,
+          tiền sử bệnh lý hoặc nhóm máu.
           {healthRecord.healthRecordLockReason
             ? ` Lý do: ${healthRecord.healthRecordLockReason}`
             : ""}
@@ -312,6 +355,109 @@ export default function PatientHealthRecordPanel({
       )}
       {panelError && <Notice tone="error">{panelError}</Notice>}
       {toast.node}
+
+      <div className="rounded-xl border border-border-subtle bg-subsurface/50 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="font-medium text-text-secondary">
+              Nhóm máu &amp; Yếu tố Rh:
+            </span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 font-mono text-xs font-bold ${
+                healthRecord.bloodType || healthRecord.rhFactor
+                  ? "bg-brand-surface text-brand-deep"
+                  : "bg-canvas text-text-muted"
+              }`}
+            >
+              {bloodProfileLabel}
+            </span>
+          </div>
+          {canEdit && !editingBlood && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setBloodTypeDraft(
+                  (healthRecord.bloodType as BloodType) || "",
+                )
+                setRhFactorDraft((healthRecord.rhFactor as RhFactor) || "")
+                setEditingBlood(true)
+              }}
+            >
+              Cập nhật nhóm máu
+            </Button>
+          )}
+        </div>
+
+        {canEdit && editingBlood && (
+          <form
+            onSubmit={(e) => void handleUpdateBloodProfile(e)}
+            className="mt-3 grid gap-3 border-t border-border-subtle pt-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
+          >
+            <div>
+              <label
+                htmlFor="health-record-blood-type"
+                className="mb-1 block text-xs font-semibold text-text-secondary"
+              >
+                Nhóm máu (ABO)
+              </label>
+              <select
+                id="health-record-blood-type"
+                value={bloodTypeDraft}
+                disabled={submitting}
+                onChange={(e) =>
+                  setBloodTypeDraft(e.target.value as "" | BloodType)
+                }
+                className="w-full rounded-lg border border-border-subtle bg-canvas px-3 py-2 text-xs text-text-primary"
+              >
+                <option value="">Chưa ghi nhận</option>
+                {BLOOD_TYPE_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    Nhóm {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label
+                htmlFor="health-record-rh-factor"
+                className="mb-1 block text-xs font-semibold text-text-secondary"
+              >
+                Yếu tố Rh
+              </label>
+              <select
+                id="health-record-rh-factor"
+                value={rhFactorDraft}
+                disabled={submitting}
+                onChange={(e) =>
+                  setRhFactorDraft(e.target.value as "" | RhFactor)
+                }
+                className="w-full rounded-lg border border-border-subtle bg-canvas px-3 py-2 text-xs text-text-primary"
+              >
+                <option value="">Chưa ghi nhận</option>
+                {RH_FACTOR_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex gap-1.5">
+              <Button size="sm" type="submit" disabled={submitting}>
+                {submitting ? "Đang lưu..." : "Lưu"}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={submitting}
+                onClick={() => setEditingBlood(false)}
+              >
+                Hủy
+              </Button>
+            </div>
+          </form>
+        )}
+      </div>
 
       {allergies.length > 0 ? (
         <div

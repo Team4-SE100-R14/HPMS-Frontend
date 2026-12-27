@@ -19,6 +19,8 @@ const SAMPLE_RECORD: ExaminationHealthRecordResponse = {
   healthRecordId: "HSSK-26-0001",
   healthRecordStatus: "ACTIVE",
   healthRecordLockReason: null,
+  bloodType: "O",
+  rhFactor: "Rh+",
   allergies: [
     {
       allergyId: "DU-26-0001",
@@ -87,8 +89,10 @@ describe("HealthRecordLockModal & Locked HealthRecord UI", () => {
 
     expect(lockedHtml).toContain("Đã khóa");
     expect(lockedHtml).toContain("Đóng hồ sơ lưu trữ");
+    expect(lockedHtml).toContain("O Rh+");
     expect(lockedHtml).toContain("Penicillin");
     expect(lockedHtml).toContain("Tăng huyết áp");
+    expect(lockedHtml).not.toContain("Cập nhật nhóm máu");
     expect(lockedHtml).not.toContain("Ghi dị ứng");
     expect(lockedHtml).not.toContain("Ngưng áp dụng");
     expect(lockedHtml).not.toContain("Ghi tiền sử bệnh");
@@ -96,7 +100,7 @@ describe("HealthRecordLockModal & Locked HealthRecord UI", () => {
 
     const activeHtml = renderToStaticMarkup(
       <PatientHealthRecordPanel
-        healthRecord={SAMPLE_RECORD}
+        healthRecord={{ ...SAMPLE_RECORD, bloodType: null, rhFactor: null }}
         loading={false}
         error={null}
         editable={true}
@@ -104,6 +108,8 @@ describe("HealthRecordLockModal & Locked HealthRecord UI", () => {
       />,
     );
 
+    expect(activeHtml).toContain("Chưa ghi nhận");
+    expect(activeHtml).toContain("Cập nhật nhóm máu");
     expect(activeHtml).toContain("Ghi dị ứng");
     expect(activeHtml).toContain("Ngưng áp dụng");
     expect(activeHtml).toContain("Ghi tiền sử bệnh");

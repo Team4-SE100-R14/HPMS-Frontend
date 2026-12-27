@@ -340,6 +340,17 @@ export default function PatientProfileCard({
               </div>
 
               <div className="rounded-xl border border-border-subtle bg-subsurface/50 p-3.5">
+                <dt className="caption-meta text-text-muted">
+                  Nhóm máu &amp; Yếu tố Rh
+                </dt>
+                <dd className="mono-data body-patient mt-1 font-semibold text-text-primary">
+                  {[profile.bloodType, profile.rhFactor]
+                    .filter((part): part is string => Boolean(part && part.trim()))
+                    .join(" ") || "Chưa ghi nhận"}
+                </dd>
+              </div>
+
+              <div className="rounded-xl border border-border-subtle bg-subsurface/50 p-3.5">
                 <dt className="caption-meta flex items-center gap-1.5 text-text-muted">
                   <IdCard
                     aria-hidden="true"

@@ -13,6 +13,10 @@ import type { Gender, UserAccount } from "./auth";
  */
 export type HealthRecordStatus = "ACTIVE" | "LOCKED";
 
+export type BloodType = "A" | "B" | "AB" | "O";
+
+export type RhFactor = "Rh+" | "Rh-";
+
 /**
  * Past and ongoing disease status.
  */
@@ -245,6 +249,8 @@ export interface PatientProfileResponse {
   allergies: PatientPortalAllergy[];
   medicalHistory: PatientPortalMedicalHistoryItem[];
   avatarUrl?: string | null;
+  bloodType?: BloodType | string | null;
+  rhFactor?: RhFactor | string | null;
 }
 
 export interface UpdateOwnProfileRequest {
