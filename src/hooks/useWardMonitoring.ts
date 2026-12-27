@@ -93,7 +93,31 @@ function sortAlerts(alerts: MedicalAlertResponse[]): MedicalAlertResponse[] {
   });
 }
 
-function playAlertTone(): void {
+export type AlertToneMode = "critical" | "preview";
+
+interface TonePulse {
+  frequencyHz: number;
+  startOffsetSec: number;
+  durationSec: number;
+}
+
+const CRITICAL_ALERT_PULSES: readonly TonePulse[] = [
+  { frequencyHz: 880, startOffsetSec: 0, durationSec: 0.13 },
+  { frequencyHz: 1046.5, startOffsetSec: 0.195, durationSec: 0.13 },
+  { frequencyHz: 880, startOffsetSec: 0.39, durationSec: 0.14 },
+];
+
+const PREVIEW_ALERT_PULSES: readonly TonePulse[] = [
+  { frequencyHz: 880, startOffsetSec: 0, durationSec: 0.1 },
+  { frequencyHz: 1046.5, startOffsetSec: 0.13, durationSec: 0.12 },
+];
+
+/**
+ * Synthesizes an IEC 60601-1-8 inspired hospital monitor chime using Web Audio API.
+ * - `critical`: crisp 3-pulse clinical alarm (A5 -> C6 -> A5) at clearly audible gain.
+ * - `preview`: softer 2-pulse confirmation chime when toggling sound on (also unlocks browser autoplay).
+ */
+export function playAlertTone(mode: AlertToneMode = "critical"): void {
   try {
     const AudioContextClass =
       window.AudioContext ||
@@ -103,20 +127,48 @@ function playAlertTone(): void {
         }
       ).webkitAudioContext;
     if (!AudioContextClass) return;
+
     const ctx = new AudioContextClass();
-    const oscillator = ctx.createOscillator();
-    const gain = ctx.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.setValueAtTime(880, ctx.currentTime);
-    gain.gain.setValueAtTime(0.08, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.32);
-    oscillator.connect(gain);
-    gain.connect(ctx.destination);
-    oscillator.start();
-    oscillator.stop(ctx.currentTime + 0.32);
-    oscillator.onended = () => {
+    if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+      void ctx.resume().catch(() => {});
+    }
+
+    const pulses =
+      mode === "preview" ? PREVIEW_ALERT_PULSES : CRITICAL_ALERT_PULSES;
+    const peakGain = mode === "preview" ? 0.22 : 0.32;
+    const baseTime = ctx.currentTime;
+    let lastOscillator: OscillatorNode | null = null;
+
+    for (const pulse of pulses) {
+      const start = baseTime + pulse.startOffsetSec;
+      const attackEnd = start + 0.012;
+      const sustainEnd = Math.max(attackEnd, start + pulse.durationSec * 0.65);
+      const end = start + pulse.durationSec;
+
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = "triangle";
+      oscillator.frequency.setValueAtTime(pulse.frequencyHz, start);
+
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.exponentialRampToValueAtTime(peakGain, attackEnd);
+      gain.gain.setValueAtTime(peakGain, sustainEnd);
+      gain.gain.exponentialRampToValueAtTime(0.001, end);
+
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start(start);
+      oscillator.stop(end);
+      lastOscillator = oscillator;
+    }
+
+    if (lastOscillator) {
+      lastOscillator.onended = () => {
+        void ctx.close().catch(() => {});
+      };
+    } else {
       void ctx.close().catch(() => {});
-    };
+    }
   } catch {
     // Ignore autoplay / unsupported AudioContext in headless or restricted contexts.
   }

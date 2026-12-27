@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { reconcileFetchedAlerts } from "./useWardMonitoring";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { playAlertTone, reconcileFetchedAlerts } from "./useWardMonitoring";
 import type { MedicalAlertResponse } from "@/types/monitoring";
 
 function sampleAlert(
@@ -50,5 +50,91 @@ describe("reconcileFetchedAlerts (IF-02)", () => {
     });
 
     expect(result.map((a) => a.alertId)).toEqual(["ALT-LIVE"]);
+  });
+});
+
+describe("playAlertTone", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function installMockAudioContext(initialState: AudioContextState = "running") {
+    const frequencies: number[] = [];
+    const peakGains: number[] = [];
+    const waveformTypes: OscillatorType[] = [];
+    const resume = vi.fn().mockResolvedValue(undefined);
+    const close = vi.fn().mockResolvedValue(undefined);
+    const oscillators: Array<{ onended: (() => void) | null }> = [];
+
+    class MockAudioContext {
+      state: AudioContextState = initialState;
+      currentTime = 1;
+      destination = {} as AudioDestinationNode;
+      resume = resume;
+      close = close;
+
+      createOscillator() {
+        const osc = {
+          type: "sine" as OscillatorType,
+          frequency: {
+            setValueAtTime: (freq: number) => {
+              frequencies.push(freq);
+              waveformTypes.push(osc.type);
+            },
+          },
+          connect: vi.fn(),
+          start: vi.fn(),
+          stop: vi.fn(),
+          onended: null as (() => void) | null,
+        };
+        oscillators.push(osc);
+        return osc as unknown as OscillatorNode;
+      }
+
+      createGain() {
+        return {
+          gain: {
+            setValueAtTime: vi.fn(),
+            exponentialRampToValueAtTime: (value: number) => {
+              if (value > 0.01) peakGains.push(value);
+            },
+          },
+          connect: vi.fn(),
+        } as unknown as GainNode;
+      }
+    }
+
+    vi.stubGlobal("window", {
+      AudioContext: MockAudioContext,
+    });
+    return { frequencies, peakGains, waveformTypes, resume, close, oscillators };
+  }
+
+  it("plays a 3-pulse triangle hospital chime at louder gain for critical alerts and resumes suspended context", () => {
+    const mock = installMockAudioContext("suspended");
+    playAlertTone("critical");
+
+    expect(mock.resume).toHaveBeenCalledTimes(1);
+    expect(mock.frequencies).toEqual([880, 1046.5, 880]);
+    expect(mock.waveformTypes).toEqual(["triangle", "triangle", "triangle"]);
+    expect(mock.peakGains).toEqual([0.32, 0.32, 0.32]);
+
+    mock.oscillators[2]?.onended?.();
+    expect(mock.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("plays a 2-pulse preview chime at moderate gain when toggling sound on", () => {
+    const mock = installMockAudioContext("running");
+    playAlertTone("preview");
+
+    expect(mock.resume).not.toHaveBeenCalled();
+    expect(mock.frequencies).toEqual([880, 1046.5]);
+    expect(mock.peakGains).toEqual([0.22, 0.22]);
+  });
+
+  it("fails silently when AudioContext is unavailable", () => {
+    vi.stubGlobal("window", {});
+    expect(() => playAlertTone("critical")).not.toThrow();
   });
 });
