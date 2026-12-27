@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, X } from "@/components/ui/Icon";
+import { playAlertTone } from "@/hooks/useWardMonitoring";
 import {
   encounterService,
   formatDepartmentLabel,
   isEmergencyQueueItem,
 } from "@/services/encounterService";
 import { getAccessToken } from "@/services/tokenStore";
+import { subscribeWorkstationUnlockReconnect } from "@/services/workstationLockEvents";
 import type { AuthUser } from "@/types/account";
 import type { QueueItemResponse } from "@/types/consultation";
 
@@ -13,6 +15,8 @@ export interface EmergencyArrivalBannerProps {
   user?: AuthUser;
   arrivals?: QueueItemResponse[];
   onDismiss?: (encounterId: string) => void;
+  /** Plays the 2-tone emergency arrival chime in standalone mode when an EMERGENCY encounter arrives via SSE. */
+  soundEnabled?: boolean;
 }
 
 /**
@@ -21,13 +25,29 @@ export interface EmergencyArrivalBannerProps {
 export default function EmergencyArrivalBanner({
   arrivals: controlledArrivals,
   onDismiss,
+  soundEnabled = false,
 }: EmergencyArrivalBannerProps) {
   const [standaloneArrivals, setStandaloneArrivals] = useState<
     QueueItemResponse[]
   >([]);
+  const [reconnectTick, setReconnectTick] = useState(0);
   const seenIdsRef = useRef<Set<string>>(new Set());
+  const soundEnabledRef = useRef(soundEnabled);
+
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
 
   const isControlled = controlledArrivals !== undefined;
+
+  useEffect(() => {
+    if (isControlled) {
+      return;
+    }
+    return subscribeWorkstationUnlockReconnect(() => {
+      setReconnectTick((tick) => tick + 1);
+    });
+  }, [isControlled]);
 
   useEffect(() => {
     if (isControlled || !getAccessToken()) {
@@ -44,13 +64,16 @@ export default function EmergencyArrivalBanner({
             ? current
             : [incoming, ...current].slice(0, 3),
         );
+        if (soundEnabledRef.current) {
+          playAlertTone("emergency");
+        }
       },
     });
 
     return () => {
       subscription.close();
     };
-  }, [isControlled]);
+  }, [isControlled, reconnectTick]);
 
   const activeArrivals = isControlled ? controlledArrivals : standaloneArrivals;
 

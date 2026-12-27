@@ -133,6 +133,15 @@ describe("playAlertTone", () => {
     expect(mock.peakGains).toEqual([0.22, 0.22]);
   });
 
+  it("plays a distinct 2-tone ER arrival chime for emergency queue events", () => {
+    const mock = installMockAudioContext("running");
+    playAlertTone("emergency");
+
+    expect(mock.frequencies).toEqual([784, 1174.7]);
+    expect(mock.waveformTypes).toEqual(["triangle", "triangle"]);
+    expect(mock.peakGains).toEqual([0.3, 0.3]);
+  });
+
   it("fails silently when AudioContext is unavailable", () => {
     vi.stubGlobal("window", {});
     expect(() => playAlertTone("critical")).not.toThrow();

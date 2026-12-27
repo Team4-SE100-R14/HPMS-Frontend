@@ -93,7 +93,7 @@ function sortAlerts(alerts: MedicalAlertResponse[]): MedicalAlertResponse[] {
   });
 }
 
-export type AlertToneMode = "critical" | "preview";
+export type AlertToneMode = "critical" | "emergency" | "preview";
 
 interface TonePulse {
   frequencyHz: number;
@@ -107,14 +107,20 @@ const CRITICAL_ALERT_PULSES: readonly TonePulse[] = [
   { frequencyHz: 880, startOffsetSec: 0.39, durationSec: 0.14 },
 ];
 
+const EMERGENCY_ARRIVAL_PULSES: readonly TonePulse[] = [
+  { frequencyHz: 784, startOffsetSec: 0, durationSec: 0.14 },
+  { frequencyHz: 1174.7, startOffsetSec: 0.175, durationSec: 0.2 },
+];
+
 const PREVIEW_ALERT_PULSES: readonly TonePulse[] = [
   { frequencyHz: 880, startOffsetSec: 0, durationSec: 0.1 },
   { frequencyHz: 1046.5, startOffsetSec: 0.13, durationSec: 0.12 },
 ];
 
 /**
- * Synthesizes an IEC 60601-1-8 inspired hospital monitor chime using Web Audio API.
- * - `critical`: crisp 3-pulse clinical alarm (A5 -> C6 -> A5) at clearly audible gain.
+ * Synthesizes hospital-grade chimes using Web Audio API.
+ * - `critical`: crisp 3-pulse IEC 60601-1-8 vital-sign alarm (A5 -> C6 -> A5) at gain 0.32.
+ * - `emergency`: bright 2-tone ER arrival chime (G5 -> D6) at gain 0.30, distinct from ICU alarms.
  * - `preview`: softer 2-pulse confirmation chime when toggling sound on (also unlocks browser autoplay).
  */
 export function playAlertTone(mode: AlertToneMode = "critical"): void {
@@ -134,8 +140,13 @@ export function playAlertTone(mode: AlertToneMode = "critical"): void {
     }
 
     const pulses =
-      mode === "preview" ? PREVIEW_ALERT_PULSES : CRITICAL_ALERT_PULSES;
-    const peakGain = mode === "preview" ? 0.22 : 0.32;
+      mode === "preview"
+        ? PREVIEW_ALERT_PULSES
+        : mode === "emergency"
+          ? EMERGENCY_ARRIVAL_PULSES
+          : CRITICAL_ALERT_PULSES;
+    const peakGain =
+      mode === "preview" ? 0.22 : mode === "emergency" ? 0.3 : 0.32;
     const baseTime = ctx.currentTime;
     let lastOscillator: OscillatorNode | null = null;
 
