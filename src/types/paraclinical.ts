@@ -125,6 +125,27 @@ export interface ParaclinicalServiceResponse {
   requiresMediaAttachment: boolean;
 }
 
+export interface AdminParaclinicalServiceResponse
+  extends ParaclinicalServiceResponse {
+  isActive: boolean;
+}
+
+export interface CreateParaclinicalServiceRequest {
+  serviceCode: string;
+  serviceName: string;
+  serviceType: BackendParaclinicalServiceType;
+  description?: string | null;
+  requiresMediaAttachment?: boolean;
+}
+
+export interface UpdateParaclinicalServiceRequest {
+  serviceName?: string;
+  serviceType?: BackendParaclinicalServiceType;
+  description?: string | null;
+  requiresMediaAttachment?: boolean;
+  isActive?: boolean;
+}
+
 export interface WorklistItemResponse {
   detailId: string;
   orderId: string;

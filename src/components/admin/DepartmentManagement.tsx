@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import ConfirmAccountActionModal from "@/components/admin/ConfirmAccountActionModal";
 import DepartmentBedsModal from "@/components/admin/DepartmentBedsModal";
 import DepartmentFormModal from "@/components/admin/DepartmentFormModal";
+import ParaclinicalServicesModal from "@/components/admin/ParaclinicalServicesModal";
 import {
   FILTER_CONTROL,
   ReportFilterBar,
@@ -14,6 +15,7 @@ import Button from "@/components/ui/Button";
 import {
   Bed,
   Edit3,
+  FlaskConical,
   Lock,
   LockOpen,
   Plus,
@@ -46,6 +48,7 @@ type DialogState =
   | { kind: "create" }
   | { kind: "edit"; department: DepartmentResponse }
   | { kind: "beds"; department: DepartmentResponse }
+  | { kind: "services"; department: DepartmentResponse }
   | { kind: "toggleActive"; department: DepartmentResponse }
   | { kind: "delete"; department: DepartmentResponse };
 
@@ -166,8 +169,8 @@ export default function DepartmentManagement() {
             Quản lý khoa / phòng & giường bệnh
           </h1>
           <p className="caption-meta mt-0.5 text-text-muted">
-            Tạo khoa/phòng, bật quản lý giường bệnh và thêm giường cho từng
-            khoa.
+            Tạo khoa/phòng, cấu hình giường bệnh và danh mục dịch vụ cận lâm
+            sàng.
           </p>
         </div>
         <Button onClick={() => setDialog({ kind: "create" })}>
@@ -346,47 +349,72 @@ export default function DepartmentManagement() {
                     </span>
                   </td>
                   <td className={`${TD} whitespace-nowrap text-right`}>
-                    <RowActionMenu
-                      ariaLabel={`Thao tác cho ${department.departmentName}`}
-                      items={[
-                        {
-                          id: "beds",
-                          label: department.hasBeds
-                            ? "Xem & thêm giường bệnh"
-                            : "Xem giường bệnh",
-                          icon: <Bed className="h-3.5 w-3.5" />,
-                          onClick: () => setDialog({ kind: "beds", department }),
-                        },
-                        {
-                          id: "edit",
-                          label: "Chỉnh sửa khoa/phòng",
-                          icon: <Edit3 className="h-3.5 w-3.5" />,
-                          onClick: () => setDialog({ kind: "edit", department }),
-                        },
-                        {
-                          id: "toggleActive",
-                          label: department.isActive
-                            ? "Ngừng hoạt động"
-                            : "Kích hoạt lại",
-                          icon: department.isActive ? (
-                            <Lock className="h-3.5 w-3.5" />
-                          ) : (
-                            <LockOpen className="h-3.5 w-3.5" />
-                          ),
-                          tone: department.isActive ? "danger" : undefined,
-                          onClick: () =>
-                            setDialog({ kind: "toggleActive", department }),
-                        },
-                        {
-                          id: "delete",
-                          label: "Xóa khoa/phòng",
-                          icon: <Trash2 className="h-3.5 w-3.5" />,
-                          tone: "danger",
-                          onClick: () =>
-                            setDialog({ kind: "delete", department }),
-                        },
-                      ]}
-                    />
+                    <div className="inline-flex items-center justify-end gap-2">
+                      {department.departmentType === "PARACLINICAL" && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() =>
+                            setDialog({ kind: "services", department })
+                          }
+                        >
+                          <FlaskConical className="h-3.5 w-3.5" />
+                          Dịch vụ CLS
+                        </Button>
+                      )}
+                      <RowActionMenu
+                        ariaLabel={`Thao tác cho ${department.departmentName}`}
+                        items={[
+                          ...(department.departmentType === "PARACLINICAL"
+                            ? [
+                                {
+                                  id: "services",
+                                  label: "Quản lý dịch vụ CLS",
+                                  icon: <FlaskConical className="h-3.5 w-3.5" />,
+                                  onClick: () =>
+                                    setDialog({ kind: "services", department }),
+                                },
+                              ]
+                            : []),
+                          {
+                            id: "beds",
+                            label: department.hasBeds
+                              ? "Xem & thêm giường bệnh"
+                              : "Xem giường bệnh",
+                            icon: <Bed className="h-3.5 w-3.5" />,
+                            onClick: () => setDialog({ kind: "beds", department }),
+                          },
+                          {
+                            id: "edit",
+                            label: "Chỉnh sửa khoa/phòng",
+                            icon: <Edit3 className="h-3.5 w-3.5" />,
+                            onClick: () => setDialog({ kind: "edit", department }),
+                          },
+                          {
+                            id: "toggleActive",
+                            label: department.isActive
+                              ? "Ngừng hoạt động"
+                              : "Kích hoạt lại",
+                            icon: department.isActive ? (
+                              <Lock className="h-3.5 w-3.5" />
+                            ) : (
+                              <LockOpen className="h-3.5 w-3.5" />
+                            ),
+                            tone: department.isActive ? "danger" : undefined,
+                            onClick: () =>
+                              setDialog({ kind: "toggleActive", department }),
+                          },
+                          {
+                            id: "delete",
+                            label: "Xóa khoa/phòng",
+                            icon: <Trash2 className="h-3.5 w-3.5" />,
+                            tone: "danger",
+                            onClick: () =>
+                              setDialog({ kind: "delete", department }),
+                          },
+                        ]}
+                      />
+                    </div>
                   </td>
                 </tr>
               ))
@@ -415,6 +443,12 @@ export default function DepartmentManagement() {
           department={dialog.department}
           onClose={closeDialog}
           onBedAdded={refresh}
+        />
+      )}
+      {dialog?.kind === "services" && (
+        <ParaclinicalServicesModal
+          department={dialog.department}
+          onClose={closeDialog}
         />
       )}
       {dialog?.kind === "toggleActive" && (

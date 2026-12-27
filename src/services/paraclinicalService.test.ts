@@ -581,4 +581,61 @@ describe("paraclinicalService", () => {
       "/api/v1/encounters/PK-26-0100/paraclinical-orders/CLS-26-009/acknowledge",
     );
   });
+
+  it("supports admin CLS service catalog listing, creation, and updates", async () => {
+    const sample = {
+      serviceCode: "XN-CRP",
+      serviceName: "Định lượng CRP",
+      serviceType: "LABORATORY",
+      description: "Đánh giá viêm",
+      requiresMediaAttachment: false,
+      isActive: true,
+    };
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse({ status: 200, success: true, data: [sample] }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ status: 201, success: true, data: sample }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({
+          status: 200,
+          success: true,
+          data: { ...sample, isActive: false },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const listed = await paraclinicalService.listAdminServices({
+      type: "LABORATORY",
+      q: "crp",
+    });
+    expect(listed).toHaveLength(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "/api/v1/admin/paraclinical-services?type=LABORATORY&q=crp",
+    );
+
+    const created = await paraclinicalService.createAdminService({
+      serviceCode: " xn-crp ",
+      serviceName: " Định lượng CRP ",
+      serviceType: "LABORATORY",
+      description: " Đánh giá viêm ",
+      requiresMediaAttachment: false,
+    });
+    expect(created.serviceCode).toBe("XN-CRP");
+    const createBody = JSON.parse(String(fetchMock.mock.calls[1]?.[1]?.body));
+    expect(createBody.serviceCode).toBe("XN-CRP");
+
+    const updated = await paraclinicalService.updateAdminService("XN-CRP", {
+      isActive: false,
+    });
+    expect(updated.isActive).toBe(false);
+    expect(fetchMock.mock.calls[2]?.[0]).toBe(
+      "/api/v1/admin/paraclinical-services/XN-CRP",
+    );
+    expect(fetchMock.mock.calls[2]?.[1]?.method).toBe("PATCH");
+  });
 });

@@ -7,6 +7,7 @@ export type HospitalDepartmentCode =
   | "DEP_EMERGENCY"
   | "DEP_OUTPATIENT"
   | "DEP_INPATIENT"
+  | "DEP_PARACLINICAL"
   | "DEP_LABORATORY"
   | "DEP_RADIOLOGY";
 
@@ -32,8 +33,7 @@ export const DEPARTMENT_NAMES = [
   "Khoa Cấp cứu",
   "Phòng khám Ngoại trú",
   "Khoa Nội trú",
-  "Khoa Xét nghiệm",
-  "Khoa Chẩn đoán hình ảnh",
+  "Khoa Cận lâm sàng",
 ] as const;
 
 export type HospitalDepartmentName = (typeof DEPARTMENT_NAMES)[number];
@@ -56,16 +56,15 @@ export const INPATIENT_BED_DEPARTMENTS = [
 export type InpatientBedDepartmentName =
   (typeof INPATIENT_BED_DEPARTMENTS)[number];
 
-/** 2 khoa cận lâm sàng của KTV CLS */
+/** Khoa cận lâm sàng hợp nhất của KTV CLS */
 export const PARACLINICAL_DEPARTMENTS = [
-  "Khoa Xét nghiệm",
-  "Khoa Chẩn đoán hình ảnh",
+  "Khoa Cận lâm sàng",
 ] as const;
 
 export type ParaclinicalDepartmentName =
   (typeof PARACLINICAL_DEPARTMENTS)[number];
 
-/** Offline fallback of the five seeded departments. */
+/** Offline fallback of the seeded departments (unified DEP_PARACLINICAL). */
 export const HOSPITAL_DEPARTMENTS: readonly HospitalDepartmentMeta[] = [
   {
     code: "DEP_EMERGENCY",
@@ -86,15 +85,9 @@ export const HOSPITAL_DEPARTMENTS: readonly HospitalDepartmentMeta[] = [
     type: "INPATIENT",
   },
   {
-    code: "DEP_LABORATORY",
-    name: "Khoa Xét nghiệm",
-    englishName: "Laboratory Department",
-    type: "PARACLINICAL",
-  },
-  {
-    code: "DEP_RADIOLOGY",
-    name: "Khoa Chẩn đoán hình ảnh",
-    englishName: "Radiology Department",
+    code: "DEP_PARACLINICAL",
+    name: "Khoa Cận lâm sàng",
+    englishName: "Paraclinical Department",
     type: "PARACLINICAL",
   },
 ];
@@ -120,8 +113,11 @@ export function getDepartmentTypeLabel(type: string): string {
   return DEPARTMENT_TYPE_LABELS[type] ?? type;
 }
 
-const DEPARTMENT_NAME_BY_CODE: Readonly<Record<string, string>> =
-  Object.fromEntries(HOSPITAL_DEPARTMENTS.map((dept) => [dept.code, dept.name]));
+const DEPARTMENT_NAME_BY_CODE: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(HOSPITAL_DEPARTMENTS.map((dept) => [dept.code, dept.name])),
+  DEP_LABORATORY: "Khoa Xét nghiệm",
+  DEP_RADIOLOGY: "Khoa Chẩn đoán hình ảnh",
+};
 
 /** Names learnt from the backend catalog; they win over the static fallback. */
 const runtimeDepartmentNames = new Map<string, string>();

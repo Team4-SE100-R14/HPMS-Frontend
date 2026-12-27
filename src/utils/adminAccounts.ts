@@ -49,7 +49,7 @@ export const STAFF_ROLE_META: Readonly<Record<StaffRole, StaffRoleMeta>> = {
     badgeClass:
       "border-role-paraclinical-border bg-role-paraclinical-bg text-role-paraclinical",
     icon: FlaskConical,
-    defaultDepartmentCode: "DEP_LABORATORY",
+    defaultDepartmentCode: "DEP_PARACLINICAL",
     responsibilities: [
       "Tiếp nhận mẫu bệnh phẩm & yêu cầu CLS",
       "Nhập trị số định lượng & kết luận mô tả",
