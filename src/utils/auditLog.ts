@@ -186,6 +186,7 @@ export const AUDIT_ENTITY_GROUPS: ReadonlyArray<{
       { value: "vital_signs_record", label: "Dấu hiệu sinh tồn" },
       { value: "vital_signs_evaluation", label: "Đánh giá sinh hiệu" },
       { value: "medical_alert", label: "Cảnh báo y tế" },
+      { value: "monitoring_config", label: "Cấu hình ngưỡng SPTT" },
       { value: "paraclinical_order", label: "Phiếu chỉ định CLS" },
       { value: "paraclinical_order_detail", label: "Chi tiết chỉ định CLS" },
       { value: "media_attachment", label: "Tệp đính kèm CLS" },
@@ -431,6 +432,9 @@ const AUDIT_FIELD_LABELS: Readonly<Record<string, string>> = {
   transferId: "Mã phiếu chuyển viện",
   vitalsId: "Mã bản ghi sinh hiệu",
   alertId: "Mã cảnh báo y tế",
+  changedParameters: "Thông số ngưỡng đã thay đổi",
+  YELLOW_PARAMETER_COUNT: "Số chỉ số mức Vàng kích hoạt cảnh báo",
+  ALERT_SUPPRESSION_MINUTES: "Thời gian nén cảnh báo lặp (phút)",
 };
 
 const AUDIT_VALUE_LABELS: Readonly<Record<string, string>> = {
