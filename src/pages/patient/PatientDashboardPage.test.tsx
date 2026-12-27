@@ -159,6 +159,29 @@ describe("PatientProfileCard", () => {
     expect(html).toContain("Cefuroxime");
     expect(html).toContain("I10");
     expect(html).toContain("Hiện CCCD");
+    expect(html).toContain("Nhóm máu &amp; Yếu tố Rh");
+    expect(html).toContain("Chưa ghi nhận");
+  });
+
+  it("displays blood type and Rh factor in read-only mode when recorded", () => {
+    const html = renderToStaticMarkup(
+      <PatientProfileCard
+        profile={{ ...realProfile, bloodType: "AB", rhFactor: "Rh-" }}
+        fallbackName="Phạm Thị Hồng"
+        fallbackId="BN-26-0999"
+        loading={false}
+        error=""
+        onRetry={vi.fn()}
+        revealedValues={null}
+        unmasking={false}
+        unmaskError=""
+        onRevealPii={vi.fn()}
+        onHidePii={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain("Nhóm máu &amp; Yếu tố Rh");
+    expect(html).toContain("AB Rh-");
   });
 
   it("renders avatar image, avatar upload trigger, and profile edit button when self-service updates are enabled", () => {

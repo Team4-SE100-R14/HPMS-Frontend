@@ -717,4 +717,40 @@ describe("encounterService HTTP and SSE contracts", () => {
     const list = await encounterService.listAddenda("PK-26-0100");
     expect(list).toHaveLength(1);
   });
+
+  it("updates ABO blood type and Rh factor via PATCH /v1/encounters/{id}/health-record/blood-profile", async () => {
+    setSession(makeStaffJwt("DOCTOR"));
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      jsonResponse({
+        status: 200,
+        success: true,
+        data: {
+          healthRecordId: "HSSK-26-0001",
+          bloodType: "O",
+          rhFactor: "Rh+",
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const updated = await encounterService.updateBloodProfile("PK-26-0100", {
+      bloodType: "O",
+      rhFactor: "Rh+",
+    });
+
+    expect(updated).toEqual({
+      healthRecordId: "HSSK-26-0001",
+      bloodType: "O",
+      rhFactor: "Rh+",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "/api/v1/encounters/PK-26-0100/health-record/blood-profile",
+    );
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe("PATCH");
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      bloodType: "O",
+      rhFactor: "Rh+",
+    });
+  });
 });
