@@ -10,10 +10,10 @@ import { useNavigate } from "react-router-dom";
 import EmergencyArrivalBanner from "@/components/intake/EmergencyArrivalBanner";
 import TopNav from "@/components/layout/TopNav";
 import Button from "@/components/ui/Button";
+import DateInput from "@/components/ui/DateInput";
 import {
   AlertTriangle,
   Building2,
-  Calendar,
   Check,
   CheckCircle2,
   ClipboardList,
@@ -39,6 +39,7 @@ import { useToast } from "@/components/ui/useToast";
 import { useAuth } from "@/hooks/useAuth";
 import { usePreserveInputFocus } from "@/hooks/usePreserveInputFocus";
 import useIntakeQueue from "@/hooks/useIntakeQueue";
+import { isoToDisplayDate } from "@/utils/dateInput";
 import { ApiError, getDetailedErrorMessage } from "@/services/apiError";
 import {
   DEPARTMENT_EMERGENCY_CODE,
@@ -974,24 +975,20 @@ export default function ReceptionistDashboardPage({
                     )}
                   </div>
                   <div className="relative flex items-center rounded-xl border border-border-strong bg-surface shadow-clinical-xs transition-all focus-within:border-brand-primary focus-within:ring-3 focus-within:ring-brand-primary/20">
-                    <Calendar
-                      aria-hidden="true"
-                      className="ml-3 h-4 w-4 shrink-0 text-text-muted"
-                    />
-                    <input
-                      type="date"
+                    <DateInput
                       max={todayIso}
                       value={searchDob}
-                      aria-label="Ngày sinh"
-                      onChange={(event) => {
-                        setSearchDob(event.target.value);
+                      ariaLabel="Ngày sinh (dd/mm/yyyy)"
+                      wrapperClassName="w-full"
+                      inputClassName="w-full bg-transparent py-2.5 pl-3.5 pr-9 font-mono text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:!outline-none"
+                      onChange={(nextIso) => {
+                        setSearchDob(nextIso);
                         setSearchError("");
                       }}
                       onKeyDown={(event) => {
                         if (event.key === "Escape") setSearchResults(null);
                         if (event.key === "Enter") void handleSearchSubmit();
                       }}
-                      className="w-full bg-transparent px-2.5 py-2.5 font-mono text-sm text-text-primary focus:outline-none focus-visible:!outline-none"
                     />
                   </div>
                 </div>
@@ -1091,7 +1088,9 @@ export default function ReceptionistDashboardPage({
                             <p className="text-xs text-text-muted">
                               {formatPatientGender(patient.gender)} ·{" "}
                               {calculateAge(patient.dateOfBirth)} tuổi (
-                              {patient.dateOfBirth}) · CCCD:{" "}
+                              {isoToDisplayDate(patient.dateOfBirth) ||
+                                patient.dateOfBirth}
+                              ) · CCCD:{" "}
                               <span className="font-mono">
                                 {patient.citizenIdMasked || "Chưa có"}
                               </span>{" "}
@@ -1178,8 +1177,11 @@ export default function ReceptionistDashboardPage({
                         <p className="mt-1 text-xs text-text-secondary">
                           {formatPatientGender(activePatient.gender)} ·{" "}
                           {calculateAge(activePatient.dateOfBirth)} tuổi (Sinh{" "}
-                          {activePatient.dateOfBirth}) · Đăng ký{" "}
-                          {activePatient.registrationDate}
+                          {isoToDisplayDate(activePatient.dateOfBirth) ||
+                            activePatient.dateOfBirth}
+                          ) · Đăng ký{" "}
+                          {isoToDisplayDate(activePatient.registrationDate) ||
+                            activePatient.registrationDate}
                         </p>
                       </div>
                     </div>
@@ -1560,28 +1562,27 @@ export default function ReceptionistDashboardPage({
                     </Field>
 
                     <Field
-                      label="Ngày sinh"
+                      label="Ngày sinh (dd/mm/yyyy)"
                       htmlFor="reg-birthdate"
                       required
                       error={registerErrors.dateOfBirth}
                     >
-                      <input
+                      <DateInput
                         id="reg-birthdate"
-                        type="date"
                         value={newPatient.dateOfBirth}
                         max={todayIso}
-                        onChange={(event) => {
+                        ariaLabel="Ngày sinh (dd/mm/yyyy)"
+                        onChange={(nextIso) => {
                           setNewPatient({
                             ...newPatient,
-                            dateOfBirth: event.target.value,
+                            dateOfBirth: nextIso,
                           });
                           setRegisterErrors((prev) => ({
                             ...prev,
                             dateOfBirth: "",
                           }));
                         }}
-                        aria-invalid={!!registerErrors.dateOfBirth}
-                        className={`${INPUT_CLASS} ${
+                        inputClassName={`${INPUT_CLASS} pr-9 font-mono ${
                           registerErrors.dateOfBirth
                             ? "border-critical bg-critical-bg"
                             : ""

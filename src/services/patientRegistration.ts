@@ -6,6 +6,7 @@ export type PatientRegistrationRequest = {
   citizenId: string;
   dateOfBirth: string;
   password: string;
+  healthDataConsent: boolean;
 };
 
 export type PatientRegistrationErrors = Partial<
@@ -22,7 +23,13 @@ export type PatientRegistrationResult =
   | { ok: false; message: string; fieldErrors?: PatientRegistrationErrors };
 
 const REGISTRATION_FIELDS: ReadonlySet<keyof PatientRegistrationRequest> =
-  new Set(["patientCode", "citizenId", "dateOfBirth", "password"]);
+  new Set([
+    "patientCode",
+    "citizenId",
+    "dateOfBirth",
+    "password",
+    "healthDataConsent",
+  ]);
 
 function mapRegistrationFieldErrors(
   fieldErrors?: Record<string, string>,
@@ -49,6 +56,7 @@ export async function registerPatientAccount(
     citizenId: request.citizenId.replace(/\s+/g, ""),
     dateOfBirth: request.dateOfBirth.trim(),
     password: request.password,
+    healthDataConsent: Boolean(request.healthDataConsent),
   };
   try {
     const data = await httpClient.post<PatientAccountResponse>(

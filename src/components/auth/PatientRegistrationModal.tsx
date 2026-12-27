@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import Button from "@/components/ui/Button";
+import DateInput from "@/components/ui/DateInput";
 import Modal from "@/components/ui/Modal";
 import PasswordInput from "@/components/ui/PasswordInput";
 import TextInput from "@/components/ui/TextInput";
@@ -18,7 +19,7 @@ const titleId = "patient-registration-title";
 const descriptionId = "patient-registration-description";
 const errorId = "patient-registration-error";
 
-function validate(
+export function validatePatientRegistration(
   request: PatientRegistrationRequest,
 ): PatientRegistrationErrors {
   const errors: PatientRegistrationErrors = {};
@@ -34,11 +35,15 @@ function validate(
     ? new Date(`${request.dateOfBirth}T00:00:00`)
     : new Date(Number.NaN);
   if (Number.isNaN(birthDate.getTime()) || birthDate >= today) {
-    errors.dateOfBirth = "Nhập ngày sinh trước ngày hiện tại.";
+    errors.dateOfBirth = "Nhập ngày sinh hợp lệ (dd/mm/yyyy) trước ngày hiện tại.";
   }
   const passwordError = validateStrongPassword(request.password);
   if (passwordError) {
     errors.password = passwordError;
+  }
+  if (!request.healthDataConsent) {
+    errors.healthDataConsent =
+      "Bạn cần đồng ý điều khoản lưu trữ và xử lý dữ liệu sức khỏe để đăng ký.";
   }
   return errors;
 }
@@ -57,6 +62,10 @@ export function PatientRegistrationModal({
   const [fieldErrors, setFieldErrors] = useState<PatientRegistrationErrors>({});
   const [patientCodeValue, setPatientCodeValue] = useState("");
   const [citizenIdValue, setCitizenIdValue] = useState("");
+  const [dateOfBirthValue, setDateOfBirthValue] = useState("");
+  const [healthDataConsent, setHealthDataConsent] = useState(false);
+
+  const todayIso = new Date().toISOString().slice(0, 10);
 
   const clearFieldError = (field: keyof PatientRegistrationRequest) => {
     setFieldErrors((current) => ({ ...current, [field]: undefined }));
@@ -71,10 +80,11 @@ export function PatientRegistrationModal({
     const request: PatientRegistrationRequest = {
       patientCode: patientCodeValue.trim(),
       citizenId: citizenIdValue.replace(/\s+/g, ""),
-      dateOfBirth: String(form.get("dateOfBirth") ?? "").trim(),
+      dateOfBirth: dateOfBirthValue.trim(),
       password: String(form.get("password") ?? ""),
+      healthDataConsent,
     };
-    const validation = validate(request);
+    const validation = validatePatientRegistration(request);
     setError("");
     setFieldErrors(validation);
 
@@ -163,16 +173,21 @@ export function PatientRegistrationModal({
             }}
             className="min-h-11"
           />
-          <TextInput
+          <DateInput
             name="dateOfBirth"
-            type="date"
-            label="Ngày sinh"
-            autoComplete="bday"
+            label="Ngày sinh (dd/mm/yyyy)"
+            value={dateOfBirthValue}
+            max={todayIso}
             required
             disabled={pending}
             error={fieldErrors.dateOfBirth}
-            onChange={() => clearFieldError("dateOfBirth")}
-            className="min-h-11"
+            onChange={(nextIso) => {
+              setDateOfBirthValue(nextIso);
+              clearFieldError("dateOfBirth");
+            }}
+            inputClassName={`min-h-11 w-full rounded-lg border bg-canvas py-2.5 pl-3.5 pr-9 font-mono text-sm text-text-primary placeholder:text-text-muted transition-colors focus:border-brand-primary focus:bg-surface focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${
+              fieldErrors.dateOfBirth ? "border-critical" : "border-border-subtle"
+            }`}
           />
         </div>
         <PasswordInput
@@ -187,6 +202,40 @@ export function PatientRegistrationModal({
           onChange={() => clearFieldError("password")}
           className="min-h-11"
         />
+        <div>
+          <label
+            htmlFor="patient-health-data-consent"
+            className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-sm transition-colors ${
+              fieldErrors.healthDataConsent
+                ? "border-critical bg-critical-bg/50"
+                : "border-border-subtle bg-subsurface/60 hover:bg-subsurface"
+            }`}
+          >
+            <input
+              id="patient-health-data-consent"
+              name="healthDataConsent"
+              type="checkbox"
+              checked={healthDataConsent}
+              disabled={pending}
+              aria-invalid={fieldErrors.healthDataConsent ? true : undefined}
+              onChange={(event) => {
+                setHealthDataConsent(event.target.checked);
+                clearFieldError("healthDataConsent");
+              }}
+              className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-brand-primary"
+            />
+            <span className="leading-relaxed text-text-secondary">
+              Tôi đồng ý cho bệnh viện lưu trữ và xử lý dữ liệu sức khỏe cá nhân
+              theo quy định bảo mật{" "}
+              <span className="text-critical">*</span>
+            </span>
+          </label>
+          {fieldErrors.healthDataConsent && (
+            <p role="alert" className="mt-1.5 text-xs text-critical">
+              {fieldErrors.healthDataConsent}
+            </p>
+          )}
+        </div>
         <div className="flex flex-wrap justify-end gap-2 pt-1">
           <Button
             type="button"
