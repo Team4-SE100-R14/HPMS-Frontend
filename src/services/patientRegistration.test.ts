@@ -6,6 +6,7 @@ const VALID_REQUEST = {
   citizenId: "079098000099",
   dateOfBirth: "1998-06-15",
   password: "PatientTest@2026!",
+  healthDataConsent: true,
 };
 
 describe("registerPatientAccount", () => {
@@ -50,6 +51,8 @@ describe("registerPatientAccount", () => {
           data: {
             citizenId: "Số CCCD phải gồm đúng 12 chữ số",
             password: "Mật khẩu yếu",
+            healthDataConsent:
+              "Bạn cần đồng ý điều khoản lưu trữ và xử lý dữ liệu sức khỏe để đăng ký",
           },
         }),
         { status: 400, headers: { "Content-Type": "application/json" } },
@@ -65,6 +68,8 @@ describe("registerPatientAccount", () => {
       fieldErrors: {
         citizenId: "Số CCCD phải gồm đúng 12 chữ số",
         password: "Mật khẩu yếu",
+        healthDataConsent:
+          "Bạn cần đồng ý điều khoản lưu trữ và xử lý dữ liệu sức khỏe để đăng ký",
       },
     });
   });
