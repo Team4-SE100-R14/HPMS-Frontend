@@ -104,6 +104,8 @@ describe("PrescriptionWorkspace & SafetyPanel", () => {
     );
     expect(html).toContain("Chưa xác minh tương tác: Warfarin + Paracetamol");
     expect(html).not.toContain("Không phát hiện tương tác thuốc.");
+    expect(html.toLowerCase()).not.toContain("circuit breaker");
+    expect(html.toLowerCase()).not.toContain("(cache)");
   });
 
   it("renders blocking allergy/DDI conflicts and stale banner cleanly", () => {

@@ -320,8 +320,8 @@ function severityLabel(severity?: string | null): string {
 
 function formatInteractionSource(source?: string | null): string {
   if (!source) return "—";
-  if (source.includes("rxcheck")) return "RxCheck (dịch vụ ngoài)";
-  if (source.includes("internal")) return "Danh mục tương tác nội bộ (cache)";
+  if (source.includes("rxcheck")) return "Dịch vụ tra cứu tương tác RxCheck";
+  if (source.includes("internal")) return "Danh mục tương tác nội bộ";
   return source;
 }
 
@@ -2517,10 +2517,9 @@ export function SafetyPanel({
                     Không kiểm tra được tương tác thuốc với dịch vụ RxCheck
                   </div>
                   <p className="mt-1 leading-relaxed">
-                    Dịch vụ kiểm tra tương tác thuốc ngoài đang gặp sự cố hoặc
-                    kích hoạt ngắt mạch (circuit breaker). Hệ thống không giả
-                    lập kết quả an toàn, vui lòng tự kiểm tra lâm sàng trước
-                    khi khóa đơn.
+                    Dịch vụ tra cứu tương tác thuốc hiện tạm thời không thể xác
+                    minh cặp hoạt chất này. Hệ thống không tự động kết luận an
+                    toàn, vui lòng kiểm tra lâm sàng trước khi khóa đơn.
                   </p>
                   {unverifiedWarnings.length > 0 && (
                     <ul className="mt-2 space-y-1">
