@@ -40,12 +40,16 @@ import { formatAuditTimestamp } from "@/utils/auditLog"
 
 export interface OutpatientTransferModalProps {
   encounterId: string
+  readOnly?: boolean
   onClose: () => void
   onChanged: (summary: TransferSummaryResponse) => void
 }
 
+const SIGN_FORM_ID = "outpatient-transfer-sign-form"
+
 export default function OutpatientTransferModal({
   encounterId,
+  readOnly = false,
   onClose,
   onChanged,
 }: OutpatientTransferModalProps) {
@@ -59,11 +63,7 @@ export default function OutpatientTransferModal({
     setActionErrorState(msg)
     if (msg.trim()) toast.show(msg, "error")
   }
-  const [notice, setNoticeState] = useState("")
-  const setNotice = (msg: string) => {
-    setNoticeState(msg)
-    if (msg.trim()) toast.show(msg, "success")
-  }
+  const [notice, setNotice] = useState("")
   const [busy, setBusy] = useState(false)
 
   const [draft, setDraft] = useState<TransferDraftResponse | null>(null)
@@ -119,15 +119,17 @@ export default function OutpatientTransferModal({
         setTransfers(list)
 
         const activeIssued = list.find((item) => item.status === "ISSUED")
-        if (activeIssued) {
+        const departedTransfer = list.find((item) => item.status === "DEPARTED")
+        const autoOpen = activeIssued ?? departedTransfer ?? (readOnly ? list[0] : undefined)
+        if (autoOpen) {
           const detail = await transferService.viewTransfer(
-            activeIssued.transferId,
+            autoOpen.transferId,
             { signal: controller.signal },
           )
           if (!active) return
           setSelectedDetail(detail)
           setDraft(null)
-        } else {
+        } else if (!readOnly) {
           setSelectedDetail(null)
           const draftData = await transferService.prepareDraft(encounterId, {
             signal: controller.signal,
@@ -135,6 +137,9 @@ export default function OutpatientTransferModal({
           if (!active) return
           setDraft(draftData)
           setExplainedTo((prev) => prev || draftData.patient.fullName)
+        } else {
+          setSelectedDetail(null)
+          setDraft(null)
         }
       } catch (err) {
         if (!active || isAbortError(err)) return
@@ -149,7 +154,7 @@ export default function OutpatientTransferModal({
       active = false
       controller.abort()
     }
-  }, [encounterId, reloadTick])
+  }, [encounterId, readOnly, reloadTick])
 
   const hasInsurance = Boolean(
     draft?.patient.healthInsuranceNumber ||
@@ -321,30 +326,31 @@ export default function OutpatientTransferModal({
       dismissible={!busy}
       widthClass="max-w-4xl"
     >
-      <div className="flex items-start justify-between border-b border-border-subtle bg-surface px-6 py-4">
-        <div>
-          <h2
-            id={titleId}
-            className="font-display text-lg font-bold text-text-primary"
+      <div className="flex max-h-[88vh] flex-col">
+        <div className="flex shrink-0 items-start justify-between border-b border-border-subtle bg-surface px-6 py-4">
+          <div>
+            <h2
+              id={titleId}
+              className="font-display text-lg font-bold text-text-primary"
+            >
+              Phiếu chuyển viện ngoại trú
+            </h2>
+            <p className="mt-0.5 font-mono text-xs text-text-muted">
+              Lượt khám: {encounterId}
+            </p>
+          </div>
+          <button
+            aria-label="Đóng hộp thoại"
+            className="cursor-pointer rounded-lg p-1.5 text-text-muted transition-colors hover:bg-subsurface hover:text-text-primary disabled:opacity-40"
+            onClick={onClose}
+            disabled={busy}
+            type="button"
           >
-            Phiếu chuyển viện ngoại trú
-          </h2>
-          <p className="mt-0.5 font-mono text-xs text-text-muted">
-            Lượt khám: {encounterId}
-          </p>
+            <X className="h-4 w-4" />
+          </button>
         </div>
-        <button
-          aria-label="Đóng hộp thoại"
-          className="cursor-pointer rounded-lg p-1.5 text-text-muted transition-colors hover:bg-subsurface hover:text-text-primary disabled:opacity-40"
-          onClick={onClose}
-          disabled={busy}
-          type="button"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
 
-      <div className="max-h-[75vh] space-y-5 overflow-y-auto p-6">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
         {loading && (
           <div className="rounded-xl border border-border-subtle bg-canvas p-6 text-sm text-text-muted">
             Đang tải thông tin phiếu chuyển viện...
@@ -509,12 +515,6 @@ export default function OutpatientTransferModal({
                       </span>
                     </label>
                   )}
-                  <Button
-                    disabled={busy}
-                    onClick={() => void handleConfirmDeparture()}
-                  >
-                    {busy ? "Đang xử lý..." : "Xác nhận rời viện & khóa phiếu"}
-                  </Button>
                 </div>
 
                 <div className="space-y-3 rounded-xl border border-critical-border bg-critical-bg/40 p-4">
@@ -534,21 +534,19 @@ export default function OutpatientTransferModal({
                     placeholder="Nhập lý do hủy (tối thiểu 5 ký tự)..."
                     className="text-xs"
                   />
-                  <Button
-                    variant="danger"
-                    disabled={busy}
-                    onClick={() => void handleCancel()}
-                  >
-                    Hủy phiếu chuyển viện
-                  </Button>
                 </div>
               </div>
             )}
           </div>
         )}
 
-        {!loading && !issuedTransfer && draft && (
-          <form onSubmit={(e) => void handleSign(e)} noValidate className="space-y-4">
+        {!loading && !issuedTransfer && !readOnly && draft && (
+          <form
+            id={SIGN_FORM_ID}
+            onSubmit={(e) => void handleSign(e)}
+            noValidate
+            className="space-y-4"
+          >
             <div className="rounded-xl border border-border-subtle bg-subsurface/40 p-4 text-xs">
               <div className="font-semibold text-text-primary">
                 Thông tin điền sẵn: {draft.patient.fullName} (
@@ -866,15 +864,6 @@ export default function OutpatientTransferModal({
                 )}
               </div>
             </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="ghost" disabled={busy} onClick={onClose}>
-                Đóng
-              </Button>
-              <Button type="submit" disabled={busy}>
-                {busy ? "Đang ký phiếu..." : "Ký phiếu chuyển viện"}
-              </Button>
-            </div>
           </form>
         )}
 
@@ -916,6 +905,35 @@ export default function OutpatientTransferModal({
             </ul>
           </div>
         )}
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border-subtle bg-surface px-6 py-3.5">
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
+            Đóng
+          </Button>
+          {!loading && selectedDetail?.transfer.status === "ISSUED" && (
+            <>
+              <Button
+                variant="danger"
+                disabled={busy}
+                onClick={() => void handleCancel()}
+              >
+                Hủy phiếu chuyển viện
+              </Button>
+              <Button
+                disabled={busy}
+                onClick={() => void handleConfirmDeparture()}
+              >
+                {busy ? "Đang xử lý..." : "Xác nhận rời viện & khóa phiếu"}
+              </Button>
+            </>
+          )}
+          {!loading && !issuedTransfer && !readOnly && draft && (
+            <Button type="submit" form={SIGN_FORM_ID} disabled={busy}>
+              {busy ? "Đang ký phiếu..." : "Ký phiếu chuyển viện"}
+            </Button>
+          )}
+        </div>
       </div>
     </Modal>
   )

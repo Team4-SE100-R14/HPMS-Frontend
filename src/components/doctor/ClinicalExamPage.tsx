@@ -240,6 +240,7 @@ export default function ClinicalExamPage({
   const [admissionOpen, setAdmissionOpen] = useState(false)
   const [transferOpen, setTransferOpen] = useState(false)
   const [issuedTransferId, setIssuedTransferId] = useState<string | null>(null)
+  const [latestTransferId, setLatestTransferId] = useState<string | null>(null)
   const [admittedRecord, setAdmittedRecord] = useState<{
     encounterId: string
     inpatientId: string
@@ -302,6 +303,7 @@ export default function ClinicalExamPage({
           transferList.find((item) => item.status === "ISSUED")?.transferId ??
             null,
         )
+        setLatestTransferId(transferList[0]?.transferId ?? null)
         setExamState({
           settledKey: loadKey,
           examination: exam,
@@ -1234,14 +1236,17 @@ export default function ClinicalExamPage({
                 examination &&
                 (examination.status === "IN_PROGRESS" ||
                   examination.status === "AWAITING_LAB" ||
-                  Boolean(issuedTransferId)) && (
+                  Boolean(issuedTransferId) ||
+                  Boolean(latestTransferId)) && (
                   <Button
                     variant="secondary"
                     onClick={() => setTransferOpen(true)}
                   >
                     {issuedTransferId
                       ? `Phiếu chuyển viện: ${issuedTransferId}`
-                      : "Chuyển viện"}
+                      : locked && latestTransferId
+                        ? "Xem phiếu chuyển viện"
+                        : "Chuyển viện"}
                   </Button>
                 )}
               <Button
@@ -1438,8 +1443,10 @@ export default function ClinicalExamPage({
       {transferOpen && examination && (
         <OutpatientTransferModal
           encounterId={examination.encounterId}
+          readOnly={locked}
           onClose={() => setTransferOpen(false)}
           onChanged={(summary) => {
+            setLatestTransferId(summary.transferId)
             if (summary.status === "ISSUED") {
               setIssuedTransferId(summary.transferId)
               setNotice(
