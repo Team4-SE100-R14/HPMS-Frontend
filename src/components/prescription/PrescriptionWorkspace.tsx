@@ -265,13 +265,14 @@ function ModalHeader({
   );
 }
 
-function ModalActions({
+export function ModalActions({
   cancel,
   confirm,
   onCancel,
   onConfirm,
   danger = false,
   disabled = false,
+  cancelDisabled = false,
 }: {
   cancel: string;
   confirm: string;
@@ -279,10 +280,11 @@ function ModalActions({
   onConfirm: () => void;
   danger?: boolean;
   disabled?: boolean;
+  cancelDisabled?: boolean;
 }) {
   return (
     <div className="flex justify-end gap-2 border-t border-border-subtle bg-canvas px-6 py-4">
-      <Button variant="ghost" onClick={onCancel} disabled={disabled}>
+      <Button variant="ghost" onClick={onCancel} disabled={cancelDisabled}>
         {cancel}
       </Button>
       <Button
@@ -776,8 +778,8 @@ export default function PrescriptionWorkspace({
 
   const closeModal = () => {
     if (busyAction !== null) return;
-    if (modal === "warning") {
-      setClinicalReason(safetyCheck?.clinicalJustification ?? "");
+    if (modal === "warning" && safetyCheck?.clinicalJustification) {
+      setClinicalReason(safetyCheck.clinicalJustification);
     }
     setModalError("");
     setModal(null);
@@ -1018,7 +1020,9 @@ export default function PrescriptionWorkspace({
         trimmedReason ? { clinicalJustification: trimmedReason } : undefined,
       );
       setSafetyCheck(result);
-      setClinicalReason(result.clinicalJustification ?? trimmedReason ?? "");
+      setClinicalReason(
+        (prev) => result.clinicalJustification ?? trimmedReason ?? prev,
+      );
 
       if (result.systemDecision === "BLOCK") {
         setModal("block");
@@ -2117,6 +2121,7 @@ export default function PrescriptionWorkspace({
                       : "Ghi nhận lý do"
                   }
                   disabled={!hasValidJustification || busyAction !== null}
+                  cancelDisabled={busyAction !== null}
                   onCancel={closeModal}
                   onConfirm={() => void runSafetyCheck(clinicalReason)}
                 />
@@ -2154,6 +2159,7 @@ export default function PrescriptionWorkspace({
                   cancel="Quay lại"
                   confirm={busyAction === "lock" ? "Đang khóa..." : "Khóa đơn"}
                   disabled={busyAction !== null}
+                  cancelDisabled={busyAction !== null}
                   onCancel={closeModal}
                   onConfirm={() => void handleConfirmLock()}
                 />
@@ -2212,6 +2218,7 @@ export default function PrescriptionWorkspace({
                     replacementReason.trim().length <
                       REPLACEMENT_REASON_MIN_LENGTH || busyAction !== null
                   }
+                  cancelDisabled={busyAction !== null}
                   onCancel={closeModal}
                   onConfirm={() => void handleCreateReplacement()}
                 />

@@ -7,7 +7,10 @@ import type {
   SafetyCheckResponse,
 } from "@/types/prescription";
 import PrescriptionPrintSheet from "./PrescriptionPrintSheet";
-import PrescriptionWorkspace, { SafetyPanel } from "./PrescriptionWorkspace";
+import PrescriptionWorkspace, {
+  ModalActions,
+  SafetyPanel,
+} from "./PrescriptionWorkspace";
 
 vi.mock("react-dom", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-dom")>();
@@ -406,6 +409,28 @@ describe("PrescriptionWorkspace & SafetyPanel", () => {
 
     expect(html).toContain("Cần nhập lý do chuyên môn để tiếp tục khóa đơn");
     expect(html).toContain("Nhập lý do chuyên môn");
+  });
+
+  it("keeps cancel button enabled in ModalActions when confirm is disabled by validation", () => {
+    const html = renderToStaticMarkup(
+      <ModalActions
+        cancel="Quay lại"
+        confirm="Ghi nhận lý do"
+        disabled
+        cancelDisabled={false}
+        onCancel={() => {}}
+        onConfirm={() => {}}
+      />,
+    );
+
+    const buttons = [...html.matchAll(/<button[^>]*>.*?<\/button>/g)].map(
+      (match) => match[0],
+    );
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toContain("Quay lại");
+    expect(buttons[0]).not.toMatch(/\sdisabled(?:=""|\s|>)/);
+    expect(buttons[1]).toContain("Ghi nhận lý do");
+    expect(buttons[1]).toMatch(/\sdisabled(?:=""|\s|>)/);
   });
 });
 
