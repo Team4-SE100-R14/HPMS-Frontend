@@ -21,6 +21,7 @@ import type {
 export interface UseIntakeQueueOptions {
   department?: string;
   enabled?: boolean;
+  onEmergencyArrival?: (arrivals: QueueItemResponse[]) => void;
 }
 
 export interface UseIntakeQueueResult {
@@ -84,9 +85,13 @@ function mergeEmergencyArrivals(
 export default function useIntakeQueue(
   options: UseIntakeQueueOptions = {},
 ): UseIntakeQueueResult {
-  const { department, enabled = true } = options;
+  const { department, enabled = true, onEmergencyArrival } = options;
 
   const canConnect = Boolean(enabled && getAccessToken());
+  const onEmergencyArrivalRef = useRef(onEmergencyArrival);
+  useEffect(() => {
+    onEmergencyArrivalRef.current = onEmergencyArrival;
+  }, [onEmergencyArrival]);
 
   const [queueState, setQueueState] = useState<{
     items: QueueItemResponse[];
@@ -175,6 +180,7 @@ export default function useIntakeQueue(
           setRecentEmergencyArrivals((current) =>
             mergeEmergencyArrivals(current, newlyDiscoveredEmergencies),
           );
+          onEmergencyArrivalRef.current?.(newlyDiscoveredEmergencies);
         }
       } catch (err) {
         if (!isMountedRef.current || loadSeqRef.current !== seq) return;
@@ -285,6 +291,7 @@ export default function useIntakeQueue(
           setRecentEmergencyArrivals((current) =>
             mergeEmergencyArrivals(current, newlyDiscovered),
           );
+          onEmergencyArrivalRef.current?.(newlyDiscovered);
         }
       },
       onCalled: (calledEvent) => {

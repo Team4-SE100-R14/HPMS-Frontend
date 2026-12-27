@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import UnifiedInpatientWorkspace, {
   type UnifiedWorkspaceTab,
@@ -54,13 +54,25 @@ export default function NurseDashboardPage({
     useState<UnifiedWorkspaceTab>(initialInpatientTab);
   const [detailResetNonce, setDetailResetNonce] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const soundEnabledRef = useRef(soundEnabled);
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
   const [wardStatus, setWardStatus] = useState<WardWorkspaceStatus>({
     connectionLabel: "Đang kết nối...",
     connectionProblem: false,
     unread: 0,
     bellShake: false,
   });
-  const intakeQueue = useIntakeQueue({ enabled: Boolean(effectiveUser) });
+  const handleEmergencyArrival = useCallback(() => {
+    if (soundEnabledRef.current) {
+      playAlertTone("emergency");
+    }
+  }, []);
+  const intakeQueue = useIntakeQueue({
+    enabled: Boolean(effectiveUser),
+    onEmergencyArrival: handleEmergencyArrival,
+  });
 
   if (
     prevInitialWorkspace !== initialWorkspace ||

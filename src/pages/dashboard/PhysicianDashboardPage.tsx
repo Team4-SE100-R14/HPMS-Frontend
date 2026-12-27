@@ -10,6 +10,7 @@ import UnifiedInpatientWorkspace, {
   type UnifiedWorkspaceTab,
 } from "@/components/inpatient/UnifiedInpatientWorkspace"
 import type { WardWorkspaceStatus } from "@/components/inpatient/inpatientVitals"
+import EmergencyArrivalBanner from "@/components/intake/EmergencyArrivalBanner"
 import PrescriptionWorkspace from "@/components/prescription/PrescriptionWorkspace"
 import ReportsPage from "@/components/reports/ReportsPage"
 import { TopNav } from "@/components/layout/TopNav"
@@ -296,6 +297,8 @@ export default function PhysicianDashboardPage({
           </div>
         }
       />
+
+      <EmergencyArrivalBanner user={user} soundEnabled={soundEnabled} />
 
       <div className="flex min-h-[calc(100vh-3.5rem)] print:block print:min-h-0">
         <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-60 shrink-0 self-start overflow-y-auto border-r border-border-subtle bg-surface p-4 lg:block print:hidden">
