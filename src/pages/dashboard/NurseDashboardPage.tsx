@@ -11,6 +11,7 @@ import Button from "@/components/ui/Button";
 import { Bed, Bell, ClipboardList, Volume2 } from "@/components/ui/Icon";
 import { useAuth } from "@/hooks/useAuth";
 import useIntakeQueue from "@/hooks/useIntakeQueue";
+import { playAlertTone } from "@/hooks/useWardMonitoring";
 import type { AuthUser } from "@/types/account";
 import { getLoginPathForRole } from "@/utils/session";
 
@@ -129,7 +130,13 @@ export default function NurseDashboardPage({
             <Button
               variant="ghost"
               className="flex items-center gap-2 border border-border-subtle px-3 py-1.5"
-              onClick={() => setSoundEnabled((enabled) => !enabled)}
+              onClick={() => {
+                const next = !soundEnabled;
+                setSoundEnabled(next);
+                if (next) {
+                  playAlertTone("preview");
+                }
+              }}
             >
               <span className={wardStatus.bellShake ? "animate-bell" : ""}>
                 {soundEnabled ? (

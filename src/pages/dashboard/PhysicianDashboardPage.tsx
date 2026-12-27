@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import type { AuthUser } from "@/components/layout/TopNav"
 import { useAuth } from "@/hooks/useAuth"
+import { playAlertTone } from "@/hooks/useWardMonitoring"
 import { PATHS } from "@/router/paths"
 import ClinicalExamPage from "@/components/doctor/ClinicalExamPage"
 import PatientQueue from "@/components/doctor/PatientQueue"
@@ -268,7 +269,13 @@ export default function PhysicianDashboardPage({
             <Button
               variant="ghost"
               className="flex items-center gap-2 border border-border-subtle px-3 py-1.5"
-              onClick={() => setSoundEnabled((enabled) => !enabled)}
+              onClick={() => {
+                const next = !soundEnabled
+                setSoundEnabled(next)
+                if (next) {
+                  playAlertTone("preview")
+                }
+              }}
             >
               <span className={wardStatus.bellShake ? "animate-bell" : ""}>
                 {soundEnabled ? (
