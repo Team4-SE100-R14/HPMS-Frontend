@@ -4,6 +4,7 @@ import AdminOverviewPanel from "@/components/admin/AdminOverviewPanel"
 import AuditLogPage from "@/components/admin/AuditLogPage"
 import DepartmentManagement from "@/components/admin/DepartmentManagement"
 import IdentityManagement from "@/components/admin/IdentityManagement"
+import MonitoringThresholdPanel from "@/components/admin/MonitoringThresholdPanel"
 import TopNav from "@/components/layout/TopNav"
 import ReportsPage, { type ReportId } from "@/components/reports/ReportsPage"
 import { FileText, Hospital, ShieldCheck } from "@/components/ui/Icon"
@@ -11,7 +12,13 @@ import { useAuth } from "@/hooks/useAuth"
 import { getLoginPathForRole } from "@/utils/session"
 
 type AdminGroupId = "overview" | "governance" | "analytics"
-type AdminTabId = "overview" | "accounts" | "departments" | "audit" | ReportId
+type AdminTabId =
+  | "overview"
+  | "accounts"
+  | "departments"
+  | "thresholds"
+  | "audit"
+  | ReportId
 
 interface NavGroupConfig {
   id: AdminGroupId
@@ -34,6 +41,7 @@ const ADMIN_GROUPS: readonly NavGroupConfig[] = [
     items: [
       { id: "accounts", label: "Tài khoản" },
       { id: "departments", label: "Khoa / Phòng" },
+      { id: "thresholds", label: "Ngưỡng cảnh báo SPTT" },
       { id: "audit", label: "Nhật ký kiểm toán" },
     ],
   },
@@ -193,6 +201,14 @@ export default function AdminDashboardPage() {
             aria-hidden={tab !== "departments"}
           >
             <DepartmentManagement />
+          </div>
+        )}
+        {visitedTabs.has("thresholds") && (
+          <div
+            className={tab === "thresholds" ? "animate-fade-in" : "hidden"}
+            aria-hidden={tab !== "thresholds"}
+          >
+            <MonitoringThresholdPanel />
           </div>
         )}
         {visitedTabs.has("audit") && (
