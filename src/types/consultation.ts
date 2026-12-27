@@ -280,6 +280,8 @@ export interface ExaminationHealthRecordResponse {
   encounterId: string;
   patientId: string;
   healthRecordId: string;
+  healthRecordStatus?: "ACTIVE" | "LOCKED" | string | null;
+  healthRecordLockReason?: string | null;
   allergies: ExaminationAllergy[];
   medicalHistory: ExaminationMedicalHistoryItem[];
 }

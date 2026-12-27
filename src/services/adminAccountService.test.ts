@@ -289,6 +289,47 @@ describe("adminAccountService", () => {
       "/api/v1/admin/patient-accounts/BN-26-0001/reset-mfa",
     );
   });
+
+  it("calls patient health-record lock endpoint with trimmed reason and returns updated record", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      jsonResponse({
+        status: 200,
+        success: true,
+        data: {
+          patientCode: "BN-26-0001",
+          fullName: "Nguyễn Văn An",
+          status: "NO_ACCOUNT",
+          mfaEnrolled: false,
+          recoveryCodesRemaining: 0,
+          mustChangePassword: false,
+          lastLoginAt: null,
+          accountCreatedAt: null,
+          healthRecordId: "HSSK-26-0001",
+          healthRecordStatus: "LOCKED",
+          healthRecordLockReason: "Đóng hồ sơ lưu trữ",
+          healthRecordLockedAt: "2026-12-27T13:30:00Z",
+        },
+      }),
+    );
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const locked = await adminAccountService.lockPatientHealthRecord(
+      " BN-26-0001 ",
+      "  Đóng hồ sơ lưu trữ  ",
+    );
+
+    expect(locked.healthRecordStatus).toBe("LOCKED");
+    expect(locked.healthRecordLockReason).toBe("Đóng hồ sơ lưu trữ");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "/api/v1/admin/patient-accounts/BN-26-0001/health-record/lock",
+    );
+    expect(fetchMock.mock.calls[0]?.[1]?.method).toBe("POST");
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(
+      JSON.stringify({ reason: "Đóng hồ sơ lưu trữ" }),
+    );
+  });
 });
 
 describe("buildStaffUpdatePayload", () => {
