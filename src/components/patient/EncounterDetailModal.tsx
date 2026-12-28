@@ -146,7 +146,7 @@ export default function EncounterDetailModal({
               </h3>
               <div className="space-y-2">
                 <p className="body-clinical text-text-secondary">
-                  <strong className="text-text-primary">Chẩn đoán:</strong>{" "}
+                  <strong className="text-text-primary">Chẩn đoán chính:</strong>{" "}
                   {detail.diagnosis ? (
                     <>
                       <span className="mono-data font-semibold text-brand-deep">
@@ -158,6 +158,23 @@ export default function EncounterDetailModal({
                     "Chưa ghi nhận chẩn đoán"
                   )}
                 </p>
+                {(detail.secondaryDiagnoses?.length ?? 0) > 0 && (
+                  <div className="body-clinical text-text-secondary">
+                    <strong className="text-text-primary">
+                      Chẩn đoán kèm theo:
+                    </strong>
+                    <ul className="mt-1 space-y-1 pl-4">
+                      {detail.secondaryDiagnoses?.map((item) => (
+                        <li key={item.icd10Code} className="list-disc">
+                          <span className="mono-data font-semibold text-brand-deep">
+                            {item.icd10Code}
+                          </span>{" "}
+                          — {item.diseaseName}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 <p className="body-clinical text-text-secondary">
                   <strong className="text-text-primary">Kết luận:</strong>{" "}
                   {detail.conclusion || "Không có ghi chú kết luận"}

@@ -240,6 +240,8 @@ export interface ExaminationResponse {
   clinicalSymptoms: string | null;
   preliminaryDiagnosis: ExaminationDiagnosis | null;
   finalDiagnosis: ExaminationDiagnosis | null;
+  secondaryPreliminaryDiagnoses?: ExaminationDiagnosis[];
+  secondaryFinalDiagnoses?: ExaminationDiagnosis[];
   savedAt?: ISODateTimeString | null;
 }
 
@@ -248,6 +250,8 @@ export interface SaveExaminationRequest {
   clinicalSymptoms?: string;
   preliminaryIcd10Code?: string;
   finalIcd10Code?: string;
+  secondaryPreliminaryIcd10Codes?: string[];
+  secondaryFinalIcd10Codes?: string[];
 }
 
 export type ExaminationAllergySeverity =

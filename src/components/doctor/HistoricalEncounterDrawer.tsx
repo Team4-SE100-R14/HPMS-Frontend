@@ -156,6 +156,41 @@ export default function HistoricalEncounterDrawer({
                 {examination.preliminaryDiagnosis.icd10Code} -{" "}
                 {examination.preliminaryDiagnosis.diseaseName}
               </div>
+              {(examination.secondaryPreliminaryDiagnoses?.length ?? 0) > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {examination.secondaryPreliminaryDiagnoses?.map((item) => (
+                    <span
+                      key={item.icd10Code}
+                      className="inline-flex items-center rounded-md bg-subsurface px-2 py-0.5 text-xs text-text-secondary"
+                    >
+                      <span className="font-mono font-semibold text-brand-deep">
+                        {item.icd10Code}
+                      </span>
+                      <span className="ml-1">— {item.diseaseName}</span>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {(examination.secondaryFinalDiagnoses?.length ?? 0) > 0 && (
+            <div>
+              <div className="text-xs font-semibold text-text-muted">
+                Chẩn đoán xác định kèm theo
+              </div>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {examination.secondaryFinalDiagnoses?.map((item) => (
+                  <span
+                    key={item.icd10Code}
+                    className="inline-flex items-center rounded-md bg-brand-surface/60 px-2 py-0.5 text-xs text-text-primary"
+                  >
+                    <span className="font-mono font-semibold text-brand-deep">
+                      {item.icd10Code}
+                    </span>
+                    <span className="ml-1">— {item.diseaseName}</span>
+                  </span>
+                ))}
+              </div>
             </div>
           )}
         </div>

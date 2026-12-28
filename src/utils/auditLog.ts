@@ -441,6 +441,10 @@ const AUDIT_FIELD_LABELS: Readonly<Record<string, string>> = {
   serviceType: "Nhóm dịch vụ CLS",
   description: "Mô tả dịch vụ",
   requiresMediaAttachment: "Khuyến nghị đính kèm ảnh/PDF",
+  preliminaryIcd10Code: "Mã chẩn đoán sơ bộ chính",
+  finalIcd10Code: "Mã chẩn đoán xác định chính",
+  secondaryPreliminaryIcd10Codes: "Mã chẩn đoán sơ bộ kèm theo",
+  secondaryFinalIcd10Codes: "Mã chẩn đoán xác định kèm theo",
 };
 
 const AUDIT_VALUE_LABELS: Readonly<Record<string, string>> = {

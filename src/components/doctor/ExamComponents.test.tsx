@@ -12,6 +12,7 @@ import type { ExaminationHealthRecordResponse } from "@/types/consultation"
 import type { ParaclinicalOrderResponse } from "@/types/paraclinical"
 import ClinicalExamPage from "./ClinicalExamPage"
 import ClinicalOrderResultModal from "./ClinicalOrderResultModal"
+import HistoricalEncounterDrawer from "./HistoricalEncounterDrawer"
 import MedicalRecordAddendumModal from "./MedicalRecordAddendumModal"
 import PatientHealthRecordPanel from "./PatientHealthRecordPanel"
 import PatientQueue from "./PatientQueue"
@@ -238,5 +239,55 @@ describe("Doctor EXAM workspace components", () => {
       />,
     )
     expect(examHtml).toContain("Chưa chọn lượt khám")
+  })
+
+  it("renders primary and secondary ICD-10 diagnoses in HistoricalEncounterDrawer", () => {
+    vi.stubGlobal("document", { body: {} })
+    const html = renderToStaticMarkup(
+      <HistoricalEncounterDrawer
+        examination={{
+          encounterId: "PK-26-0200",
+          status: "COMPLETED",
+          editable: false,
+          patient: {
+            patientId: "BN-26-0001",
+            fullName: "Nguyễn Văn An",
+            age: 42,
+            gender: "MALE",
+          },
+          queueNumber: 5,
+          departmentCode: "DEP_OUTPATIENT",
+          startedAt: "2026-12-28T08:00:00Z",
+          chiefComplaint: "Ho, sốt",
+          clinicalSymptoms: "Sốt 38.5C, ho có đờm",
+          preliminaryDiagnosis: {
+            icd10Code: "J06",
+            diseaseName: "Nhiễm trùng đường hô hấp trên cấp",
+          },
+          secondaryPreliminaryDiagnoses: [
+            { icd10Code: "I10", diseaseName: "Tăng huyết áp vô căn" },
+          ],
+          finalDiagnosis: {
+            icd10Code: "J18",
+            diseaseName: "Viêm phổi, tác nhân không xác định",
+          },
+          secondaryFinalDiagnoses: [
+            { icd10Code: "I10", diseaseName: "Tăng huyết áp vô căn" },
+            { icd10Code: "E11", diseaseName: "Đái tháo đường typ 2" },
+          ],
+        }}
+        addenda={[]}
+        orders={[]}
+        onClose={() => {}}
+        onRequestAddendum={() => {}}
+      />,
+    )
+
+    expect(html).toContain("J18 - Viêm phổi, tác nhân không xác định")
+    expect(html).toContain("Chẩn đoán xác định kèm theo")
+    expect(html).toContain("I10")
+    expect(html).toContain("Tăng huyết áp vô căn")
+    expect(html).toContain("E11")
+    expect(html).toContain("Đái tháo đường typ 2")
   })
 })

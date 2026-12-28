@@ -78,6 +78,12 @@ const ORDER_STATUS_BADGE: Readonly<
   },
 }
 
+const MAX_SECONDARY_DIAGNOSES = 10
+
+function diagnosisCodesKey(items: readonly ExaminationDiagnosis[]): string {
+  return items.map((d) => d.icd10Code).join(",")
+}
+
 function buildExaminationPatch(
   baseline: ExaminationResponse | null,
   draft: {
@@ -85,6 +91,8 @@ function buildExaminationPatch(
     clinicalSymptoms: string
     preliminaryDiagnosis: ExaminationDiagnosis | null
     finalDiagnosis: ExaminationDiagnosis | null
+    secondaryPreliminaryDiagnoses: ExaminationDiagnosis[]
+    secondaryFinalDiagnoses: ExaminationDiagnosis[]
   },
 ): SaveExaminationRequest | null {
   if (!baseline) return null
@@ -111,6 +119,30 @@ function buildExaminationPatch(
   const prevFinal = baseline.finalDiagnosis?.icd10Code ?? ""
   if (nextFinal !== prevFinal) {
     patch.finalIcd10Code = nextFinal
+  }
+
+  const nextSecPrelim = draft.preliminaryDiagnosis
+    ? draft.secondaryPreliminaryDiagnoses
+        .map((d) => d.icd10Code)
+        .filter((code) => code !== nextPrelim)
+    : []
+  const prevSecPrelim = (baseline.secondaryPreliminaryDiagnoses ?? []).map(
+    (d) => d.icd10Code,
+  )
+  if (nextSecPrelim.join(",") !== prevSecPrelim.join(",")) {
+    patch.secondaryPreliminaryIcd10Codes = nextSecPrelim
+  }
+
+  const nextSecFinal = draft.finalDiagnosis
+    ? draft.secondaryFinalDiagnoses
+        .map((d) => d.icd10Code)
+        .filter((code) => code !== nextFinal)
+    : []
+  const prevSecFinal = (baseline.secondaryFinalDiagnoses ?? []).map(
+    (d) => d.icd10Code,
+  )
+  if (nextSecFinal.join(",") !== prevSecFinal.join(",")) {
+    patch.secondaryFinalIcd10Codes = nextSecFinal
   }
 
   return Object.keys(patch).length > 0 ? patch : null
@@ -175,8 +207,13 @@ export default function ClinicalExamPage({
   const [clinicalSymptoms, setClinicalSymptoms] = useState("")
   const [preliminaryDiagnosis, setPreliminaryDiagnosis] =
     useState<ExaminationDiagnosis | null>(null)
+  const [secondaryPreliminaryDiagnoses, setSecondaryPreliminaryDiagnoses] =
+    useState<ExaminationDiagnosis[]>([])
   const [finalDiagnosis, setFinalDiagnosis] =
     useState<ExaminationDiagnosis | null>(null)
+  const [secondaryFinalDiagnoses, setSecondaryFinalDiagnoses] = useState<
+    ExaminationDiagnosis[]
+  >([])
   const [treatmentConclusion, setTreatmentConclusion] = useState("")
   const [disposition, setDisposition] = useState<SignOffDisposition>(
     "OUTPATIENT_COMPLETED",
@@ -316,7 +353,11 @@ export default function ClinicalExamPage({
         setChiefComplaint(exam.chiefComplaint ?? "")
         setClinicalSymptoms(exam.clinicalSymptoms ?? "")
         setPreliminaryDiagnosis(exam.preliminaryDiagnosis)
+        setSecondaryPreliminaryDiagnoses(
+          exam.secondaryPreliminaryDiagnoses ?? [],
+        )
         setFinalDiagnosis(exam.finalDiagnosis)
+        setSecondaryFinalDiagnoses(exam.secondaryFinalDiagnoses ?? [])
         if (exam.patient?.patientId) {
           onPatientResolved?.(exam.patient.patientId)
         }
@@ -423,6 +464,8 @@ export default function ClinicalExamPage({
         clinicalSymptoms,
         preliminaryDiagnosis,
         finalDiagnosis,
+        secondaryPreliminaryDiagnoses,
+        secondaryFinalDiagnoses,
       }),
     [
       chiefComplaint,
@@ -430,6 +473,8 @@ export default function ClinicalExamPage({
       examination,
       finalDiagnosis,
       preliminaryDiagnosis,
+      secondaryFinalDiagnoses,
+      secondaryPreliminaryDiagnoses,
     ],
   )
 
@@ -484,6 +529,8 @@ export default function ClinicalExamPage({
     const sentSymptoms = clinicalSymptoms
     const sentPrelimCode = preliminaryDiagnosis?.icd10Code ?? ""
     const sentFinalCode = finalDiagnosis?.icd10Code ?? ""
+    const sentSecPrelimKey = diagnosisCodesKey(secondaryPreliminaryDiagnoses)
+    const sentSecFinalKey = diagnosisCodesKey(secondaryFinalDiagnoses)
 
     setActionError("")
     setSavingDraft(true)
@@ -504,8 +551,18 @@ export default function ClinicalExamPage({
           ? saved.preliminaryDiagnosis
           : curr,
       )
+      setSecondaryPreliminaryDiagnoses((curr) =>
+        diagnosisCodesKey(curr) === sentSecPrelimKey
+          ? (saved.secondaryPreliminaryDiagnoses ?? [])
+          : curr,
+      )
       setFinalDiagnosis((curr) =>
         (curr?.icd10Code ?? "") === sentFinalCode ? saved.finalDiagnosis : curr,
+      )
+      setSecondaryFinalDiagnoses((curr) =>
+        diagnosisCodesKey(curr) === sentSecFinalKey
+          ? (saved.secondaryFinalDiagnoses ?? [])
+          : curr,
       )
       setNotice(
         saved.savedAt
@@ -531,6 +588,8 @@ export default function ClinicalExamPage({
     locked,
     preliminaryDiagnosis,
     savingDraft,
+    secondaryFinalDiagnoses,
+    secondaryPreliminaryDiagnoses,
     setActionError,
     setNotice,
     signedSnapshot,
@@ -623,7 +682,12 @@ export default function ClinicalExamPage({
       setRecentSignedEncounters((prev) => [
         {
           encounterId: signed.encounterId,
-          diagnosisLabel: `${finalDiagnosis.icd10Code} - ${finalDiagnosis.diseaseName}`,
+          diagnosisLabel: [
+            `${finalDiagnosis.icd10Code} - ${finalDiagnosis.diseaseName}`,
+            ...secondaryFinalDiagnoses.map(
+              (d) => `${d.icd10Code} - ${d.diseaseName}`,
+            ),
+          ].join("; "),
           completedAt: formatAuditTimestamp(signed.completedAt),
         },
         ...prev.filter((item) => item.encounterId !== signed.encounterId),
@@ -923,12 +987,19 @@ export default function ClinicalExamPage({
                     }}
                   />
                 </Field>
-                <Field label="Chẩn đoán sơ bộ (ICD-10)">
+                <Field label="Chẩn đoán sơ bộ chính (ICD-10)">
                   <IcdSearchPicker
                     value={preliminaryDiagnosis}
                     disabled={!editable}
                     onChange={(next) => {
                       setPreliminaryDiagnosis(next)
+                      if (!next) {
+                        setSecondaryPreliminaryDiagnoses([])
+                      } else {
+                        setSecondaryPreliminaryDiagnoses((curr) =>
+                          curr.filter((d) => d.icd10Code !== next.icd10Code),
+                        )
+                      }
                       setActionError("")
                     }}
                   />
@@ -936,6 +1007,33 @@ export default function ClinicalExamPage({
                     Chọn từ danh mục ICD-10 chuẩn trước khi chỉ định cận lâm sàng.
                   </div>
                 </Field>
+                <div className="block">
+                  <span className="mb-2 block text-sm font-semibold text-text-secondary">
+                    Chẩn đoán sơ bộ kèm theo (ICD-10, tùy chọn)
+                  </span>
+                  <SecondaryIcdPicker
+                    primary={preliminaryDiagnosis}
+                    values={secondaryPreliminaryDiagnoses}
+                    disabled={!editable}
+                    onChange={(next) => {
+                      setSecondaryPreliminaryDiagnoses(next)
+                      setActionError("")
+                    }}
+                    onPromoteToPrimary={(item) => {
+                      const prevPrimary = preliminaryDiagnosis
+                      setPreliminaryDiagnosis(item)
+                      setSecondaryPreliminaryDiagnoses((curr) => {
+                        const withoutPromoted = curr.filter(
+                          (d) => d.icd10Code !== item.icd10Code,
+                        )
+                        return prevPrimary
+                          ? [prevPrimary, ...withoutPromoted]
+                          : withoutPromoted
+                      })
+                      setActionError("")
+                    }}
+                  />
+                </div>
               </ClinicalSection>
 
               <ClinicalSection
@@ -1072,12 +1170,19 @@ export default function ClinicalExamPage({
               </ClinicalSection>
 
               <ClinicalSection title="Kết luận & ký duyệt">
-                <Field label="Chẩn đoán xác định (ICD-10)">
+                <Field label="Chẩn đoán xác định chính (ICD-10)">
                   <IcdSearchPicker
                     value={finalDiagnosis}
                     disabled={!editable}
                     onChange={(next) => {
                       setFinalDiagnosis(next)
+                      if (!next) {
+                        setSecondaryFinalDiagnoses([])
+                      } else {
+                        setSecondaryFinalDiagnoses((curr) =>
+                          curr.filter((d) => d.icd10Code !== next.icd10Code),
+                        )
+                      }
                       setActionError("")
                     }}
                   />
@@ -1092,6 +1197,33 @@ export default function ClinicalExamPage({
                       </div>
                     )}
                 </Field>
+                <div className="block">
+                  <span className="mb-2 block text-sm font-semibold text-text-secondary">
+                    Chẩn đoán xác định kèm theo / Bệnh đồng mắc (ICD-10, tùy chọn)
+                  </span>
+                  <SecondaryIcdPicker
+                    primary={finalDiagnosis}
+                    values={secondaryFinalDiagnoses}
+                    disabled={!editable}
+                    onChange={(next) => {
+                      setSecondaryFinalDiagnoses(next)
+                      setActionError("")
+                    }}
+                    onPromoteToPrimary={(item) => {
+                      const prevPrimary = finalDiagnosis
+                      setFinalDiagnosis(item)
+                      setSecondaryFinalDiagnoses((curr) => {
+                        const withoutPromoted = curr.filter(
+                          (d) => d.icd10Code !== item.icd10Code,
+                        )
+                        return prevPrimary
+                          ? [prevPrimary, ...withoutPromoted]
+                          : withoutPromoted
+                      })
+                      setActionError("")
+                    }}
+                  />
+                </div>
 
                 <Field label="Hướng điều trị sau khám">
                   <select
@@ -1302,7 +1434,12 @@ export default function ClinicalExamPage({
           }}
           defaultDiagnosis={
             preliminaryDiagnosis
-              ? `${preliminaryDiagnosis.icd10Code} - ${preliminaryDiagnosis.diseaseName}`
+              ? [
+                  `${preliminaryDiagnosis.icd10Code} - ${preliminaryDiagnosis.diseaseName}`,
+                  ...secondaryPreliminaryDiagnoses.map(
+                    (d) => `${d.icd10Code} - ${d.diseaseName}`,
+                  ),
+                ].join("; ")
               : chiefComplaint
           }
           existingPendingCodes={existingPendingCodes}
@@ -1767,6 +1904,206 @@ function IcdSearchPicker({
           )}
         </>
       )}
+    </div>
+  )
+}
+
+function SecondaryIcdPicker({
+  primary,
+  values,
+  onChange,
+  onPromoteToPrimary,
+  disabled,
+}: {
+  primary: ExaminationDiagnosis | null
+  values: ExaminationDiagnosis[]
+  onChange: (next: ExaminationDiagnosis[]) => void
+  onPromoteToPrimary: (item: ExaminationDiagnosis) => void
+  disabled: boolean
+}) {
+  const [query, setQuery] = useState("")
+  const [searchState, setSearchState] = useState<{
+    settledQuery: string
+    items: Icd10SuggestionResponse[]
+    error: string | null
+  }>({ settledQuery: "", items: [], error: null })
+
+  const canAddMore =
+    !disabled && Boolean(primary) && values.length < MAX_SECONDARY_DIAGNOSES
+  const trimmedQuery = query.trim()
+  const alnumCount = trimmedQuery.replace(/[^\p{L}\p{N}]/gu, "").length
+  const hasMinQuery = canAddMore && alnumCount >= 2
+  const searching = hasMinQuery && searchState.settledQuery !== trimmedQuery
+
+  useEffect(() => {
+    if (!hasMinQuery) return
+    const controller = new AbortController()
+    let active = true
+
+    const timer = window.setTimeout(() => {
+      encounterService
+        .searchIcd10(trimmedQuery, 10, { signal: controller.signal })
+        .then((items) => {
+          if (!active) return
+          setSearchState({
+            settledQuery: trimmedQuery,
+            items,
+            error: null,
+          })
+        })
+        .catch((err) => {
+          if (!active || isAbortError(err)) return
+          setSearchState({
+            settledQuery: trimmedQuery,
+            items: [],
+            error: getDetailedErrorMessage(
+              err,
+              "Không thể tra cứu danh mục ICD-10.",
+            ),
+          })
+        })
+    }, 250)
+
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [hasMinQuery, trimmedQuery])
+
+  const excludedCodes = useMemo(() => {
+    const set = new Set<string>(values.map((v) => v.icd10Code))
+    if (primary) set.add(primary.icd10Code)
+    return set
+  }, [primary, values])
+
+  const availableResults = useMemo(
+    () => searchState.items.filter((item) => !excludedCodes.has(item.icd10Code)),
+    [excludedCodes, searchState.items],
+  )
+
+  return (
+    <div className="space-y-2">
+      {values.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {values.map((item) => (
+            <div
+              key={item.icd10Code}
+              className="inline-flex flex-wrap items-center gap-1.5 rounded-lg border border-border-subtle bg-subsurface px-3 py-1.5 text-xs"
+            >
+              <span className="font-mono font-bold text-brand-deep">
+                {item.icd10Code}
+              </span>
+              <span className="text-text-primary">— {item.diseaseName}</span>
+              {!disabled && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onPromoteToPrimary(item)}
+                    className="ml-1 cursor-pointer rounded px-1.5 py-0.5 text-[11px] font-semibold text-brand-deep hover:bg-brand-surface"
+                    title="Chuyển thành chẩn đoán chính"
+                  >
+                    Đặt làm chính
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChange(
+                        values.filter((v) => v.icd10Code !== item.icd10Code),
+                      )
+                    }
+                    aria-label={`Gỡ chẩn đoán kèm theo ${item.icd10Code}`}
+                    className="cursor-pointer rounded p-0.5 text-text-muted hover:bg-surface hover:text-critical"
+                  >
+                    <X aria-hidden="true" className="h-3.5 w-3.5" />
+                  </button>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!disabled &&
+        (!primary ? (
+          <div className="text-xs text-text-muted">
+            Chọn chẩn đoán chính trước để thêm các chẩn đoán kèm theo (tối đa{" "}
+            {MAX_SECONDARY_DIAGNOSES} bệnh).
+          </div>
+        ) : values.length >= MAX_SECONDARY_DIAGNOSES ? (
+          <div className="text-xs text-text-muted">
+            Đã đạt giới hạn tối đa {MAX_SECONDARY_DIAGNOSES} chẩn đoán kèm theo.
+          </div>
+        ) : (
+          <>
+            <div className="relative">
+              <Plus
+                aria-hidden="true"
+                strokeWidth={1.75}
+                className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-text-muted"
+              />
+              <TextInput
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                className="pl-10"
+                placeholder={`Thêm bệnh kèm theo từ danh mục ICD-10 (${values.length}/${MAX_SECONDARY_DIAGNOSES})...`}
+              />
+            </div>
+
+            {hasMinQuery && (
+              <div className="overflow-hidden rounded-lg border border-border-subtle bg-surface shadow-lg">
+                {searching ? (
+                  <div className="px-4 py-3 text-xs text-text-muted">
+                    Đang tra cứu danh mục ICD-10...
+                  </div>
+                ) : searchState.error ? (
+                  <div className="px-4 py-3 text-xs font-semibold text-critical">
+                    {searchState.error}
+                  </div>
+                ) : availableResults.length === 0 ? (
+                  <div className="px-4 py-3 text-xs text-text-muted">
+                    Không tìm thấy mã bệnh ICD-10 mới phù hợp.
+                  </div>
+                ) : (
+                  availableResults.map((item, index) => (
+                    <button
+                      key={item.icd10Code}
+                      type="button"
+                      onClick={() => {
+                        onChange([
+                          ...values,
+                          {
+                            icd10Code: item.icd10Code,
+                            diseaseName: item.diseaseNameVi,
+                          },
+                        ])
+                        setQuery("")
+                      }}
+                      className={`flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition-colors hover:bg-brand-surface/70 ${
+                        index > 0 ? "border-t border-border-subtle" : ""
+                      }`}
+                    >
+                      <span>
+                        <span className="font-mono font-bold text-brand-deep">
+                          {item.icd10Code}
+                        </span>
+                        <span className="text-text-primary">
+                          {" "}
+                          - {item.diseaseNameVi}
+                        </span>
+                      </span>
+                      {item.specialtyGroup && (
+                        <span className="shrink-0 rounded-full bg-subsurface px-2 py-0.5 text-[11px] text-text-muted">
+                          {item.specialtyGroup}
+                        </span>
+                      )}
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </>
+        ))}
     </div>
   )
 }

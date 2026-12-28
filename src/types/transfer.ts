@@ -77,6 +77,7 @@ export interface TransferClinicalSummary {
   chiefComplaint: string | null;
   clinicalSymptoms: string | null;
   diagnosis: TransferClinicalDiagnosis | null;
+  secondaryDiagnoses?: TransferClinicalDiagnosis[];
   results: TransferServiceResult[];
   pendingServices: TransferPendingService[];
   medications: TransferMedicationLine[];

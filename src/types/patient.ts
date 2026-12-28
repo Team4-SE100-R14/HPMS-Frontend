@@ -332,6 +332,7 @@ export interface PatientEncounterDetailResponse {
   status: string;
   doctor: PatientEncounterDoctor | null;
   diagnosis: PatientPortalDiagnosis | null;
+  secondaryDiagnoses?: PatientPortalDiagnosis[];
   conclusion: string | null;
   doctorInstructions: string | null;
   prescriptions: PatientEncounterPrescription[];

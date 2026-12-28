@@ -724,9 +724,16 @@ export default function PrescriptionWorkspace({
   }, [examination, healthRecord]);
 
   const diagnosisText = useMemo(() => {
-    const diag =
+    const primary =
       examination?.finalDiagnosis ?? examination?.preliminaryDiagnosis;
-    return diag ? `${diag.icd10Code} - ${diag.diseaseName}` : null;
+    if (!primary) return null;
+    const secondaries = examination?.finalDiagnosis
+      ? (examination.secondaryFinalDiagnoses ?? [])
+      : (examination?.secondaryPreliminaryDiagnoses ?? []);
+    return [
+      `${primary.icd10Code} - ${primary.diseaseName}`,
+      ...secondaries.map((d) => `${d.icd10Code} - ${d.diseaseName}`),
+    ].join("; ");
   }, [examination]);
 
   const blockingLineIndices = useMemo(
