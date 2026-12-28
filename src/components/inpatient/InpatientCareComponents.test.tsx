@@ -279,6 +279,8 @@ describe("INCARE components (#36)", () => {
     expect(admitHtml).toContain("PK-26-0102");
     expect(admitHtml).toContain("Khoa Nội tổng hợp");
     expect(admitHtml).toContain("BS. Lê Hoàng Nam");
+    expect(admitHtml).not.toContain("(BS-01)");
+    expect(admitHtml).not.toContain("(DEP_INPATIENT)");
   });
 
   it("locks DischargeModal and InpatientRecordPage when a bed occupant swap is detected (CL-01)", () => {

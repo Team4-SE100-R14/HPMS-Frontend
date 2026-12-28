@@ -262,7 +262,7 @@ export default function AdmissionModal({
               </option>
               {departments.map((item) => (
                 <option key={item.departmentCode} value={item.departmentCode}>
-                  {item.departmentName} ({item.departmentCode})
+                  {item.departmentName}
                 </option>
               ))}
             </select>
@@ -291,7 +291,7 @@ export default function AdmissionModal({
               </option>
               {doctors.map((item) => (
                 <option key={item.staffId} value={item.staffId}>
-                  {item.fullName} ({item.staffId})
+                  {item.fullName}
                 </option>
               ))}
             </select>

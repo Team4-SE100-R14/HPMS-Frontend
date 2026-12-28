@@ -152,6 +152,8 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
     "Hồ sơ sức khỏe của bệnh nhân đang bị khóa nên không thể ghi hoặc sửa tiền sử.",
   ENC_013:
     "Không tìm thấy mục này trong hồ sơ của bệnh nhân, hoặc mục đã ngưng áp dụng.",
+  ENC_014:
+    "Bệnh nhân đang có bệnh án nội trú hoạt động. Không thể tiếp nhận khám ngoại trú trước khi xuất viện.",
 
   // TransferErrorCode (Outpatient hospital transfer)
   TRF_001: "Không tìm thấy phiếu chuyển viện.",
