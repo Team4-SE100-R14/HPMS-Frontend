@@ -156,7 +156,7 @@ export interface RegisterPatientRequest {
   phoneNumber: string;
   emergencyContactName: string;
   emergencyContactPhone: string;
-  citizenId?: string | null;
+  citizenId: string;
   healthInsuranceNumber?: string | null;
   address?: string | null;
 }

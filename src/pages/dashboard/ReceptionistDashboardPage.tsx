@@ -1615,8 +1615,9 @@ export default function ReceptionistDashboardPage({
                     </Field>
 
                     <Field
-                      label="Số CCCD / Định danh (12 số, tùy chọn)"
+                      label="Số CCCD / Định danh (12 số)"
                       htmlFor="reg-cccd"
+                      required
                       error={registerErrors.citizenId}
                     >
                       <TextInput

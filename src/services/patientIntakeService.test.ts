@@ -109,7 +109,7 @@ describe("patientIntakeService validation helpers", () => {
     ).toContain("ít nhất 2 ký tự");
   });
 
-  it("validates patient registration fields and normalizes optional blanks to null", () => {
+  it("validates patient registration fields, requires CCCD, and normalizes optional blanks to null", () => {
     const valid = validatePatientRegistration(
       {
         fullName: "Nguyễn Văn An",
@@ -118,7 +118,7 @@ describe("patientIntakeService validation helpers", () => {
         phoneNumber: "0901234567",
         emergencyContactName: "Nguyễn Thị Lan",
         emergencyContactPhone: "0912345678",
-        citizenId: "",
+        citizenId: "079092000123",
         healthInsuranceNumber: "",
         address: "   ",
       },
@@ -133,10 +133,27 @@ describe("patientIntakeService validation helpers", () => {
       phoneNumber: "0901234567",
       emergencyContactName: "Nguyễn Thị Lan",
       emergencyContactPhone: "0912345678",
-      citizenId: null,
+      citizenId: "079092000123",
       healthInsuranceNumber: null,
       address: null,
     });
+
+    const missingCccd = validatePatientRegistration(
+      {
+        fullName: "Nguyễn Văn An",
+        dateOfBirth: "1992-03-15",
+        gender: "MALE",
+        phoneNumber: "0901234567",
+        emergencyContactName: "Nguyễn Thị Lan",
+        emergencyContactPhone: "0912345678",
+        citizenId: "",
+        healthInsuranceNumber: "",
+        address: "",
+      },
+      "2026-12-10",
+    );
+    expect(missingCccd.payload).toBeUndefined();
+    expect(missingCccd.errors.citizenId).toContain("không được để trống");
 
     const invalid = validatePatientRegistration(
       {
@@ -284,7 +301,7 @@ describe("patientIntakeService HTTP endpoints", () => {
               fullName: "Trần Thị Hoa",
               dateOfBirth: "1998-06-20",
               gender: "FEMALE",
-              citizenIdMasked: null,
+              citizenIdMasked: "079******123",
               phoneNumberMasked: "090****111",
               registrationDate: "2026-12-10",
             },
@@ -303,7 +320,7 @@ describe("patientIntakeService HTTP endpoints", () => {
       phoneNumber: "0909000111",
       emergencyContactName: "Trần Văn Minh",
       emergencyContactPhone: "0919000222",
-      citizenId: null,
+      citizenId: "079198000123",
       healthInsuranceNumber: null,
       address: null,
     });
