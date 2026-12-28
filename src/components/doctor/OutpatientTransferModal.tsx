@@ -431,6 +431,26 @@ export default function OutpatientTransferModal({
                     </dd>
                   </div>
                 )}
+                {selectedDetail.clinicalSummary?.diagnosis && (
+                  <div className="sm:col-span-2">
+                    <dt className="text-text-muted">Chẩn đoán chuyển viện</dt>
+                    <dd className="text-text-primary">
+                      <span className="font-mono font-semibold text-brand-deep">
+                        {selectedDetail.clinicalSummary.diagnosis.icd10Code}
+                      </span>{" "}
+                      — {selectedDetail.clinicalSummary.diagnosis.diseaseName}
+                      {(selectedDetail.clinicalSummary.secondaryDiagnoses?.length ??
+                        0) > 0 && (
+                        <span className="mt-1 block text-text-secondary">
+                          Kèm theo:{" "}
+                          {selectedDetail.clinicalSummary.secondaryDiagnoses
+                            ?.map((d) => `${d.icd10Code} — ${d.diseaseName}`)
+                            .join("; ")}
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                )}
                 <div className="sm:col-span-2">
                   <dt className="text-text-muted">Tình trạng lúc chuyển</dt>
                   <dd className="whitespace-pre-line text-text-primary">
@@ -560,6 +580,14 @@ export default function OutpatientTransferModal({
                 {draft.clinicalSummary.diagnosis
                   ? `${draft.clinicalSummary.diagnosis.icd10Code} — ${draft.clinicalSummary.diagnosis.diseaseName}`
                   : "Chưa có"}
+                {(draft.clinicalSummary.secondaryDiagnoses?.length ?? 0) > 0 && (
+                  <span className="mt-0.5 block">
+                    Kèm theo:{" "}
+                    {draft.clinicalSummary.secondaryDiagnoses
+                      ?.map((d) => `${d.icd10Code} — ${d.diseaseName}`)
+                      .join("; ")}
+                  </span>
+                )}
               </div>
             </div>
 
