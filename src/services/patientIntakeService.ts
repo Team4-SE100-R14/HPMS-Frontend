@@ -168,7 +168,9 @@ export function validatePatientRegistration(
   }
 
   const citizenId = input.citizenId.trim();
-  if (citizenId && !CITIZEN_ID_PATTERN.test(citizenId)) {
+  if (!citizenId) {
+    errors.citizenId = "Số CCCD không được để trống.";
+  } else if (!CITIZEN_ID_PATTERN.test(citizenId)) {
     errors.citizenId = "Số CCCD phải bao gồm đúng 12 chữ số.";
   }
 
@@ -199,7 +201,7 @@ export function validatePatientRegistration(
       phoneNumber,
       emergencyContactName,
       emergencyContactPhone,
-      citizenId: citizenId || null,
+      citizenId,
       healthInsuranceNumber: healthInsuranceNumber || null,
       address: address || null,
     },
@@ -249,7 +251,7 @@ export const patientIntakeService = {
       phoneNumber: payload.phoneNumber.replace(/\s+/g, ""),
       emergencyContactName: payload.emergencyContactName.trim(),
       emergencyContactPhone: payload.emergencyContactPhone.replace(/\s+/g, ""),
-      citizenId: payload.citizenId ? payload.citizenId.replace(/\s+/g, "") : null,
+      citizenId: payload.citizenId.replace(/\s+/g, ""),
       healthInsuranceNumber: payload.healthInsuranceNumber
         ? payload.healthInsuranceNumber.replace(/\s+/g, "").toUpperCase()
         : null,
