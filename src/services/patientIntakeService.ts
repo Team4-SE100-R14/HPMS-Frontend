@@ -88,19 +88,24 @@ export function validatePatientSearch(
 
   const fullName = input.fullName.trim().replace(/\s+/g, " ");
   const dateOfBirth = input.dateOfBirth.trim();
-  if (!fullName || !dateOfBirth) {
+  if (!fullName) {
     return {
-      error: "Vui lòng nhập đầy đủ cả Họ và tên và Ngày sinh để tra cứu.",
+      error: "Vui lòng nhập Họ và tên (tối thiểu 2 ký tự) để tra cứu.",
+    };
+  }
+  if (!dateOfBirth && fullName.length < 2) {
+    return {
+      error: "Vui lòng nhập ít nhất 2 ký tự Họ và tên để tra cứu.",
     };
   }
   if (fullName.length > 100) {
     return { error: "Họ tên tối đa 100 ký tự." };
   }
-  if (dateOfBirth >= todayIso) {
+  if (dateOfBirth && dateOfBirth >= todayIso) {
     return { error: "Ngày sinh phải trước ngày hiện tại." };
   }
   return {
-    request: { fullName, dateOfBirth },
+    request: dateOfBirth ? { fullName, dateOfBirth } : { fullName },
   };
 }
 

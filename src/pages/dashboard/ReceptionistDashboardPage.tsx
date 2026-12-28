@@ -95,8 +95,8 @@ const SEARCH_MODES: readonly {
   },
   {
     id: "name_dob",
-    label: "Họ tên & Ngày sinh",
-    hint: "Nhập họ tên và ngày sinh",
+    label: "Họ tên (kèm ngày sinh tùy chọn)",
+    hint: "Nhập họ tên (tối thiểu 2 ký tự), có thể thêm ngày sinh để lọc chính xác hơn",
   },
 ];
 
@@ -978,7 +978,8 @@ export default function ReceptionistDashboardPage({
                     <DateInput
                       max={todayIso}
                       value={searchDob}
-                      ariaLabel="Ngày sinh (dd/mm/yyyy)"
+                      placeholder="Ngày sinh (tùy chọn)"
+                      ariaLabel="Ngày sinh tùy chọn (dd/mm/yyyy)"
                       wrapperClassName="w-full"
                       inputClassName="w-full bg-transparent py-2.5 pl-3.5 pr-9 font-mono text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus-visible:!outline-none"
                       onChange={(nextIso) => {

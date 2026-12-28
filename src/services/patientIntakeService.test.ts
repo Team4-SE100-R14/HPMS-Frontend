@@ -79,6 +79,34 @@ describe("patientIntakeService validation helpers", () => {
     ).toEqual({
       request: { fullName: "Nguyễn Văn An", dateOfBirth: "1990-05-01" },
     });
+
+    expect(
+      validatePatientSearch(
+        "name_dob",
+        {
+          cccd: "",
+          phone: "",
+          fullName: "  Nguyễn   Văn ",
+          dateOfBirth: "",
+        },
+        "2026-12-10",
+      ),
+    ).toEqual({
+      request: { fullName: "Nguyễn Văn" },
+    });
+
+    expect(
+      validatePatientSearch(
+        "name_dob",
+        {
+          cccd: "",
+          phone: "",
+          fullName: "A",
+          dateOfBirth: "",
+        },
+        "2026-12-10",
+      ).error,
+    ).toContain("ít nhất 2 ký tự");
   });
 
   it("validates patient registration fields and normalizes optional blanks to null", () => {

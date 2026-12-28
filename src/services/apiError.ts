@@ -116,7 +116,7 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
     "Không thể hiển thị thông tin lúc này. Vui lòng thử lại sau hoặc liên hệ Quản trị viên.",
   PAT_009: "Số thẻ BHYT đã được sử dụng cho bệnh nhân khác.",
   PAT_010:
-    "Chỉ tìm theo một trong các tiêu chí: số CCCD, số điện thoại, hoặc họ tên kèm ngày sinh.",
+    "Chỉ tìm theo một trong các tiêu chí: số CCCD, số điện thoại, hoặc họ tên (tối thiểu 2 ký tự, có thể kèm ngày sinh).",
   PAT_011:
     "Hệ thống đang bận do nhiều lượt đăng ký cùng lúc. Vui lòng thử lại sau ít phút.",
   PAT_013:
