@@ -158,5 +158,62 @@ describe("StaffProfileModal", () => {
     expect(html).toContain("Đang đồng bộ dữ liệu mới nhất");
     expect(html).toContain("disabled");
   });
+
+  it("hides DEP_PARACLINICAL for DOCTOR profiles and shows only DEP_PARACLINICAL for PARACLINICAL_TECHNICIAN profiles", () => {
+    const doctorHtml = renderToStaticMarkup(
+      <StaffProfileModal
+        staffId="NV-26-0002"
+        initialAccount={{
+          staffId: "NV-26-0002",
+          fullName: "BS. Nội trú",
+          dateOfBirth: "1985-05-10",
+          gender: "MALE",
+          address: "123 Lê Lợi",
+          phoneNumberMasked: "090xxxx111",
+          citizenIdMasked: "079xxxxxx111",
+          role: "DOCTOR",
+          departmentCodes: ["DEP_INPATIENT"],
+          status: "ACTIVE",
+          mustChangePassword: false,
+          mfaEnrolled: true,
+          recoveryCodesRemaining: 8,
+          lastLoginAt: null,
+          createdAt: "2026-01-01T00:00:00Z",
+        }}
+        onClose={vi.fn()}
+        onUpdated={vi.fn()}
+      />,
+    );
+    expect(doctorHtml).toContain("DEP_INPATIENT");
+    expect(doctorHtml).not.toContain("DEP_PARACLINICAL");
+
+    const techHtml = renderToStaticMarkup(
+      <StaffProfileModal
+        staffId="NV-26-0004"
+        initialAccount={{
+          staffId: "NV-26-0004",
+          fullName: "KTV Xét nghiệm",
+          dateOfBirth: "1993-03-25",
+          gender: "MALE",
+          address: "123 Lê Lợi",
+          phoneNumberMasked: "090xxxx222",
+          citizenIdMasked: "079xxxxxx222",
+          role: "PARACLINICAL_TECHNICIAN",
+          departmentCodes: ["DEP_PARACLINICAL"],
+          status: "ACTIVE",
+          mustChangePassword: false,
+          mfaEnrolled: true,
+          recoveryCodesRemaining: 8,
+          lastLoginAt: null,
+          createdAt: "2026-01-01T00:00:00Z",
+        }}
+        onClose={vi.fn()}
+        onUpdated={vi.fn()}
+      />,
+    );
+    expect(techHtml).toContain("DEP_PARACLINICAL");
+    expect(techHtml).not.toContain("DEP_INPATIENT");
+    expect(techHtml).not.toContain("DEP_OUTPATIENT");
+  });
 });
 
