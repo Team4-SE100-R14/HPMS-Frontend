@@ -707,17 +707,26 @@ export const monitoringService = {
       `${MONITORING_BASE}/inpatients`,
       { signal },
     );
-    return Array.isArray(items) ? items : [];
+    if (!Array.isArray(items)) return [];
+    return items.map((item) => ({
+      ...item,
+      latestMeasuredAt: item.latestMeasuredAt ?? null,
+      latestReadings: parseAlertParameters(item.latestReadings),
+    }));
   },
 
   async getVitalsContext(
     inpatientId: string,
     signal?: AbortSignal,
   ): Promise<InpatientVitalsContextResponse> {
-    return httpClient.get<InpatientVitalsContextResponse>(
+    const ctx = await httpClient.get<InpatientVitalsContextResponse>(
       `${MONITORING_BASE}/inpatients/${encodeURIComponent(inpatientId)}/vitals-context`,
       { signal },
     );
+    return {
+      ...ctx,
+      latestReadings: parseAlertParameters(ctx.latestReadings),
+    };
   },
 
   async getVitalsHistory(

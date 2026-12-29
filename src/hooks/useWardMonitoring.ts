@@ -21,6 +21,7 @@ import type {
   RecordVitalsRequest,
   VitalParameterName,
   VitalSignsResponse,
+  VitalsUpdatedEvent,
   VitalsVoidedEvent,
 } from "@/types/monitoring";
 
@@ -31,6 +32,7 @@ export interface UseWardMonitoringOptions {
   scopeKey?: string;
   onToast?: (message: string, variant?: "success" | "info" | "error") => void;
   onBedUpdated?: (event: BedUpdatedEvent) => void;
+  onVitalsUpdated?: (event: VitalsUpdatedEvent) => void;
   onVitalsVoided?: (event: VitalsVoidedEvent) => void;
   onResync?: () => void;
 }
@@ -215,6 +217,7 @@ export function useWardMonitoring({
   scopeKey = "",
   onToast,
   onBedUpdated,
+  onVitalsUpdated,
   onVitalsVoided,
   onResync,
 }: UseWardMonitoringOptions) {
@@ -268,6 +271,7 @@ export function useWardMonitoring({
   const soundEnabledRef = useRef(soundEnabled);
   const onToastRef = useRef(onToast);
   const onBedUpdatedRef = useRef(onBedUpdated);
+  const onVitalsUpdatedRef = useRef(onVitalsUpdated);
   const onVitalsVoidedRef = useRef(onVitalsVoided);
   const onResyncRef = useRef(onResync);
   const prevSseStateRef = useRef<SseConnectionState>(sseState);
@@ -314,6 +318,10 @@ export function useWardMonitoring({
   useEffect(() => {
     onBedUpdatedRef.current = onBedUpdated;
   }, [onBedUpdated]);
+
+  useEffect(() => {
+    onVitalsUpdatedRef.current = onVitalsUpdated;
+  }, [onVitalsUpdated]);
 
   useEffect(() => {
     onVitalsVoidedRef.current = onVitalsVoided;
@@ -405,10 +413,14 @@ export function useWardMonitoring({
         setHistoryLoading(false);
 
         const latest = ctx.latestVitals;
+        const evaluatedReadings = ctx.latestReadings ?? [];
         setSnapshotsByInpatient((prev) => {
           const next = { ...prev };
           if (latest && !latest.voided) {
-            next[inpatientId] = vitalSignsToSnapshot(latest);
+            next[inpatientId] =
+              evaluatedReadings.length > 0
+                ? readingsToSnapshot(latest.measuredAt, evaluatedReadings)
+                : vitalSignsToSnapshot(latest);
           } else {
             delete next[inpatientId];
           }
@@ -484,6 +496,22 @@ export function useWardMonitoring({
       inpatientsRef.current = list;
       setInpatients(list);
       setInpatientsLoading(false);
+
+      setSnapshotsByInpatient((prev) => {
+        const next: Record<string, RecordVitalSnapshot> = {};
+        for (const item of list) {
+          const readings = item.latestReadings;
+          if (readings && readings.length > 0) {
+            next[item.inpatientId] = readingsToSnapshot(
+              item.latestMeasuredAt ?? "",
+              readings,
+            );
+          } else if (prev[item.inpatientId] && item.latestReadings === undefined) {
+            next[item.inpatientId] = prev[item.inpatientId];
+          }
+        }
+        return next;
+      });
 
       const currentSelected = selectedInpatientIdRef.current;
       const stillExists =
@@ -723,6 +751,7 @@ export function useWardMonitoring({
             ...prev,
             [inpatientId]: readingsToSnapshot(measuredAt, readings),
           }));
+          onVitalsUpdatedRef.current?.(event.payload);
           if (suppressed.length > 0 && inpatientId === selectedInpatientIdRef.current) {
             setSuppressedNotice({
               inpatientId,

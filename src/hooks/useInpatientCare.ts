@@ -22,6 +22,7 @@ import type {
 } from "@/types/inpatient";
 import type {
   BedUpdatedEvent,
+  VitalsUpdatedEvent,
   VitalsVoidedEvent,
 } from "@/types/monitoring";
 
@@ -78,6 +79,37 @@ function cardStatusFromReadings(
     return "INCOMPLETE";
   }
   return "STABLE";
+}
+
+/**
+ * Reconcile a `VITALS_UPDATED` event onto cached bed cards so recording new (e.g. normal) vitals
+ * immediately updates card status and readings without waiting for a manual refresh.
+ */
+export function applyVitalsUpdatedToBeds(
+  currentBeds: readonly BedCardResponse[],
+  event: VitalsUpdatedEvent,
+): BedCardResponse[] {
+  const nextReadings = event.readings.map((reading) => ({
+    parameter: reading.parameter,
+    value: reading.value === null ? null : String(reading.value),
+    level: reading.level,
+  }));
+  const nextCardStatus = cardStatusFromReadings(nextReadings);
+
+  let changed = false;
+  const nextBeds = currentBeds.map((card) => {
+    if (card.inpatientId !== event.inpatientId) {
+      return card;
+    }
+    changed = true;
+    return {
+      ...card,
+      measuredAt: event.measuredAt,
+      readings: nextReadings,
+      cardStatus: nextCardStatus,
+    };
+  });
+  return changed ? nextBeds : [...currentBeds];
 }
 
 /**
@@ -599,6 +631,29 @@ export function useInpatientCare({
     [loadBedDetail, loadQueue],
   );
 
+  const handleVitalsUpdated = useCallback(
+    (event: VitalsUpdatedEvent) => {
+      setBeds((prev) => applyVitalsUpdatedToBeds(prev, event));
+      const nextReadings = event.readings.map((reading) => ({
+        parameter: reading.parameter,
+        value: reading.value === null ? null : String(reading.value),
+        level: reading.level,
+      }));
+      const nextCardStatus = cardStatusFromReadings(nextReadings);
+
+      setBedDetail((prev) => {
+        if (!prev || prev.inpatientId !== event.inpatientId) return prev;
+        return {
+          ...prev,
+          measuredAt: event.measuredAt,
+          readings: nextReadings,
+          cardStatus: nextCardStatus,
+        };
+      });
+    },
+    [],
+  );
+
   const handleVitalsVoided = useCallback(
     (event: VitalsVoidedEvent) => {
       setBeds((prev) => applyVitalsVoidedToBeds(prev, event));
@@ -784,6 +839,7 @@ export function useInpatientCare({
     closeRecord,
     changeNotesPage,
     handleBedUpdated,
+    handleVitalsUpdated,
     handleVitalsVoided,
     refreshCareData,
     allocateBed,

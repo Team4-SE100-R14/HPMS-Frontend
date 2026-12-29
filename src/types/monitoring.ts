@@ -161,6 +161,8 @@ export interface AdmittedPatientResponse {
   roomNumber: string | null;
   bedId: string | null;
   admittedAt: ISODateTimeString;
+  latestMeasuredAt?: ISODateTimeString | null;
+  latestReadings?: AlertParameterResponse[];
 }
 
 export interface ParameterLimitResponse {
@@ -203,6 +205,7 @@ export interface InpatientVitalsContextResponse {
   admittedAt: ISODateTimeString;
   limits: ParameterLimitResponse[];
   latestVitals: VitalSignsResponse | null;
+  latestReadings?: AlertParameterResponse[];
 }
 
 export interface RecordVitalsRequest {
