@@ -152,8 +152,13 @@ export default function UnifiedInpatientWorkspace({
     onQueuePageClamp: setQueuePage,
   })
 
-  const { handleBedUpdated, handleVitalsVoided, refreshCareData, closeRecord } =
-    care
+  const {
+    handleBedUpdated,
+    handleVitalsUpdated,
+    handleVitalsVoided,
+    refreshCareData,
+    closeRecord,
+  } = care
 
   const monitoring = useWardMonitoring({
     enabled: canMonitor,
@@ -162,6 +167,7 @@ export default function UnifiedInpatientWorkspace({
     onToast: (message, variant) =>
       show(message, variant ?? "success"),
     onBedUpdated: handleBedUpdated,
+    onVitalsUpdated: handleVitalsUpdated,
     onVitalsVoided: handleVitalsVoided,
     onResync: () => {
       void refreshCareData()

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { applyVitalsUpdatedToBeds } from "./useInpatientCare";
 import { playAlertTone, reconcileFetchedAlerts } from "./useWardMonitoring";
+import type { BedCardResponse } from "@/types/inpatient";
 import type { MedicalAlertResponse } from "@/types/monitoring";
 
 function sampleAlert(
@@ -145,5 +147,45 @@ describe("playAlertTone", () => {
   it("fails silently when AudioContext is unavailable", () => {
     vi.stubGlobal("window", {});
     expect(() => playAlertTone("critical")).not.toThrow();
+  });
+});
+
+describe("applyVitalsUpdatedToBeds", () => {
+  it("clears CRITICAL card status to STABLE when new normal vitals arrive", () => {
+    const initial: BedCardResponse[] = [
+      {
+        bedId: "Bed-302A",
+        bedLabel: "302A",
+        bedStatus: "OCCUPIED",
+        cardStatus: "CRITICAL",
+        inpatientId: "BA-26-9001",
+        patientCode: "BN-26-9001",
+        patientName: "Tran Van B",
+        measuredAt: "2026-12-28T10:00:00Z",
+        readings: [{ parameter: "SPO2", value: "86", level: "RED" }],
+      },
+    ];
+
+    const updated = applyVitalsUpdatedToBeds(initial, {
+      vitalsId: "vit_2",
+      inpatientId: "BA-26-9001",
+      department: "DEP_INPATIENT",
+      room: "302",
+      bed: "Bed-302A",
+      measuredAt: "2026-12-28T10:15:00Z",
+      readings: [
+        { parameter: "RESPIRATORY_RATE", value: 16, level: "NORMAL" },
+        { parameter: "SPO2", value: 98, level: "NORMAL" },
+        { parameter: "PULSE_RATE", value: 78, level: "NORMAL" },
+        { parameter: "SYSTOLIC_BP", value: 120, level: "NORMAL" },
+        { parameter: "DIASTOLIC_BP", value: 80, level: "NORMAL" },
+        { parameter: "TEMPERATURE", value: 36.8, level: "NORMAL" },
+      ],
+      suppressed: [],
+    });
+
+    expect(updated[0]?.cardStatus).toBe("STABLE");
+    expect(updated[0]?.measuredAt).toBe("2026-12-28T10:15:00Z");
+    expect(updated[0]?.readings.every((r) => r.level === "NORMAL")).toBe(true);
   });
 });

@@ -88,6 +88,11 @@ describe("monitoringService HTTP APIs", () => {
               roomNumber: "302",
               bedId: "Bed-302A",
               admittedAt: "2026-12-08T02:00:00Z",
+              latestMeasuredAt: "2026-12-08T04:00:00Z",
+              latestReadings: [
+                { parameter: "SPO2", value: "88", level: "RED" },
+                { parameter: "PULSE_RATE", value: "82", level: "NORMAL" },
+              ],
             },
           ],
         }),
@@ -118,6 +123,11 @@ describe("monitoringService HTTP APIs", () => {
     const patients = await monitoringService.listAdmittedPatients();
     expect(patients).toHaveLength(1);
     expect(patients[0].inpatientId).toBe("inp_seed_001");
+    expect(patients[0].latestMeasuredAt).toBe("2026-12-08T04:00:00Z");
+    expect(patients[0].latestReadings).toEqual([
+      { parameter: "SPO2", value: 88, level: "RED" },
+      { parameter: "PULSE_RATE", value: 82, level: "NORMAL" },
+    ]);
 
     const ctx = await monitoringService.getVitalsContext("inp_seed_001");
     expect(ctx.limits).toHaveLength(2);
