@@ -53,6 +53,7 @@ export const ERROR_CODE_MESSAGES: Readonly<Record<string, string>> = {
   ACC_013: "Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.",
   ACC_014: "Hệ thống tạm thời không thể xử lý yêu cầu này. Vui lòng thử lại sau.",
   ACC_015: "Bệnh nhân chưa có tài khoản đăng nhập.",
+  ACC_016: "Khoa/phòng được chọn không phù hợp với vai trò nhân viên.",
 
   // SystemErrorCode
   SYS_001: "Đã xảy ra lỗi hệ thống không mong muốn. Vui lòng thử lại sau.",

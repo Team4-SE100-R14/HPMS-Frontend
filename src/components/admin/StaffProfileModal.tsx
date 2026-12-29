@@ -27,7 +27,11 @@ import {
   isValidPhoneNumber,
   STAFF_ROLE_META,
 } from "@/utils/adminAccounts";
-import { mergeAssignedDepartments } from "@/utils/departments";
+import {
+  filterDepartmentsForRole,
+  isDepartmentAllowedForRole,
+  mergeAssignedDepartments,
+} from "@/utils/departments";
 
 export interface StaffProfileModalProps {
   staffId: string;
@@ -98,9 +102,17 @@ export function StaffProfileModal({
     return () => controller.abort();
   }, [staffId]);
 
+  const allowedActiveOptions = useMemo(
+    () =>
+      record
+        ? filterDepartmentsForRole(activeDepartmentOptions, record.role)
+        : activeDepartmentOptions,
+    [activeDepartmentOptions, record],
+  );
+
   const departmentOptions = useMemo(
-    () => mergeAssignedDepartments(activeDepartmentOptions, departmentCodes),
-    [activeDepartmentOptions, departmentCodes],
+    () => mergeAssignedDepartments(allowedActiveOptions, departmentCodes),
+    [allowedActiveOptions, departmentCodes],
   );
 
   const toggleDepartment = (code: string) => {
@@ -164,6 +176,20 @@ export function StaffProfileModal({
         record.departmentCodes.length > 0)
     ) {
       nextErrors.departmentCodes = "Phải chọn ít nhất một khoa/phòng.";
+    } else {
+      const invalidSelection = departmentCodes.some((code) => {
+        const option = activeDepartmentOptions.find((dept) => dept.code === code);
+        return (
+          option !== undefined &&
+          !isDepartmentAllowedForRole(record.role, option.type)
+        );
+      });
+      if (invalidSelection) {
+        nextErrors.departmentCodes =
+          record.role === "PARACLINICAL_TECHNICIAN"
+            ? "Kỹ thuật viên cận lâm sàng chỉ được phân công vào khoa Cận lâm sàng."
+            : "Bác sĩ, Điều dưỡng và Nhân viên tiếp đón không được phân công vào khoa Cận lâm sàng.";
+      }
     }
     return nextErrors;
   };
@@ -462,6 +488,13 @@ export function StaffProfileModal({
                 ? "(chọn ít nhất 1)"
                 : "(tùy chọn)"}
             </FieldLabel>
+            {record.role !== "ADMIN" && (
+              <p className="mt-0.5 text-[11px] text-text-muted">
+                {record.role === "PARACLINICAL_TECHNICIAN"
+                  ? "Kỹ thuật viên cận lâm sàng chỉ được phân công vào khoa Cận lâm sàng."
+                  : "Khoa Cận lâm sàng chỉ dành riêng cho Kỹ thuật viên cận lâm sàng."}
+              </p>
+            )}
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {departmentOptions.map((dept) => {
                 const checked = departmentCodes.includes(dept.code);

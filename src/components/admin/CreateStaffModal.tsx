@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useId, useMemo, useState, type FormEvent } from "react";
 import { FILTER_CONTROL } from "@/components/reports/ReportParts";
 import { SecurityAlert } from "@/components/security/SecurityDialog";
 import Button from "@/components/ui/Button";
@@ -8,6 +8,7 @@ import Modal from "@/components/ui/Modal";
 import TextInput from "@/components/ui/TextInput";
 import { useToast } from "@/components/ui/useToast";
 import { useDepartments } from "@/hooks/useDepartments";
+import { filterDepartmentsForRole } from "@/utils/departments";
 import { adminAccountService } from "@/services/adminAccountService";
 import { ApiError, getDetailedErrorMessage } from "@/services/apiError";
 import type {
@@ -33,8 +34,12 @@ export function CreateStaffModal({
   onCreated,
 }: CreateStaffModalProps) {
   const titleId = useId();
-  const { departments: departmentOptions } = useDepartments();
+  const { departments: allDepartmentOptions } = useDepartments();
   const [role, setRole] = useState<CreatableStaffRole>("DOCTOR");
+  const departmentOptions = useMemo(
+    () => filterDepartmentsForRole(allDepartmentOptions, role),
+    [allDepartmentOptions, role],
+  );
   const [fullName, setFullName] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [gender, setGender] = useState<Gender>("MALE");
@@ -56,15 +61,26 @@ export function CreateStaffModal({
   const handleRoleChange = (nextRole: CreatableStaffRole) => {
     const prevDefault = STAFF_ROLE_META[role].defaultDepartmentCode;
     const nextDefault = STAFF_ROLE_META[nextRole].defaultDepartmentCode;
+    const allowedOptions = filterDepartmentsForRole(
+      allDepartmentOptions,
+      nextRole,
+    );
+    const allowedCodes = new Set(allowedOptions.map((dept) => dept.code));
+    const fallbackCode =
+      (nextDefault && allowedCodes.has(nextDefault) ? nextDefault : null) ??
+      allowedOptions[0]?.code ??
+      "";
     setRole(nextRole);
+    setFieldErrors((prev) => ({ ...prev, departmentCodes: "" }));
     setDepartmentCodes((prev) => {
+      const kept = prev.filter((code) => allowedCodes.has(code));
       if (
-        prev.length === 0 ||
+        kept.length === 0 ||
         (prev.length === 1 && prev[0] === prevDefault)
       ) {
-        return nextDefault ? [nextDefault] : [];
+        return fallbackCode ? [fallbackCode] : [];
       }
-      return prev;
+      return kept;
     });
   };
 
@@ -348,6 +364,11 @@ export function CreateStaffModal({
             <FieldLabel required>
               Khoa / Phòng được phân công (chọn ít nhất 1)
             </FieldLabel>
+            <p className="mt-0.5 text-[11px] text-text-muted">
+              {role === "PARACLINICAL_TECHNICIAN"
+                ? "Kỹ thuật viên cận lâm sàng chỉ được phân công vào khoa Cận lâm sàng."
+                : "Khoa Cận lâm sàng chỉ dành riêng cho Kỹ thuật viên cận lâm sàng."}
+            </p>
             <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
               {departmentOptions.map((dept) => {
                 const checked = departmentCodes.includes(dept.code);

@@ -191,3 +191,34 @@ export function mergeAssignedDepartments(
     }));
   return [...options, ...missing];
 }
+
+/**
+ * Mirrors BE `StaffAccountServiceImpl.requireRoleDepartmentCompatibility`:
+ * `PARACLINICAL_TECHNICIAN` may only belong to `PARACLINICAL` departments,
+ * while clinical/front-desk roles (`DOCTOR`, `NURSE`, `RECEPTIONIST`) cannot be assigned to `PARACLINICAL`.
+ */
+export function isDepartmentAllowedForRole(
+  role: string,
+  departmentType: string,
+): boolean {
+  const normalizedRole = role.trim().toUpperCase();
+  const normalizedType = departmentType.trim().toUpperCase();
+  if (normalizedRole === "PARACLINICAL_TECHNICIAN") {
+    return normalizedType === "PARACLINICAL";
+  }
+  if (
+    normalizedRole === "DOCTOR" ||
+    normalizedRole === "NURSE" ||
+    normalizedRole === "RECEPTIONIST"
+  ) {
+    return normalizedType !== "PARACLINICAL";
+  }
+  return true;
+}
+
+export function filterDepartmentsForRole(
+  options: readonly DepartmentOption[],
+  role: string,
+): DepartmentOption[] {
+  return options.filter((dept) => isDepartmentAllowedForRole(role, dept.type));
+}
