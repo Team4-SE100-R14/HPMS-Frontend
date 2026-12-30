@@ -27,6 +27,21 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: "node",
       include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+      coverage: {
+        provider: "v8",
+        reporter: ["text", "html", "lcov"],
+        include: [
+          "src/utils/**/*.{ts,tsx}",
+          "src/services/**/*.{ts,tsx}",
+          "src/hooks/**/*.{ts,tsx}",
+          "src/contexts/**/*.{ts,tsx}",
+          "src/router/**/*.{ts,tsx}",
+        ],
+        exclude: ["src/**/*.test.{ts,tsx}", "src/types/**", "src/main.tsx"],
+        thresholds: {
+          lines: 85,
+        },
+      },
     },
   };
 });
